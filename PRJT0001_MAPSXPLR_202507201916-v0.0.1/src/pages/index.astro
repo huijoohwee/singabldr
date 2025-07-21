@@ -1,142 +1,136 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import LocationCard from '../components/LocationCard.vue';
+import MapComponent from '../components/MapComponent.vue';
+
+// 修改数据结构以匹配 Location 接口
+const locations = [
+  {
+    id: 1,
+    name: 'Marina Bay Sands',
+    coordinates: [1.28330, 103.86030] as [number, number],
+    description: 'An iconic integrated resort known for its stunning architecture...',
+    timestamp: new Date().toISOString(),
+    category: '景点',
+    rating: 5
+  },
+  {
+    id: 2,
+    name: 'Gardens by the Bay',
+    coordinates: [1.28160, 103.86360] as [number, number],
+    description: 'A futuristic park featuring Supertree Grove, Cloud Forest...',
+    timestamp: new Date().toISOString(),
+    category: '景点',
+    rating: 5
+  },
+  {
+    id: 3,
+    name: 'Sentosa Island',
+    coordinates: [1.24940, 103.83030] as [number, number],
+    description: 'A popular island resort with Universal Studios Singapore...',
+    timestamp: new Date().toISOString(),
+    category: '景点',
+    rating: 4
+  },
+  {
+    id: 4,
+    name: 'Singapore Zoo',
+    coordinates: [1.40430, 103.78870] as [number, number],
+    description: 'A renowned open-concept zoo known for its naturalistic...',
+    timestamp: new Date().toISOString(),
+    category: '景点',
+    rating: 5
+  },
+];
 ---
 
-<Layout title="MAPSXPLR - AI智能地图探索器">
-  <main class="min-h-screen bg-gray-50">
-    <!-- 顶部导航 -->
-    <header class="bg-white shadow-sm border-b">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex justify-between items-center h-16">
-          <div class="flex items-center">
-            <h1 class="text-2xl font-bold text-gray-900">🗺️ MAPSXPLR</h1>
-            <span class="ml-2 text-sm text-gray-500">AI智能地图探索器</span>
+<Layout title="Maps Planner">
+  <main class="map-container">
+    <!-- Map Container -->
+    <div id="map-container" class="map-container">
+      <MapComponent client:load locations={locations} />
+
+      <!-- Search Container -->
+      <div class="search-container">
+        <!-- Day Planner Mode Toggle -->
+        <div class="mode-toggle">
+          <label class="switch">
+            <input type="checkbox" id="planner-mode-toggle" />
+            <span class="slider round"></span>
+          </label>
+          <span class="mode-label">Day Planner Mode</span>
+        </div>
+
+        <div class="search-bar">
+          <i class="fas fa-search search-icon"></i>
+          <textarea
+            id="prompt-input"
+            placeholder="Explore places, history, events, or routes..."
+          ></textarea>
+          <button id="generate" class="search-button">
+            <i class="fas fa-arrow-right"></i>
+            <div class="spinner"></div>
+          </button>
+        </div>
+
+        <div class="error" id="error-message"></div>
+      </div>
+
+      <!-- Location Cards Carousel -->
+      <div class="card-carousel">
+        <div class="card-container" id="card-container">
+          {locations.map(location => (
+            <LocationCard client:visible location={location} />
+          ))}
+        </div>
+        <div class="carousel-controls">
+          <button class="carousel-arrow prev" id="prev-card">
+            <i class="fas fa-chevron-left"></i>
+          </button>
+          <div class="carousel-indicators" id="carousel-indicators">
+            <!-- Indicator dots will be added dynamically -->
           </div>
-          <div class="flex items-center space-x-4">
-            <span class="text-sm text-gray-600">MVP v0.0.1</span>
-          </div>
+          <button class="carousel-arrow next" id="next-card">
+            <i class="fas fa-chevron-right"></i>
+          </button>
         </div>
       </div>
-    </header>
 
-    <!-- 主要内容区域 -->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        <!-- 左侧：地图区域 -->
-        <div class="lg:col-span-2 space-y-6">
-          <!-- 地图组件 -->
-          <div class="bg-white rounded-lg shadow-sm p-6">
-            <h2 class="text-lg font-semibold text-gray-900 mb-4">🗺️ 智能地图</h2>
-            <div id="map-explorer">
-              <!-- MapExplorer组件将在这里渲染 -->
-            </div>
-          </div>
-          
-          <!-- 位置列表 -->
-          <div class="bg-white rounded-lg shadow-sm p-6">
-            <h2 class="text-lg font-semibold text-gray-900 mb-4">📍 我的位置</h2>
-            <div id="location-list">
-              <!-- LocationList组件将在这里渲染 -->
-            </div>
-          </div>
+      <!-- Reset Button -->
+      <button id="reset" class="reset-button">
+        <i class="fas fa-undo"></i>
+      </button>
+    </div>
+
+    <!-- Timeline Container -->
+    <div class="timeline-container" id="timeline-container">
+      <button id="timeline-toggle" class="timeline-toggle">
+        <i class="fas fa-calendar-alt"></i>
+      </button>
+
+      <div class="timeline-header">
+        <h3>Your Day Plan</h3>
+        <div class="timeline-actions">
+          <button id="export-plan" class="export-button">
+            <i class="fas fa-download"></i> Export
+          </button>
+          <button id="close-timeline" class="close-button">
+            <i class="fas fa-times"></i>
+          </button>
         </div>
-        
-        <!-- 右侧：AI聊天区域 -->
-        <div class="space-y-6">
-          <!-- AI聊天助手 -->
-          <div class="bg-white rounded-lg shadow-sm">
-            <div id="ai-chatbot">
-              <!-- AIChatBot组件将在这里渲染 -->
-            </div>
-          </div>
-          
-          <!-- 数据管理 -->
-          <div class="bg-white rounded-lg shadow-sm p-6">
-            <h2 class="text-lg font-semibold text-gray-900 mb-4">💾 数据管理</h2>
-            <div id="data-manager">
-              <!-- DataManager组件将在这里渲染 -->
-            </div>
-          </div>
-          
-          <!-- 路线规划 -->
-          <div class="bg-white rounded-lg shadow-sm p-6">
-            <h2 class="text-lg font-semibold text-gray-900 mb-4">🛣️ 路线规划</h2>
-            <div id="route-manager">
-              <!-- RouteManager组件将在这里渲染 -->
-            </div>
-          </div>
-        </div>
+      </div>
+      <div class="timeline" id="timeline">
+        <!-- Timeline items will be inserted here -->
       </div>
     </div>
+
+    <!-- Map Overlay for mobile -->
+    <div class="map-overlay" id="map-overlay"></div>
   </main>
 </Layout>
 
-<script>
-  // 修复Vue组件挂载方式
-  import { createApp } from 'vue';
-  import { createPinia } from 'pinia';
-  import ElementPlus from 'element-plus';
-  
-  // 等待DOM加载完成
-  document.addEventListener('DOMContentLoaded', async () => {
-    const pinia = createPinia();
-    
-    // 挂载地图组件
-    if (document.getElementById('map-explorer')) {
-      const { default: MapExplorer } = await import('../components/Map/MapExplorer.vue');
-      const mapApp = createApp(MapExplorer);
-      mapApp.use(pinia);
-      mapApp.use(ElementPlus);
-      mapApp.mount('#map-explorer');
-    }
-    
-    // 挂载AI聊天组件
-    if (document.getElementById('ai-chatbot')) {
-      const { default: AIChatBot } = await import('../components/Chat/AIChatBot.vue');
-      const chatApp = createApp(AIChatBot);
-      chatApp.use(pinia);
-      chatApp.use(ElementPlus);
-      chatApp.mount('#ai-chatbot');
-    }
-    
-    // 挂载位置列表组件
-    if (document.getElementById('location-list')) {
-      try {
-        const { default: LocationList } = await import('../components/LocationList.vue');
-        const locationApp = createApp(LocationList);
-        locationApp.use(pinia);
-        locationApp.use(ElementPlus);
-        locationApp.mount('#location-list');
-      } catch (error) {
-        console.warn('LocationList组件未找到，跳过挂载');
-      }
-    }
-    
-    // 挂载数据管理组件
-    if (document.getElementById('data-manager')) {
-      try {
-        const { default: DataManager } = await import('../components/Data/DataManager.vue');
-        const dataApp = createApp(DataManager);
-        dataApp.use(pinia);
-        dataApp.use(ElementPlus);
-        dataApp.mount('#data-manager');
-      } catch (error) {
-        console.warn('DataManager组件未找到，跳过挂载');
-      }
-    }
-    
-    // 挂载路线管理组件
-    if (document.getElementById('route-manager')) {
-      try {
-        const { default: RouteManager } = await import('../components/Route/RouteManager.vue');
-        const routeApp = createApp(RouteManager);
-        routeApp.use(pinia);
-        routeApp.use(ElementPlus);
-        routeApp.mount('#route-manager');
-      } catch (error) {
-        console.warn('RouteManager组件未找到，跳过挂载');
-      }
-    }
-  });
-</script>
+<style>
+  .card-carousel {
+    display: block !important;
+  }
+</style>

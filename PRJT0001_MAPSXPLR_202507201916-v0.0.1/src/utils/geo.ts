@@ -33,3 +33,62 @@ export const geoUtils = {
     return totalDistance;
   }
 };
+
+// 标记聚合优化
+export const optimizeMarkers = (markers: Marker[], zoomLevel: number) => {
+  if (markers.length < 50) return markers
+  
+  const clusterDistance = getClusterDistance(zoomLevel)
+  const clusters: MarkerCluster[] = []
+  const processed = new Set<string>()
+  
+  markers.forEach(marker => {
+    if (processed.has(marker.id)) return
+    
+    const cluster = {
+      center: marker.position,
+      markers: [marker],
+      id: `cluster-${marker.id}`
+    }
+    
+    // 查找附近的标记
+    markers.forEach(otherMarker => {
+      if (processed.has(otherMarker.id) || marker.id === otherMarker.id) return
+      
+      const distance = calculateDistance(marker.position, otherMarker.position)
+      if (distance < clusterDistance) {
+        cluster.markers.push(otherMarker)
+        processed.add(otherMarker.id)
+      }
+    })
+    
+    processed.add(marker.id)
+    clusters.push(cluster)
+  })
+  
+  return clusters
+}
+
+// 根据缩放级别确定聚合距离
+const getClusterDistance = (zoomLevel: number): number => {
+  if (zoomLevel < 10) return 0.1 // 100km
+  if (zoomLevel < 13) return 0.01 // 10km
+  if (zoomLevel < 16) return 0.001 // 1km
+  return 0.0001 // 100m
+}
+
+// 虚拟化渲染
+export const getVisibleMarkers = (markers: Marker[], bounds: LatLngBounds, maxMarkers = 100) => {
+  const visibleMarkers = markers.filter(marker => 
+    bounds.contains(marker.position)
+  )
+  
+  if (visibleMarkers.length <= maxMarkers) {
+    return visibleMarkers
+  }
+  
+  // 按重要性排序并限制数量
+  return visibleMarkers
+    .sort((a, b) => (b.importance || 0) - (a.importance || 0))
+    .slice(0, maxMarkers)
+}

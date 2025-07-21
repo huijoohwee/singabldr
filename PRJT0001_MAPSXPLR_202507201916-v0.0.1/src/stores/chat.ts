@@ -140,3 +140,80 @@ ${contextInfo}
     setApiEndpoint
   }
 })
+
+// 添加错误处理和重试机制
+const sendMessage = async (content: string) => {
+  if (isLoading.value) return
+  
+  isLoading.value = true
+  progress.value = 0
+  
+  try {
+    // 添加用户消息
+    addMessage({
+      id: Date.now().toString(),
+      content,
+      role: 'user',
+      timestamp: new Date()
+    })
+    
+    // 模拟进度更新
+    const progressInterval = setInterval(() => {
+      if (progress.value < 90) {
+        progress.value += Math.random() * 20
+      }
+    }, 500)
+    
+    const response = await sendMessageWithRetry(content, 3)
+    
+    clearInterval(progressInterval)
+    progress.value = 100
+    
+    // 添加AI响应
+    addMessage({
+      id: Date.now().toString(),
+      content: response.content,
+      role: 'assistant',
+      timestamp: new Date()
+    })
+    
+  } catch (error) {
+    handleError(error)
+  } finally {
+    isLoading.value = false
+    progress.value = 0
+  }
+}
+
+// 重试机制
+const sendMessageWithRetry = async (content: string, maxRetries: number): Promise<any> => {
+  for (let i = 0; i < maxRetries; i++) {
+    try {
+      return await callAIAPI(content)
+    } catch (error) {
+      if (i === maxRetries - 1) throw error
+      await new Promise(resolve => setTimeout(resolve, 1000 * (i + 1)))
+    }
+  }
+}
+
+// 友好的错误处理
+const handleError = (error: any) => {
+  let errorMessage = '抱歉，出现了一些问题'
+  
+  if (error.code === 'RATE_LIMIT') {
+    errorMessage = 'AI服务繁忙，请稍后再试'
+  } else if (error.code === 'NETWORK_ERROR') {
+    errorMessage = '网络连接异常，请检查网络设置'
+  } else if (error.code === 'API_ERROR') {
+    errorMessage = 'AI服务暂时不可用，我们正在修复'
+  }
+  
+  addMessage({
+    id: Date.now().toString(),
+    content: errorMessage,
+    role: 'system',
+    timestamp: new Date(),
+    isError: true
+  })
+}

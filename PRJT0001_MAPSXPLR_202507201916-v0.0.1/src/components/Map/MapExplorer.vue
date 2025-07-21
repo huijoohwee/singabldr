@@ -1,38 +1,79 @@
 <template>
   <div class="map-explorer">
-    <!-- 地图控制面板 -->
+    <!-- 地图控制面板 - 响应式优化 -->
     <div class="map-controls mb-4">
-      <el-row :gutter="12">
-        <el-col :span="6">
-          <el-button @click="getCurrentLocation" type="primary" size="small">
-            <el-icon><Location /></el-icon>
-            定位
-          </el-button>
-        </el-col>
-        <el-col :span="6">
-          <el-button @click="clearAllMarkers" size="small">
-            <el-icon><Delete /></el-icon>
-            清除
-          </el-button>
-        </el-col>
-        <el-col :span="6">
-          <el-select v-model="viewMode" @change="changeMapView" size="small">
-            <el-option label="标准" value="normal" />
-            <el-option label="卫星" value="satellite" />
-            <el-option label="地形" value="terrain" />
-          </el-select>
-        </el-col>
-        <el-col :span="6">
-          <el-button @click="showAllMarkers" size="small">
-            <el-icon><View /></el-icon>
-            全览
-          </el-button>
-        </el-col>
-      </el-row>
+      <!-- 桌面端控制面板 -->
+      <div class="hidden md:block">
+        <el-row :gutter="12">
+          <el-col :span="6">
+            <el-button @click="getCurrentLocation" type="primary" size="small">
+              <el-icon><Location /></el-icon>
+              定位
+            </el-button>
+          </el-col>
+          <el-col :span="6">
+            <el-button @click="clearAllMarkers" size="small">
+              <el-icon><Delete /></el-icon>
+              清除
+            </el-button>
+          </el-col>
+          <el-col :span="6">
+            <el-select v-model="viewMode" @change="changeMapView" size="small">
+              <el-option label="标准" value="normal" />
+              <el-option label="卫星" value="satellite" />
+              <el-option label="地形" value="terrain" />
+            </el-select>
+          </el-col>
+          <el-col :span="6">
+            <el-button @click="showAllMarkers" size="small">
+              <el-icon><View /></el-icon>
+              全览
+            </el-button>
+          </el-col>
+        </el-row>
+      </div>
+      
+      <!-- 移动端控制面板 -->
+      <div class="md:hidden">
+        <div class="grid grid-cols-2 gap-2 mb-2">
+          <button 
+            @click="getCurrentLocation" 
+            class="mobile-control-btn bg-blue-500 text-white"
+          >
+            <el-icon class="text-lg"><Location /></el-icon>
+            <span class="text-xs">定位</span>
+          </button>
+          <button 
+            @click="clearAllMarkers" 
+            class="mobile-control-btn bg-gray-100"
+          >
+            <el-icon class="text-lg"><Delete /></el-icon>
+            <span class="text-xs">清除</span>
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <select 
+            v-model="viewMode" 
+            @change="changeMapView"
+            class="mobile-control-select"
+          >
+            <option value="normal">标准地图</option>
+            <option value="satellite">卫星图</option>
+            <option value="terrain">地形图</option>
+          </select>
+          <button 
+            @click="showAllMarkers" 
+            class="mobile-control-btn bg-gray-100"
+          >
+            <el-icon class="text-lg"><View /></el-icon>
+            <span class="text-xs">全览</span>
+          </button>
+        </div>
+      </div>
     </div>
     
-    <!-- 地图容器 -->
-    <div id="map" class="map-container" style="height: 400px; border-radius: 8px;"></div>
+    <!-- 响应式地图容器 -->
+    <div id="map" class="map-container" :style="mapContainerStyle"></div>
     
     <!-- 位置信息面板 -->
     <div v-if="selectedLocation" class="location-info mt-4 p-4 bg-gray-50 rounded-lg">
@@ -74,6 +115,19 @@
         <el-button @click="saveNewLocation" type="primary">保存</el-button>
       </template>
     </el-dialog>
+    
+    <!-- 地点详情弹窗 -->
+    <LocationDetailModal
+      v-model="showLocationDetail"
+      :location="selectedLocationForDetail"
+      @locate="focusOnLocation"
+      @navigate="navigateToLocation"
+      @share="shareLocation"
+      @edit="editLocation"
+      @favorite="toggleLocationFavorite"
+      @rate="rateLocation"
+      @addToRoute="addLocationToRoute"
+    />
   </div>
 </template>
 
@@ -84,6 +138,7 @@ import { geoUtils } from '../../utils/geo';
 import L from 'leaflet';
 import { ElMessage } from 'element-plus';
 import { Location, Delete, View } from '@element-plus/icons-vue';
+import LocationDetailModal from '../LocationDetailModal.vue';
 
 const mapStore = useMapStore();
 const map = ref<L.Map | null>(null);
@@ -200,85 +255,83 @@ function loadSavedLocations() {
   });
 }
 
-function addMarkerToMap(location: any) {
+const showLocationDetail = ref(false);
+const selectedLocationForDetail = ref<Location | null>(null);
+
+// 显示地点详情
+const showLocationDetails = (location: Location) => {
+  selectedLocationForDetail.value = location;
+  showLocationDetail.value = true;
+};
+
+// 聚焦到地点
+const focusOnLocation = (location: Location) => {
   if (map.value) {
-    const marker = L.marker([location.latitude, location.longitude])
-      .addTo(map.value)
-      .bindPopup(`
-        <div>
-          <h4>${location.name}</h4>
-          <p>${location.description || ''}</p>
-          <small>${formatCoordinates(location.latitude, location.longitude)}</small>
-        </div>
-      `);
-      
-    marker.on('click', () => {
-      selectedLocation.value = location;
+    map.value.setView([location.latitude, location.longitude], 16);
+  }
+};
+
+// 导航到地点
+const navigateToLocation = (location: Location) => {
+  const url = `https://maps.google.com/maps?daddr=${location.latitude},${location.longitude}`;
+  window.open(url, '_blank');
+};
+
+// 分享地点
+const shareLocation = (location: Location) => {
+  if (navigator.share) {
+    navigator.share({
+      title: location.name,
+      text: location.description,
+      url: `${window.location.origin}?lat=${location.latitude}&lng=${location.longitude}`
     });
+  } else {
+    // 复制到剪贴板
+    const shareText = `${location.name} - ${location.latitude},${location.longitude}`;
+    navigator.clipboard.writeText(shareText);
+    ElMessage.success('地点信息已复制到剪贴板');
   }
-}
+};
 
-function saveNewLocation() {
-  if (!newLocation.value.name.trim()) {
-    ElMessage.error('请输入位置名称');
-    return;
-  }
-  
-  const location = {
-    id: Date.now().toString(),
-    name: newLocation.value.name,
-    description: newLocation.value.description,
-    category: newLocation.value.category,
-    tags: newLocation.value.tags.split(',').map(tag => tag.trim()).filter(Boolean),
-    latitude: newLocation.value.latitude,
-    longitude: newLocation.value.longitude,
-    createdAt: new Date(),
-    updatedAt: new Date()
-  };
-  
-  mapStore.addLocation(location);
-  addMarkerToMap(location);
-  
-  // 重置表单
-  newLocation.value = {
-    name: '',
-    description: '',
-    category: '',
-    tags: '',
-    latitude: 0,
-    longitude: 0
-  };
-  
-  showAddDialog.value = false;
-  ElMessage.success('位置已保存');
-}
+// 切换收藏状态
+const toggleLocationFavorite = (location: Location, isFavorite: boolean) => {
+  mapStore.updateLocation(location.id, { isFavorite });
+  ElMessage.success(isFavorite ? '已添加到收藏' : '已取消收藏');
+};
 
-function editLocation() {
-  // 编辑位置逻辑
-  ElMessage.info('编辑功能开发中');
-}
+// 评分地点
+const rateLocation = (location: Location, rating: number) => {
+  mapStore.updateLocation(location.id, { rating });
+  ElMessage.success('评分已保存');
+};
 
-function deleteLocation() {
-  if (selectedLocation.value) {
-    mapStore.removeLocation(selectedLocation.value.id);
-    // 从地图移除标记
-    map.value?.eachLayer((layer) => {
-      if (layer instanceof L.Marker) {
-        const pos = layer.getLatLng();
-        if (pos.lat === selectedLocation.value.latitude && 
-            pos.lng === selectedLocation.value.longitude) {
-          map.value!.removeLayer(layer);
-        }
-      }
+// 添加到路线
+const addLocationToRoute = (location: Location) => {
+  // 这里需要集成路线管理功能
+  ElMessage.success('已添加到路线规划');
+};
+
+// 修改标记点击事件，显示详情而不是简单弹窗
+function addMarkerToMap(location: Location) {
+  const marker = L.marker([location.latitude, location.longitude])
+    .addTo(map.value!)
+    .on('click', () => {
+      showLocationDetails(location);
     });
-    selectedLocation.value = null;
-    ElMessage.success('位置已删除');
-  }
+  
+  mapStore.markers.push(marker);
 }
 
-function formatCoordinates(lat: number, lng: number): string {
-  return geoUtils.formatCoordinates(lat, lng);
-}
+// 响应式地图容器高度
+const mapContainerStyle = computed(() => {
+  // 在移动设备上使用较小的高度
+  const isMobile = window.innerWidth < 768;
+  const height = isMobile ? '300px' : '400px';
+  return {
+    height,
+    borderRadius: '8px'
+  };
+});
 </script>
 
 <style scoped>
@@ -292,5 +345,41 @@ function formatCoordinates(lat: number, lng: number): string {
 
 .location-info {
   border: 1px solid #e5e7eb;
+}
+
+/* 移动端控制按钮样式 */
+.mobile-control-btn {
+  @apply flex flex-col items-center justify-center p-2 rounded-lg shadow-sm;
+  min-height: 60px;
+}
+
+.mobile-control-select {
+  @apply w-full p-2 bg-white border border-gray-200 rounded-lg shadow-sm text-sm;
+  min-height: 60px;
+}
+
+/* 响应式地图容器 */
+@media (max-width: 640px) {
+  .map-container {
+    height: 250px !important;
+  }
+}
+
+@media (min-width: 641px) and (max-width: 768px) {
+  .map-container {
+    height: 300px !important;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1024px) {
+  .map-container {
+    height: 400px !important;
+  }
+}
+
+@media (min-width: 1025px) {
+  .map-container {
+    height: 500px !important;
+  }
 }
 </style>

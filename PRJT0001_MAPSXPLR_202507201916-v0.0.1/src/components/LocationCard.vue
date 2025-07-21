@@ -4,10 +4,10 @@
       <!-- 卡片头部 -->
       <div class="flex justify-between items-start mb-3">
         <div class="flex-1">
-          <h3 class="text-lg font-semibold text-gray-800 mb-1">{{ location.name }}</h3>
-          <p class="text-sm text-gray-500">{{ formatCoordinates(location.coordinates) }}</p>
+          <h3 class="text-lg font-semibold text-gray-800 mb-1">{{ location?.name || '未命名位置' }}</h3>
+          <p class="text-sm text-gray-500">{{ location?.coordinates ? formatCoordinates(location.coordinates) : '坐标未知' }}</p>
         </div>
-        <div class="flex gap-1 ml-2">
+        <div class="flex gap-1 ml-2" v-if="location">
           <el-button 
             @click="$emit('locate', location)"
             type="primary"
@@ -36,7 +36,7 @@
       </div>
       
       <!-- 描述 -->
-      <p v-if="location.description" class="text-gray-600 text-sm mb-3">
+      <p v-if="location?.description" class="text-gray-600 text-sm mb-3">
         {{ location.description }}
       </p>
       
@@ -44,7 +44,7 @@
       <div class="flex justify-between items-center">
         <div class="flex gap-2">
           <el-tag 
-            v-if="location.category"
+            v-if="location?.category"
             :type="getCategoryType(location.category)"
             size="small"
           >
@@ -54,13 +54,13 @@
         
         <div class="flex items-center gap-2">
           <el-rate 
-            v-if="location.rating"
+            v-if="location?.rating"
             v-model="location.rating"
             :disabled="!editable"
             size="small"
             @change="$emit('rate', location, $event)"
           />
-          <span class="text-xs text-gray-400">{{ formatTime(location.timestamp) }}</span>
+          <span class="text-xs text-gray-400">{{ location?.timestamp ? formatTime(location.timestamp) : '' }}</span>
         </div>
       </div>
     </div>
@@ -73,7 +73,7 @@ import { ElButton, ElTag, ElRate } from 'element-plus';
 import type { Location } from '../stores/map';
 
 interface Props {
-  location: Location;
+  location?: Location; // 改为可选属性
   editable?: boolean;
 }
 
@@ -91,26 +91,33 @@ const props = withDefaults(defineProps<Props>(), {
 defineEmits<Emits>();
 
 const formatCoordinates = (coords: [number, number]) => {
+  if (!coords || coords.length !== 2) return '坐标无效';
   return `${coords[0].toFixed(4)}, ${coords[1].toFixed(4)}`;
 };
 
 const formatTime = (timestamp: string) => {
-  const date = new Date(timestamp);
-  const now = new Date();
-  const diff = now.getTime() - date.getTime();
+  if (!timestamp) return '';
   
-  const minutes = Math.floor(diff / (1000 * 60));
-  const hours = Math.floor(diff / (1000 * 60 * 60));
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-  
-  if (minutes < 60) {
-    return `${minutes}分钟前`;
-  } else if (hours < 24) {
-    return `${hours}小时前`;
-  } else if (days < 7) {
-    return `${days}天前`;
-  } else {
-    return date.toLocaleDateString('zh-CN');
+  try {
+    const date = new Date(timestamp);
+    const now = new Date();
+    const diff = now.getTime() - date.getTime();
+    
+    const minutes = Math.floor(diff / (1000 * 60));
+    const hours = Math.floor(diff / (1000 * 60 * 60));
+    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+    
+    if (minutes < 60) {
+      return `${minutes}分钟前`;
+    } else if (hours < 24) {
+      return `${hours}小时前`;
+    } else if (days < 7) {
+      return `${days}天前`;
+    } else {
+      return date.toLocaleDateString('zh-CN');
+    }
+  } catch (error) {
+    return '时间无效';
   }
 };
 
