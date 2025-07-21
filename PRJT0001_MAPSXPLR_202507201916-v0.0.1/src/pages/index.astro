@@ -1,0 +1,142 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="MAPSXPLR - AI智能地图探索器">
+  <main class="min-h-screen bg-gray-50">
+    <!-- 顶部导航 -->
+    <header class="bg-white shadow-sm border-b">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between items-center h-16">
+          <div class="flex items-center">
+            <h1 class="text-2xl font-bold text-gray-900">🗺️ MAPSXPLR</h1>
+            <span class="ml-2 text-sm text-gray-500">AI智能地图探索器</span>
+          </div>
+          <div class="flex items-center space-x-4">
+            <span class="text-sm text-gray-600">MVP v0.0.1</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 主要内容区域 -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- 左侧：地图区域 -->
+        <div class="lg:col-span-2 space-y-6">
+          <!-- 地图组件 -->
+          <div class="bg-white rounded-lg shadow-sm p-6">
+            <h2 class="text-lg font-semibold text-gray-900 mb-4">🗺️ 智能地图</h2>
+            <div id="map-explorer">
+              <!-- MapExplorer组件将在这里渲染 -->
+            </div>
+          </div>
+          
+          <!-- 位置列表 -->
+          <div class="bg-white rounded-lg shadow-sm p-6">
+            <h2 class="text-lg font-semibold text-gray-900 mb-4">📍 我的位置</h2>
+            <div id="location-list">
+              <!-- LocationList组件将在这里渲染 -->
+            </div>
+          </div>
+        </div>
+        
+        <!-- 右侧：AI聊天区域 -->
+        <div class="space-y-6">
+          <!-- AI聊天助手 -->
+          <div class="bg-white rounded-lg shadow-sm">
+            <div id="ai-chatbot">
+              <!-- AIChatBot组件将在这里渲染 -->
+            </div>
+          </div>
+          
+          <!-- 数据管理 -->
+          <div class="bg-white rounded-lg shadow-sm p-6">
+            <h2 class="text-lg font-semibold text-gray-900 mb-4">💾 数据管理</h2>
+            <div id="data-manager">
+              <!-- DataManager组件将在这里渲染 -->
+            </div>
+          </div>
+          
+          <!-- 路线规划 -->
+          <div class="bg-white rounded-lg shadow-sm p-6">
+            <h2 class="text-lg font-semibold text-gray-900 mb-4">🛣️ 路线规划</h2>
+            <div id="route-manager">
+              <!-- RouteManager组件将在这里渲染 -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</Layout>
+
+<script>
+  // 修复Vue组件挂载方式
+  import { createApp } from 'vue';
+  import { createPinia } from 'pinia';
+  import ElementPlus from 'element-plus';
+  
+  // 等待DOM加载完成
+  document.addEventListener('DOMContentLoaded', async () => {
+    const pinia = createPinia();
+    
+    // 挂载地图组件
+    if (document.getElementById('map-explorer')) {
+      const { default: MapExplorer } = await import('../components/Map/MapExplorer.vue');
+      const mapApp = createApp(MapExplorer);
+      mapApp.use(pinia);
+      mapApp.use(ElementPlus);
+      mapApp.mount('#map-explorer');
+    }
+    
+    // 挂载AI聊天组件
+    if (document.getElementById('ai-chatbot')) {
+      const { default: AIChatBot } = await import('../components/Chat/AIChatBot.vue');
+      const chatApp = createApp(AIChatBot);
+      chatApp.use(pinia);
+      chatApp.use(ElementPlus);
+      chatApp.mount('#ai-chatbot');
+    }
+    
+    // 挂载位置列表组件
+    if (document.getElementById('location-list')) {
+      try {
+        const { default: LocationList } = await import('../components/LocationList.vue');
+        const locationApp = createApp(LocationList);
+        locationApp.use(pinia);
+        locationApp.use(ElementPlus);
+        locationApp.mount('#location-list');
+      } catch (error) {
+        console.warn('LocationList组件未找到，跳过挂载');
+      }
+    }
+    
+    // 挂载数据管理组件
+    if (document.getElementById('data-manager')) {
+      try {
+        const { default: DataManager } = await import('../components/Data/DataManager.vue');
+        const dataApp = createApp(DataManager);
+        dataApp.use(pinia);
+        dataApp.use(ElementPlus);
+        dataApp.mount('#data-manager');
+      } catch (error) {
+        console.warn('DataManager组件未找到，跳过挂载');
+      }
+    }
+    
+    // 挂载路线管理组件
+    if (document.getElementById('route-manager')) {
+      try {
+        const { default: RouteManager } = await import('../components/Route/RouteManager.vue');
+        const routeApp = createApp(RouteManager);
+        routeApp.use(pinia);
+        routeApp.use(ElementPlus);
+        routeApp.mount('#route-manager');
+      } catch (error) {
+        console.warn('RouteManager组件未找到，跳过挂载');
+      }
+    }
+  });
+</script>

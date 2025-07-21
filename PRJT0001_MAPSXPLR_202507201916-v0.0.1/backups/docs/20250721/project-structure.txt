@@ -1,0 +1,54 @@
+.
+├── astro.config.mjs
+├── backups
+│   ├── data
+│   │   └── 20250721
+│   └── docs
+│       └── 20250721
+│           ├── dependencies.txt
+│           ├── project-structure.txt
+│           ├── README.md
+│           └── security-audit.txt
+├── docs
+├── package-lock.json
+├── package.json
+├── public
+│   ├── favicon.svg
+│   └── images
+├── README.md
+├── src
+│   ├── app.ts
+│   ├── components
+│   │   ├── Chat
+│   │   │   └── AIChatBot.vue
+│   │   ├── Data
+│   │   │   └── DataManager.vue
+│   │   ├── LocationCard.vue
+│   │   ├── LocationList.vue
+│   │   ├── Map
+│   │   │   └── MapExplorer.vue
+│   │   ├── Route
+│   │   │   └── RouteManager.vue
+│   │   ├── Timeline
+│   │   └── UI
+│   ├── layouts
+│   │   └── Layout.astro
+│   ├── pages
+│   │   ├── api
+│   │   │   └── ai-chat.ts
+│   │   └── index.astro
+│   ├── stores
+│   │   ├── chat.ts
+│   │   ├── data.ts
+│   │   ├── map.ts
+│   │   └── route.ts
+│   ├── styles
+│   ├── types
+│   │   ├── gpx.d.ts
+│   │   └── index.ts
+│   └── utils
+│       └── geo.ts
+├── tests
+└── tsconfig.json
+
+25 directories, 27 files
