@@ -37,83 +37,56 @@ html, body {
 #map {
   height: 100%;
   width: 100%;
+  z-index: 1; /* 将地图置于最底层 */
 }
 
-/* Styles for the Day Planner Mode Toggle Switch */
-.mode-toggle {
-  display: flex;
-  align-items: center;
-  margin-bottom: 12px;
-  padding: 4px 12px 4px 4px;
-  background: rgba(0, 0, 0, .25);
-  display: flex;
-  flex-direction: row;
-  width: max-content;
-  border-radius: 100px;
-}
-
-.mode-label {
-  margin-left: 10px;
-  font-size: 14px;
-  color: white;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
-  font-weight: 500;
-}
-
-.switch {
-  position: relative;
-  display: inline-block;
-  width: 46px;
-  height: 24px;
-}
-
-.switch input {
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-
-.slider {
+/* Styles for the main map container which holds the map and other UI elements */
+.map-container {
+  color: black;
   position: absolute;
-  cursor: pointer;
   top: 0;
   left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(255, 255, 255, 0.5);
-  transition: .4s;
-  backdrop-filter: blur(4px);
+  height: 100%;
+  width: 100%;
+  transition: width 0.3s ease, left 0.3s ease;
+  overflow: hidden;
+  z-index: 1; /* 确保地图容器在底层 */
 }
 
-.slider:before {
+/* Semi-transparent overlay shown behind the timeline on mobile to dim the map */
+.map-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.5);
+  z-index: 5; /* 调整遮罩层级，确保在地图之上但在其他UI元素之下 */
+  display: none;
+}
+
+/* Styles for the search input area at the top of the map */
+.search-container {
   position: absolute;
-  content: "";
-  height: 18px;
-  width: 18px;
-  left: 3px;
-  bottom: 3px;
-  background-color: white;
-  transition: .4s;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100; /* 确保搜索栏在最顶层 */
+  width: 90%;
+  max-width: 600px;
 }
 
-input:checked + .slider {
-  background-color: #2196F3;
-}
-
-input:focus + .slider {
-  box-shadow: 0 0 1px #2196F3;
-}
-
-input:checked + .slider:before {
-  transform: translateX(22px);
-}
-
-.slider.round {
-  border-radius: 34px;
-}
-
-.slider.round:before {
-  border-radius: 50%;
+/* Styles for the carousel displaying location cards at the bottom */
+.card-carousel {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100; /* 确保卡片轮播在最顶层 */
+  width: 90%;
+  max-width: 900px;
+  display: none; /* Hidden until locations are loaded */
+  transition: width 0.3s ease, left 0.3s ease;
 }
 
 /* Styles for the timeline panel used in Day Planner mode */
@@ -126,7 +99,7 @@ input:checked + .slider:before {
   background-color: rgba(255, 255, 255, 0.98);
   backdrop-filter: blur(10px);
   box-shadow: -2px 0 15px rgba(0, 0, 0, 0.1);
-  z-index: 1000; /* Ensure timeline is above other elements */
+  z-index: 1000; /* 保持时间轴面板在最高层级 */
   overflow: hidden;
   display: none; /* Initially hidden */
   transition: transform 0.3s ease;
