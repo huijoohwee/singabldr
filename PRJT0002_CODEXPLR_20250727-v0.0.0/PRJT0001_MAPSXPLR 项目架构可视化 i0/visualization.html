@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>PRJT0001_MAPSXPLR 项目架构可视化</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background: #f8f9fa; }
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        .header { text-align: center; margin-bottom: 30px; }
+        .visualization-panel { background: white; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); padding: 20px; margin-bottom: 20px; }
+        .node { cursor: pointer; }
+        .node circle { fill: #fff; stroke: steelblue; stroke-width: 3px; }
+        .node text { font: 12px sans-serif; }
+        .link { fill: none; stroke: #ccc; stroke-width: 2px; }
+        .tooltip { position: absolute; background: rgba(0,0,0,0.8); color: white; padding: 10px; border-radius: 5px; font-size: 12px; pointer-events: none; }
+        .legend { position: absolute; top: 20px; right: 20px; background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .control-panel { display: flex; gap: 10px; margin-bottom: 20px; }
+        .btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
+        .btn-primary { background: #007bff; color: white; }
+        .btn-secondary { background: #6c757d; color: white; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>PRJT0001_MAPSXPLR 项目架构可视化</h1>
+            <p>Interactive Map Explorer - 技术架构与模块关系图</p>
+        </div>
+        
+        <div class="control-panel">
+            <button class="btn btn-primary" onclick="showArchitectureView()">架构视图</button>
+            <button class="btn btn-secondary" onclick="showWorkflowView()">流程视图</button>
+            <button class="btn btn-secondary" onclick="showTechStackView()">技术栈视图</button>
+            <button class="btn btn-secondary" onclick="showModuleView()">模块关系视图</button>
+        </div>
+        
+        <div class="visualization-panel">
+            <div id="architecture-chart"></div>
+        </div>
+        
+        <div class="visualization-panel">
+            <div id="workflow-chart" style="display: none;"></div>
+        </div>
+        
+        <div class="visualization-panel">
+            <div id="techstack-chart" style="display: none;"></div>
+        </div>
+        
+        <div class="visualization-panel">
+            <div id="module-chart" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script>
+        // 项目数据结构（基于文档内容提取）
+        const projectData = {
+            name: "PRJT0001_MAPSXPLR",
+            type: "project",
+            description: "交互式地图探索器",
+            children: [
+                {
+                    name: "项目概述",
+                    type: "overview",
+                    id: "h2-DP01",
+                    children: [
+                        { name: "Interactive Map Explorer", type: "feature", tech: "TypeScript + Vite" },
+                        { name: "AI驱动地图探索", type: "feature", tech: "Google Gemini AI" },
+                        { name: "日程规划功能", type: "feature", tech: "Google Maps API" }
+                    ]
+                },
+                {
+                    name: "技术架构",
+                    type: "architecture",
+                    id: "h2-DP02",
+                    children: [
+                        {
+                            name: "构建配置",
+                            type: "build",
+                            children: [
+                                { name: "Vite构建系统", type: "tool", tech: "Vite" },
+                                { name: "TypeScript配置", type: "config", tech: "TypeScript" },
+                                { name: "环境管理", type: "config", tech: "Environment Variables" }
+                            ]
+                        },
+                        {
+                            name: "前端架构",
+                            type: "frontend",
+                            children: [
+                                { name: "HTML结构", type: "structure", tech: "HTML5" },
+                                { name: "CSS样式系统", type: "styling", tech: "CSS3" },
+                                { name: "响应式设计", type: "responsive", tech: "Media Queries" }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    name: "核心功能模块",
+                    type: "modules",
+                    id: "h2-DP03",
+                    children: [
+                        {
+                            name: "应用状态管理",
+                            type: "state",
+                            children: [
+                                { name: "地图实例", type: "state", tech: "Google Maps" },
+                                { name: "数据集合", type: "data", tech: "Arrays/Objects" },
+                                { name: "界面状态", type: "ui", tech: "DOM State" }
+                            ]
+                        },
+                        {
+                            name: "Google Maps集成",
+                            type: "integration",
+                            children: [
+                                { name: "地图初始化", type: "init", tech: "Maps JavaScript API" },
+                                { name: "自定义弹窗类", type: "component", tech: "OverlayView" },
+                                { name: "高级标记", type: "marker", tech: "AdvancedMarkerElement" }
+                            ]
+                        },
+                        {
+                            name: "AI集成模块",
+                            type: "ai",
+                            children: [
+                                { name: "函数声明定义", type: "schema", tech: "Function Calling" },
+                                { name: "系统指令配置", type: "prompt", tech: "Prompt Engineering" },
+                                { name: "流式响应处理", type: "stream", tech: "Streaming API" }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    name: "核心业务流程",
+                    type: "workflow",
+                    id: "h2-DP04",
+                    children: [
+                        { name: "文本处理流程", type: "process", tech: "AI Processing" },
+                        { name: "地图标记处理", type: "process", tech: "Map Operations" },
+                        { name: "路线绘制处理", type: "process", tech: "Polyline Drawing" },
+                        { name: "用户界面控制", type: "process", tech: "Event Handling" }
+                    ]
+                }
+            ]
+        };
+
+        // 技术栈数据
+        const techStackData = {
+            name: "技术栈",
+            children: [
+                {
+                    name: "前端技术",
+                    children: [
+                        { name: "TypeScript", value: 40, category: "language" },
+                        { name: "HTML5", value: 20, category: "markup" },
+                        { name: "CSS3", value: 25, category: "styling" },
+                        { name: "Vite", value: 15, category: "build" }
+                    ]
+                },
+                {
+                    name: "外部服务",
+                    children: [
+                        { name: "Google Maps API", value: 45, category: "maps" },
+                        { name: "Google Gemini AI", value: 35, category: "ai" },
+                        { name: "FontAwesome", value: 20, category: "icons" }
+                    ]
+                }
+            ]
+        };
+
+        // 工作流程数据
+        const workflowData = {
+            nodes: [
+                { id: "user-input", name: "用户输入", type: "start", x: 100, y: 100 },
+                { id: "text-processing", name: "文本处理", type: "process", x: 300, y: 100 },
+                { id: "ai-request", name: "AI请求", type: "process", x: 500, y: 100 },
+                { id: "stream-response", name: "流式响应", type: "process", x: 700, y: 100 },
+                { id: "function-call", name: "函数调用", type: "decision", x: 900, y: 100 },
+                { id: "set-pin", name: "设置标记", type: "process", x: 800, y: 250 },
+                { id: "set-leg", name: "绘制路线", type: "process", x: 1000, y: 250 },
+                { id: "update-map", name: "更新地图", type: "end", x: 900, y: 400 }
+            ],
+            links: [
+                { source: "user-input", target: "text-processing" },
+                { source: "text-processing", target: "ai-request" },
+                { source: "ai-request", target: "stream-response" },
+                { source: "stream-response", target: "function-call" },
+                { source: "function-call", target: "set-pin" },
+                { source: "function-call", target: "set-leg" },
+                { source: "set-pin", target: "update-map" },
+                { source: "set-leg", target: "update-map" }
+            ]
+        };
+
+        // 颜色配置
+        const colors = {
+            project: "#2E86AB",
+            overview: "#A23B72",
+            architecture: "#F18F01",
+            modules: "#C73E1D",
+            workflow: "#6A994E",
+            build: "#FFB627",
+            frontend: "#FF6B35",
+            state: "#7209B7",
+            integration: "#F72585",
+            ai: "#4361EE",
+            feature: "#4CC9F0",
+            tool: "#7209B7",
+            config: "#F72585",
+            structure: "#4361EE",
+            styling: "#4CC9F0",
+            responsive: "#7209B7"
+        };
+
+        // 当前视图状态
+        let currentView = 'architecture';
+
+        // 初始化架构视图
+        function initArchitectureView() {
+            const width = 1200;
+            const height = 800;
+            
+            const svg = d3.select("#architecture-chart")
+                .append("svg")
+                .attr("width", width)
+                .attr("height", height);
+
+            const g = svg.append("g")
+                .attr("transform", "translate(40,40)");
+
+            // 创建树布局
+            const tree = d3.tree()
+                .size([height - 80, width - 160]);
+
+            const root = d3.hierarchy(projectData);
+            tree(root);
+
+            // 绘制连接线
+            g.selectAll(".link")
+                .data(root.links())
+                .enter().append("path")
+                .attr("class", "link")
+                .attr("d", d3.linkHorizontal()
+                    .x(d => d.y)
+                    .y(d => d.x))
+                .style("stroke", "#999")
+                .style("stroke-width", 2)
+                .style("fill", "none");
+
+            // 绘制节点
+            const node = g.selectAll(".node")
+                .data(root.descendants())
+                .enter().append("g")
+                .attr("class", "node")
+                .attr("transform", d => `translate(${d.y},${d.x})`);
+
+            node.append("circle")
+                .attr("r", d => d.children ? 8 : 6)
+                .style("fill", d => colors[d.data.type] || "#69b3a2")
+                .style("stroke", "#fff")
+                .style("stroke-width", 2);
+
+            node.append("text")
+                .attr("dy", ".35em")
+                .attr("x", d => d.children ? -13 : 13)
+                .style("text-anchor", d => d.children ? "end" : "start")
+                .style("font-size", "12px")
+                .style("font-weight", d => d.children ? "bold" : "normal")
+                .text(d => d.data.name);
+
+            // 添加交互
+            node.on("mouseover", function(event, d) {
+                const tooltip = d3.select("body").append("div")
+                    .attr("class", "tooltip")
+                    .style("opacity", 0);
+
+                tooltip.transition()
+                    .duration(200)
+                    .style("opacity", .9);
+                    
+                tooltip.html(`
+                    <strong>${d.data.name}</strong><br/>
+                    类型: ${d.data.type}<br/>
+                    ${d.data.tech ? `技术: ${d.data.tech}<br/>` : ''}
+                    ${d.data.description ? `描述: ${d.data.description}` : ''}
+                `)
+                    .style("left", (event.pageX + 10) + "px")
+                    .style("top", (event.pageY - 28) + "px");
+            })
+            .on("mouseout", function(d) {
+                d3.selectAll(".tooltip").remove();
+            });
+        }
+
+        // 初始化工作流程视图
+        function initWorkflowView() {
+            const width = 1200;
+            const height = 600;
+            
+            const svg = d3.select("#workflow-chart")
+                .append("svg")
+                .attr("width", width)
+                .attr("height", height);
+
+            // 绘制连接线
+            svg.selectAll(".workflow-link")
+                .data(workflowData.links)
+                .enter().append("line")
+                .attr("class", "workflow-link")
+                .attr("x1", d => {
+                    const source = workflowData.nodes.find(n => n.id === d.source);
+                    return source.x;
+                })
+                .attr("y1", d => {
+                    const source = workflowData.nodes.find(n => n.id === d.source);
+                    return source.y;
+                })
+                .attr("x2", d => {
+                    const target = workflowData.nodes.find(n => n.id === d.target);
+                    return target.x;
+                })
+                .attr("y2", d => {
+                    const target = workflowData.nodes.find(n => n.id === d.target);
+                    return target.y;
+                })
+                .style("stroke", "#999")
+                .style("stroke-width", 2)
+                .attr("marker-end", "url(#arrowhead)");
+
+            // 添加箭头标记
+            svg.append("defs").append("marker")
+                .attr("id", "arrowhead")
+                .attr("viewBox", "0 -5 10 10")
+                .attr("refX", 8)
+                .attr("refY", 0)
+                .attr("markerWidth", 6)
+                .attr("markerHeight", 6)
+                .attr("orient", "auto")
+                .append("path")
+                .attr("d", "M0,-5L10,0L0,5")
+                .style("fill", "#999");
+
+            // 绘制节点
+            const nodes = svg.selectAll(".workflow-node")
+                .data(workflowData.nodes)
+                .enter().append("g")
+                .attr("class", "workflow-node")
+                .attr("transform", d => `translate(${d.x},${d.y})`);
+
+            nodes.append("rect")
+                .attr("width", 120)
+                .attr("height", 40)
+                .attr("x", -60)
+                .attr("y", -20)
+                .attr("rx", 8)
+                .style("fill", d => {
+                    const typeColors = {
+                        start: "#28a745",
+                        process: "#007bff",
+                        decision: "#ffc107",
+                        end: "#dc3545"
+                    };
+                    return typeColors[d.type] || "#6c757d";
+                })
+                .style("stroke", "#fff")
+                .style("stroke-width", 2);
+
+            nodes.append("text")
+                .attr("text-anchor", "middle")
+                .attr("dy", ".35em")
+                .style("fill", "white")
+                .style("font-size", "12px")
+                .style("font-weight", "bold")
+                .text(d => d.name);
+        }
+
+        // 初始化技术栈视图
+        function initTechStackView() {
+            const width = 800;
+            const height = 600;
+            
+            const svg = d3.select("#techstack-chart")
+                .append("svg")
+                .attr("width", width)
+                .attr("height", height);
+
+            const pack = d3.pack()
+                .size([width - 40, height - 40])
+                .padding(3);
+
+            const root = d3.hierarchy(techStackData)
+                .sum(d => d.value)
+                .sort((a, b) => b.value - a.value);
+
+            pack(root);
+
+            const node = svg.selectAll(".tech-node")
+                .data(root.descendants())
+                .enter().append("g")
+                .attr("class", "tech-node")
+                .attr("transform", d => `translate(${d.x + 20},${d.y + 20})`);
+
+            node.append("circle")
+                .attr("r", d => d.r)
+                .style("fill", d => {
+                    if (!d.children) {
+                        const categoryColors = {
+                            language: "#FF6B6B",
+                            markup: "#4ECDC4",
+                            styling: "#45B7D1",
+                            build: "#96CEB4",
+                            maps: "#FFEAA7",
+                            ai: "#DDA0DD",
+                            icons: "#98D8C8"
+                        };
+                        return categoryColors[d.data.category] || "#BDC3C7";
+                    }
+                    return d.depth === 1 ? "#3498DB" : "#2C3E50";
+                })
+                .style("stroke", "#fff")
+                .style("stroke-width", 2)
+                .style("opacity", 0.8);
+
+            node.filter(d => !d.children)
+                .append("text")
+                .attr("text-anchor", "middle")
+                .attr("dy", ".35em")
+                .style("font-size", d => Math.min(d.r / 3, 14) + "px")
+                .style("font-weight", "bold")
+                .style("fill", "white")
+                .text(d => d.data.name);
+        }
+
+        // 视图切换函数
+        function showArchitectureView() {
+            hideAllViews();
+            document.getElementById('architecture-chart').style.display = 'block';
+            updateButtonStates('architecture');
+        }
+
+        function showWorkflowView() {
+            hideAllViews();
+            document.getElementById('workflow-chart').style.display = 'block';
+            if (currentView !== 'workflow') {
+                initWorkflowView();
+                currentView = 'workflow';
+            }
+            updateButtonStates('workflow');
+        }
+
+        function showTechStackView() {
+            hideAllViews();
+            document.getElementById('techstack-chart').style.display = 'block';
+            if (currentView !== 'techstack') {
+                initTechStackView();
+                currentView = 'techstack';
+            }
+            updateButtonStates('techstack');
+        }
+
+        function showModuleView() {
+            hideAllViews();
+            document.getElementById('module-chart').style.display = 'block';
+            updateButtonStates('module');
+        }
+
+        function hideAllViews() {
+            document.getElementById('architecture-chart').style.display = 'none';
+            document.getElementById('workflow-chart').style.display = 'none';
+            document.getElementById('techstack-chart').style.display = 'none';
+            document.getElementById('module-chart').style.display = 'none';
+        }
+
+        function updateButtonStates(activeView) {
+            const buttons = document.querySelectorAll('.btn');
+            buttons.forEach(btn => {
+                btn.className = 'btn btn-secondary';
+            });
+            
+            const viewMap = {
+                'architecture': 0,
+                'workflow': 1,
+                'techstack': 2,
+                'module': 3
+            };
+            
+            if (viewMap[activeView] !== undefined) {
+                buttons[viewMap[activeView]].className = 'btn btn-primary';
+            }
+        }
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            initArchitectureView();
+        });
+    </script>
+</body>
+</html>
