@@ -1,5 +1,6 @@
 import React from 'react'
 import { useGraphStore } from '@/hooks/useGraphStore'
+import type { GraphDataTableScope as HostGraphDataTableScope } from '@/hooks/store/types'
 import { LS_KEYS } from '@/lib/config'
 import { lsSetJson } from '@/lib/persistence'
 import type { GraphNode, GraphEdge, GraphData } from '@/lib/graph/types'
@@ -37,7 +38,7 @@ import { emitPropsPanelOpen } from '@/features/canvas/utils'
 import { type MarkdownSelectionToolbarState } from '@/features/markdown/ui/MarkdownSelectionToolbar'
 import { findSelectionTarget } from '@/features/markdown/ui/markdownPreviewSelection'
 
-export type GraphDataTableScope = 'all' | 'nodes' | 'edges'
+export type GraphDataTableScope = HostGraphDataTableScope
 
 export function useBottomPanelCuratorState(
   nodes: GraphNode[],

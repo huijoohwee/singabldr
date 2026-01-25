@@ -1,8 +1,9 @@
 import type { GraphDataTablePanel } from '@/features/graph-data-table/ui/GraphDataTablePanelOverlay'
 import type { GraphDataTableRowDensity } from '@/features/graph-data-table/graphDataTable'
 import type { BottomPanelCuratorContentViewModel } from '@/components/BottomPanel/BottomPanelCuratorContent'
+import type { GraphDataTableScope as HostGraphDataTableScope } from '@/hooks/store/types'
 
-export type GraphDataTableScope = 'all' | 'nodes' | 'edges'
+export type GraphDataTableScope = HostGraphDataTableScope
 
 export function buildBottomPanelCuratorToolbarModel(params: {
   graphDataTablePanel: GraphDataTablePanel

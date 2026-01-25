@@ -17,14 +17,15 @@ import {
 import { GraphDataTable } from '@/features/graph-data-table/ui/GraphDataTableTable'
 import { UI_COLOR_PRIMARY_BLUE_BORDER } from '@/features/graph-data-table/ui/GraphDataTableToolbarStyles'
 import { BottomPanelCuratorToolbar } from './BottomPanelCuratorToolbar'
+import type { GraphDataTableScope } from './BottomPanelCuratorToolbarModel'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 
 interface BottomPanelCuratorToolbarModel {
   graphDataTablePanel: GraphDataTablePanel
   setGraphDataTablePanel: React.Dispatch<React.SetStateAction<GraphDataTablePanel>>
-  graphDataTableScope: 'all' | 'nodes' | 'edges'
-  setGraphDataTableScope: (scope: 'all' | 'nodes' | 'edges') => void
+  graphDataTableScope: GraphDataTableScope
+  setGraphDataTableScope: (scope: GraphDataTableScope) => void
   viewMode: 'allRows' | 'selectionNeighborhood' | 'traversalSequence'
   setViewMode: (mode: 'allRows' | 'selectionNeighborhood' | 'traversalSequence') => void
   selectedNodeId: string | null
