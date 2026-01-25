@@ -50,6 +50,8 @@ export type MarkdownPreviewViewerProps = {
   flashLine?: number | null
   contentClassName?: string
   markdownViewerWidthMode?: 'standard' | 'wide'
+  sourceFiles?: Array<{ id: string; name: string; active?: boolean }>
+  onSourceFileSelect?: (id: string) => void
 }
 
 export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
@@ -95,6 +97,8 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
     flashLine,
     contentClassName,
     markdownViewerWidthMode,
+    sourceFiles,
+    onSourceFileSelect,
   } = props
 
   const scrollRootRef = React.useRef<HTMLDivElement | null>(null)
@@ -330,6 +334,8 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
       onToggleCollapse={handleToggleCollapse}
       onExpandAll={onExpandAll ?? handleExpandAll}
       onCollapseAll={onCollapseAll ?? handleCollapseAll}
+      sourceFiles={sourceFiles}
+      onSourceFileSelect={onSourceFileSelect}
     >
       <section
         ref={handleScrollRootRef}

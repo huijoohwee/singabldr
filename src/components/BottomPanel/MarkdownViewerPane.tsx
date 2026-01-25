@@ -43,6 +43,8 @@ type MarkdownViewerPaneProps = {
   onTocSelect?: (id: string) => void
   onTocDoubleClick?: (id: string) => void
   onTocReorder?: (parentId: string | null, fromIndex: number, toIndex: number) => void
+  sourceFiles?: Array<{ id: string; name: string; active?: boolean }>
+  onSourceFileSelect?: (id: string) => void
 }
 
 export function MarkdownViewerPane(props: MarkdownViewerPaneProps) {
@@ -81,6 +83,8 @@ export function MarkdownViewerPane(props: MarkdownViewerPaneProps) {
     onTocSelect,
     onTocDoubleClick,
     onTocReorder,
+    sourceFiles,
+    onSourceFileSelect,
   } = props
 
   return (
@@ -131,6 +135,8 @@ export function MarkdownViewerPane(props: MarkdownViewerPaneProps) {
         onTocSelect={onTocSelect}
         onTocDoubleClick={onTocDoubleClick}
         onTocReorder={onTocReorder}
+        sourceFiles={sourceFiles}
+        onSourceFileSelect={onSourceFileSelect}
       />
     </article>
   )

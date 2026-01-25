@@ -29,6 +29,8 @@ export type MarkdownPanelLayoutProps = {
   onCollapseAll?: () => void
   allCollapsed?: boolean
   hideSidebarHeader?: boolean
+  sourceFiles?: Array<{ id: string; name: string; active?: boolean }>
+  onSourceFileSelect?: (id: string) => void
 }
 
 export type MarkdownViewerWidthMode = 'standard' | 'wide'
@@ -53,6 +55,8 @@ export function MarkdownPanelLayout(props: MarkdownPanelLayoutProps) {
     onCollapseAll,
     allCollapsed: propsAllCollapsed,
     hideSidebarHeader,
+    sourceFiles,
+    onSourceFileSelect,
   } = props
 
   const [localAllCollapsed, setLocalAllCollapsed] = React.useState(false)
@@ -138,22 +142,53 @@ export function MarkdownPanelLayout(props: MarkdownPanelLayoutProps) {
         )}
           {sidebarContent ? (
             sidebarContent
-          ) : tokens ? (
-            <nav className="flex-1 overflow-auto" aria-label="Table of Contents">
-              <MarkdownTableOfContents
-                tokens={tokens}
-                onSelect={onTocSelect}
-                onDoubleClick={onTocDoubleClick}
-                onReorder={onTocReorder}
-                uiPanelTextFontClass={uiPanelTextFontClass}
-                uiPanelKeyValueTextSizeClass={uiPanelKeyValueTextSizeClass}
-                className="flex-1"
-                allCollapsed={allCollapsed}
-                collapsedIds={collapsedIds}
-                onToggleCollapse={onToggleCollapse}
-              />
-            </nav>
-          ) : null}
+          ) : (
+            <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+              {tokens || (sourceFiles && sourceFiles.length > 0) ? (
+                <nav className="flex-1 overflow-auto" aria-label="Table of Contents">
+                  {sourceFiles && sourceFiles.length > 0 && (
+                    <section className={`border-b ${UI_THEME_TOKENS.panel.border}`} aria-label={UI_COPY.markdownPreviewSourceFilesLabel}>
+                      <header className={`px-2 py-1 text-[10px] font-semibold ${UI_THEME_TOKENS.text.tertiary} uppercase ${UI_THEME_TOKENS.panel.bg}`}>
+                        {UI_COPY.markdownPreviewSourceFilesLabel}
+                      </header>
+                      <ul className="flex flex-col">
+                        {sourceFiles.map(f => (
+                          <li key={f.id}>
+                            <button
+                              type="button"
+                              onClick={() => onSourceFileSelect?.(f.id)}
+                              className={`w-full text-left px-3 py-1.5 text-xs truncate transition-colors ${
+                                f.active
+                                  ? `${UI_THEME_TOKENS.table.rowSelected} font-medium`
+                                  : `${UI_THEME_TOKENS.text.primary} ${UI_THEME_TOKENS.table.rowHover}`
+                              } ${uiPanelTextFontClass}`}
+                              title={f.name}
+                            >
+                              {f.name}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+                  {tokens ? (
+                    <MarkdownTableOfContents
+                      tokens={tokens}
+                      onSelect={onTocSelect}
+                      onDoubleClick={onTocDoubleClick}
+                      onReorder={onTocReorder}
+                      uiPanelTextFontClass={uiPanelTextFontClass}
+                      uiPanelKeyValueTextSizeClass={uiPanelKeyValueTextSizeClass}
+                      className="flex-1"
+                      allCollapsed={allCollapsed}
+                      collapsedIds={collapsedIds}
+                      onToggleCollapse={onToggleCollapse}
+                    />
+                  ) : null}
+                </nav>
+              ) : null}
+            </div>
+          )}
       </aside>
 
       <main className="flex-1 flex flex-col min-w-0 relative">

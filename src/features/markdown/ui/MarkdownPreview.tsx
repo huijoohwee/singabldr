@@ -75,6 +75,8 @@ type MarkdownPreviewProps = {
   flashLine?: number | null
   markdownViewerWidthMode?: 'standard' | 'wide'
   viewMode?: 'viewer' | 'presentation' | 'gallery'
+  sourceFiles?: Array<{ id: string; name: string; active?: boolean }>
+  onSourceFileSelect?: (id: string) => void
 }
 
 const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(function MarkdownPreview(
@@ -121,6 +123,8 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
     flashLine,
     markdownViewerWidthMode,
     viewMode = 'viewer',
+    sourceFiles,
+    onSourceFileSelect,
   },
   ref,
 ) {
@@ -470,6 +474,8 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
       annotateDisplayMode={annotateDisplayMode}
       flashLine={flashLine}
       markdownViewerWidthMode={markdownViewerWidthMode}
+      sourceFiles={sourceFiles}
+      onSourceFileSelect={onSourceFileSelect}
     />
   )
 })

@@ -52,8 +52,22 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
   const uiPanelMonospaceTextClass = useGraphStore(s => s.uiPanelMonospaceTextClass || 'font-mono text-xs')
   const schema = useGraphStore(s => s.schema)
   const selectionFlashDurationMs = useGraphStore(s => s.selectionFlashDurationMs || 500)
+  const sourceFiles = useGraphStore(s => s.sourceFiles)
   
   const themeMode = useRootThemeMode()
+
+  const onSourceFileSelect = React.useCallback((id: string) => {
+    const file = sourceFiles?.find(f => f.id === id)
+    if (!file) return
+    setMarkdownDocument(file.name, file.text)
+  }, [sourceFiles, setMarkdownDocument])
+
+  const mappedSourceFiles = React.useMemo(() => {
+    return sourceFiles?.map(f => ({
+      ...f,
+      active: f.name === markdownDocumentName
+    }))
+  }, [sourceFiles, markdownDocumentName])
 
   // UI State
   const [markdownTextHighlight, setMarkdownTextHighlight] = usePersistedBoolean(LS_KEYS.markdownTextHighlight, false)
@@ -435,6 +449,8 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
       themeMode={themeMode}
       syncViewerFromEditor={syncViewerFromEditor}
       tokens={tokens}
+      sourceFiles={mappedSourceFiles}
+      onSourceFileSelect={onSourceFileSelect}
     />
   )
 }

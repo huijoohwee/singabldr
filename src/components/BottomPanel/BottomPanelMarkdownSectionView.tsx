@@ -79,6 +79,8 @@ type BottomPanelMarkdownSectionViewProps = {
   setSelectionSource: (source: 'editor' | 'canvas' | 'table') => void
   themeMode: 'light' | 'dark'
   tokens: TokenWithLines[]
+  sourceFiles?: Array<{ id: string; name: string; active?: boolean }>
+  onSourceFileSelect?: (id: string) => void
 }
 
 export function BottomPanelMarkdownSectionView(
@@ -139,6 +141,8 @@ export function BottomPanelMarkdownSectionView(
     themeMode,
     tokens: providedTokens,
     onFullscreenToggleRequested,
+    sourceFiles,
+    onSourceFileSelect,
   } = props
 
   const {
@@ -437,6 +441,8 @@ export function BottomPanelMarkdownSectionView(
               onCollapseAll={handleCollapseAll}
               onTocSelect={handleTocSelect}
               onTocReorder={handleTocReorder}
+              sourceFiles={sourceFiles}
+              onSourceFileSelect={onSourceFileSelect}
             />
           </div>
         </section>
