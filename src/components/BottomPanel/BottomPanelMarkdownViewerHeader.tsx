@@ -36,8 +36,8 @@ export type ViewerHeaderRowProps = {
   wordWrapToggleTitle: string
   wordWrapOnTooltip: string
   wordWrapOffTooltip: string
-  annotateDisplayMode: 'inline' | 'beside'
-  setAnnotateDisplayMode: (mode: 'inline' | 'beside') => void
+  annotateDisplayMode: 'inline' | 'beside' | 'render'
+  setAnnotateDisplayMode: (mode: 'inline' | 'beside' | 'render') => void
   markdownPreviewPrevButtonLabel: string
   markdownPreviewNextButtonLabel: string
   textHighlightToggleTitle: string
@@ -50,8 +50,6 @@ export type ViewerHeaderRowProps = {
   fullscreenToggleTitle: string
   fullscreenToggleTooltip: string
   editToggleTitle: string
-  editOnTooltip: string
-  editOffTooltip: string
   isEditing: boolean
   onToggleEdit: () => void
   onExpandAll?: () => void
@@ -89,8 +87,6 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
     fullscreenToggleTitle,
     fullscreenToggleTooltip,
     editToggleTitle,
-    editOnTooltip,
-    editOffTooltip,
     isEditing,
     onToggleEdit,
     onExpandAll,
@@ -101,6 +97,9 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
   } = props
 
   const isPresentationOrGallery = markdownLayoutMode === 'presentation' || markdownLayoutMode === 'slides-gallery'
+  const viewerIconProps = ({ title: props.viewerTitle || 'Markdown Viewer' } as unknown) as Record<string, unknown>
+  const editorIconProps = ({ title: props.editorTitle || 'Markdown Editor' } as unknown) as Record<string, unknown>
+  const presentationIconProps = ({ title: 'Presentation' } as unknown) as Record<string, unknown>
 
   return (
     <section className={['flex items-center justify-between gap-2', uiPanelKeyValueTextSizeClass, uiPanelTextFontClass].join(' ')}>
@@ -118,25 +117,22 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
           {!isPresentationOrGallery && (
             isEditing ? (
               <>
-                <Edit3 className="w-4 h-4" strokeWidth={1.5} />
-                <span className="font-medium truncate">{props.editorTitle}</span>
+                <Edit3 className="w-4 h-4" strokeWidth={1.5} {...(editorIconProps as any)} />
               </>
             ) : (
               <>
-                <Eye className="w-4 h-4" strokeWidth={1.5} />
-                <span className="font-medium truncate">{props.viewerTitle}</span>
+                <Eye className="w-4 h-4" strokeWidth={1.5} {...(viewerIconProps as any)} />
               </>
             )
           )}
           {isPresentationOrGallery && (
             <>
-              <MonitorPlay className="w-4 h-4" strokeWidth={1.5} />
-              <span className="font-medium truncate">Presentation</span>
+              <MonitorPlay className="w-4 h-4" strokeWidth={1.5} {...(presentationIconProps as any)} />
             </>
           )}
         </div>
       </div>
-      <nav className="flex items-center gap-1" aria-label="Markdown Toolbar">
+      <nav className="flex items-center gap-1 flex-wrap justify-end" aria-label="Markdown Toolbar">
         {!isPresentationOrGallery && !isEditing && (
           <div className={`flex items-center mr-1 ${UI_THEME_TOKENS.badge.chip} p-0.5`}>
             <div className={`px-1 ${UI_THEME_TOKENS.text.tertiary}`}>
@@ -201,6 +197,21 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
             onClick={() => setAnnotateDisplayMode('inline')}
           >
             Inline
+          </button>
+          <button
+            type="button"
+            name="annotate-display"
+            value="render"
+            className={[
+              'px-2 py-0.5 text-[10px] rounded-sm transition-colors',
+              annotateDisplayMode === 'render'
+                ? `${UI_THEME_TOKENS.panel.bg} shadow-sm ${UI_THEME_TOKENS.button.activeText}`
+                : `${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`,
+            ].join(' ')}
+            aria-current={annotateDisplayMode === 'render' ? 'true' : undefined}
+            onClick={() => setAnnotateDisplayMode('render')}
+          >
+            Render
           </button>
         </div>
         {isEditing && (
@@ -269,11 +280,11 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
             isEditing ? uiPrimaryIconActiveClassName : uiPrimaryIconInactiveClassName
           }`}
           title={editToggleTitle}
-          tooltipContent={isEditing ? editOnTooltip : editOffTooltip}
+          tooltipContent={isEditing ? props.editorTitle || 'Markdown Editor' : props.viewerTitle || 'Markdown Viewer'}
           onClick={onToggleEdit}
           showTooltip
         >
-          <Edit3 className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
+          <ArrowLeftRight className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
         </IconButton>
         <IconButton
           className={`App-toolbar__btn flex items-center justify-center ${

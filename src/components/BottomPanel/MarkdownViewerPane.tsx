@@ -7,6 +7,7 @@ import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import { UI_COPY } from '@/lib/config'
 import type { MarkdownSelectionInfo } from './BottomPanelMarkdownSectionModel'
 import type { TokenWithLines } from '@/features/markdown/ui/markdownPreviewLex'
+import type { MarkdownGeoDatasetIntegration } from '@/features/markdown/ui/MarkdownRendererTypes'
 
 type MarkdownViewerPaneProps = {
   viewerRef: React.RefObject<HTMLDivElement>
@@ -24,7 +25,7 @@ type MarkdownViewerPaneProps = {
   setPresentationSlideState: (next: MarkdownPreviewPresentationSlideState | null) => void
   uiPanelTextFontClass: string
   uiPanelMonospaceTextClass: string
-  annotateDisplayMode: 'inline' | 'beside'
+  annotateDisplayMode: 'inline' | 'beside' | 'render'
   onShowInGraphDataTable?: (line: number) => void
   onShowInSlidesGallery?: (line: number) => void
   onShowInEditor: (line: number) => void
@@ -45,6 +46,7 @@ type MarkdownViewerPaneProps = {
   onTocReorder?: (parentId: string | null, fromIndex: number, toIndex: number) => void
   sourceFiles?: Array<{ id: string; name: string; active?: boolean }>
   onSourceFileSelect?: (id: string) => void
+  geoDatasetIntegration?: MarkdownGeoDatasetIntegration
 }
 
 export function MarkdownViewerPane(props: MarkdownViewerPaneProps) {
@@ -85,6 +87,7 @@ export function MarkdownViewerPane(props: MarkdownViewerPaneProps) {
     onTocReorder,
     sourceFiles,
     onSourceFileSelect,
+    geoDatasetIntegration,
   } = props
 
   return (
@@ -137,6 +140,7 @@ export function MarkdownViewerPane(props: MarkdownViewerPaneProps) {
         onTocReorder={onTocReorder}
         sourceFiles={sourceFiles}
         onSourceFileSelect={onSourceFileSelect}
+        geoDatasetIntegration={geoDatasetIntegration}
       />
     </article>
   )

@@ -8,7 +8,7 @@ import {
 import { splitSlides } from '@/features/markdown/ui/markdownPreviewSlides'
 import { buildSlidePreview } from '@/features/markdown/ui/markdownPresentationSlides'
 import { splitMarkdownLines } from '@/lib/markdown'
-import type { HighlightedLineRange } from './MarkdownRendererTypes'
+import type { HighlightedLineRange, MarkdownGeoDatasetIntegration } from './MarkdownRendererTypes'
 import { useMarkdownPresentation } from './useMarkdownPresentation'
 import { MarkdownPreviewViewer } from '@/features/markdown/ui/MarkdownPreviewViewer'
 import { MarkdownPreviewPresentation, SlidesSidebar } from '@/features/markdown/ui/MarkdownPreviewPresentation'
@@ -71,12 +71,13 @@ type MarkdownPreviewProps = {
   onShowInPresentation?: (line: number) => void
   onShowInSlidesGallery?: (line: number) => void
   onShowInGraphDataTable?: (line: number) => void
-  annotateDisplayMode?: 'inline' | 'beside'
+  annotateDisplayMode?: 'inline' | 'beside' | 'render'
   flashLine?: number | null
   markdownViewerWidthMode?: 'standard' | 'wide'
   viewMode?: 'viewer' | 'presentation' | 'gallery'
   sourceFiles?: Array<{ id: string; name: string; active?: boolean }>
   onSourceFileSelect?: (id: string) => void
+  geoDatasetIntegration?: MarkdownGeoDatasetIntegration
 }
 
 const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(function MarkdownPreview(
@@ -125,6 +126,7 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
     viewMode = 'viewer',
     sourceFiles,
     onSourceFileSelect,
+    geoDatasetIntegration,
   },
   ref,
 ) {
@@ -428,6 +430,7 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
           fullDocTokens={tokens}
           setShowSidebar={onToggleSidebar || (() => {})}
           showSidebar={showSidebar || false}
+          geoDatasetIntegration={geoDatasetIntegration}
         />
       </>
     )
@@ -471,6 +474,7 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
       onTocReorder={onTocReorder}
       frontmatterMermaidCode={frontmatterMermaidCode}
       codeAnnotations={codeAnnotations}
+      geoDatasetIntegration={geoDatasetIntegration}
       annotateDisplayMode={annotateDisplayMode}
       flashLine={flashLine}
       markdownViewerWidthMode={markdownViewerWidthMode}

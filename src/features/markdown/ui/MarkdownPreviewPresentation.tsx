@@ -6,7 +6,7 @@ import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import { splitMarkdownLines } from '@/lib/markdown'
 import { lexMarkdownContent, type TokenWithLines } from './markdownPreviewLex'
 import { selectTokensInLineRange } from './markdownPreviewLexUtils'
-import type { HighlightedLineRange } from './MarkdownRendererTypes'
+import type { HighlightedLineRange, MarkdownGeoDatasetIntegration } from './MarkdownRendererTypes'
 import type { MarkdownFragmentConfig } from './markdownPreviewFragments'
 import {
   buildBackgroundStyle,
@@ -67,6 +67,7 @@ type MarkdownPreviewPresentationProps = {
   fullDocTokens?: TokenWithLines[]
   showSidebar: boolean
   setShowSidebar: (show: boolean) => void
+  geoDatasetIntegration?: MarkdownGeoDatasetIntegration
 }
 
 export function MarkdownPreviewPresentation(props: MarkdownPreviewPresentationProps) {
@@ -104,6 +105,7 @@ export function MarkdownPreviewPresentation(props: MarkdownPreviewPresentationPr
     onSlideContextMenu,
     showSidebar,
     setShowSidebar,
+    geoDatasetIntegration,
   } = props
 
   const {
@@ -223,6 +225,7 @@ export function MarkdownPreviewPresentation(props: MarkdownPreviewPresentationPr
         rootThemeMode,
         effectiveHighlightBackgroundColor,
         effectiveHighlightUnderlineColor,
+        geoDatasetIntegration,
       }),
     [
       hasSlides,
@@ -246,6 +249,7 @@ export function MarkdownPreviewPresentation(props: MarkdownPreviewPresentationPr
       rootThemeMode,
       effectiveHighlightBackgroundColor,
       effectiveHighlightUnderlineColor,
+      geoDatasetIntegration,
     ],
   )
 

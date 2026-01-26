@@ -16,6 +16,7 @@ import { MarkdownEditorPane } from './MarkdownEditorPane'
 import { MarkdownViewerPane } from './MarkdownViewerPane'
 import { useMarkdownSectionLogic } from './hooks/useMarkdownSectionLogic'
 import type { TokenWithLines } from '@/features/markdown/ui/markdownPreviewLex'
+import type { MarkdownGeoDatasetIntegration } from '@/features/markdown/ui/MarkdownRendererTypes'
 
 type JsonMarkdownMode = JsonToMarkdownMode
 
@@ -38,8 +39,8 @@ type BottomPanelMarkdownSectionViewProps = {
   setMarkdownLayoutMode: (mode: MarkdownLayoutMode) => void
   markdownViewerWidthMode: 'standard' | 'wide'
   setMarkdownViewerWidthMode: (mode: 'standard' | 'wide') => void
-  annotateDisplayMode: 'inline' | 'beside'
-  setAnnotateDisplayMode: (mode: 'inline' | 'beside') => void
+  annotateDisplayMode: 'inline' | 'beside' | 'render'
+  setAnnotateDisplayMode: (mode: 'inline' | 'beside' | 'render') => void
   iconSizeClass: string
   uiIconStrokeWidth: number
   markdownWordWrap: boolean
@@ -81,6 +82,7 @@ type BottomPanelMarkdownSectionViewProps = {
   tokens: TokenWithLines[]
   sourceFiles?: Array<{ id: string; name: string; active?: boolean }>
   onSourceFileSelect?: (id: string) => void
+  geoDatasetIntegration?: MarkdownGeoDatasetIntegration
 }
 
 export function BottomPanelMarkdownSectionView(
@@ -143,6 +145,7 @@ export function BottomPanelMarkdownSectionView(
     onFullscreenToggleRequested,
     sourceFiles,
     onSourceFileSelect,
+    geoDatasetIntegration,
   } = props
 
   const {
@@ -198,7 +201,7 @@ export function BottomPanelMarkdownSectionView(
       >
         <header
           className={[
-            `px-2 py-1 border-b flex items-center justify-between gap-2 ${UI_THEME_TOKENS.panel.divider} ${UI_THEME_TOKENS.text.secondary}`,
+            `px-2 py-1 border-b flex flex-col sm:flex-row sm:items-center items-stretch justify-between gap-1 sm:gap-2 ${UI_THEME_TOKENS.panel.divider} ${UI_THEME_TOKENS.text.secondary}`,
             uiPanelKeyValueTextSizeClass,
             uiPanelTextFontClass,
           ].join(' ')}
@@ -212,17 +215,12 @@ export function BottomPanelMarkdownSectionView(
             jsonMarkdownMode={jsonMarkdownMode}
             setJsonMarkdownMode={setJsonMarkdownMode}
             jsonMarkdownSuggestedMode={jsonMarkdownSuggestedMode}
-            status={status}
-            applyStatus={applyStatus}
-            isMarkdownLargeSummary={isMarkdownLargeSummary}
             jsonModeLabel={UI_COPY.bottomPanelJsonMarkdownModeLabel}
             jsonModeAutoLabel={UI_COPY.bottomPanelJsonMarkdownModeAutoLabel}
             jsonModeTableLabel={UI_COPY.bottomPanelJsonMarkdownModeTableLabel}
             jsonModeKeyValueLabel={UI_COPY.bottomPanelJsonMarkdownModeKeyValueLabel}
             jsonModeHierarchicalLabel={UI_COPY.bottomPanelJsonMarkdownModeHierarchicalLabel}
             jsonModeSuggestedPrefix={UI_COPY.bottomPanelJsonMarkdownModeSuggestedPrefix}
-            statusLabel={UI_LABELS.markdown}
-            largeSummaryHelperText={UI_COPY.markdownLargeSummaryHelperText}
             hasFrontmatterMermaid={hasFrontmatterMermaid}
             onClickFrontmatterHint={handleClickFrontmatterMermaidHint}
           />
@@ -257,8 +255,6 @@ export function BottomPanelMarkdownSectionView(
             fullscreenToggleTooltip={UI_COPY.bottomPanelMarkdownFullscreenOffTooltip}
             onApplyMarkdown={() => void handleApplyMarkdown()}
             editToggleTitle={UI_COPY.bottomPanelMarkdownEditToggleTitle}
-            editOnTooltip={UI_COPY.bottomPanelMarkdownEditOnTooltip}
-            editOffTooltip={UI_COPY.bottomPanelMarkdownEditOffTooltip}
             isEditing={isEditing}
             onFullscreenToggleRequested={onFullscreenToggleRequested}
             onExpandAll={handleExpandAll}
@@ -443,6 +439,7 @@ export function BottomPanelMarkdownSectionView(
               onTocReorder={handleTocReorder}
               sourceFiles={sourceFiles}
               onSourceFileSelect={onSourceFileSelect}
+              geoDatasetIntegration={geoDatasetIntegration}
             />
           </div>
         </section>

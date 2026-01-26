@@ -1,6 +1,5 @@
 import React from 'react'
 import Tooltip from '@/features/panels/ui/Tooltip'
-import StatusBadge from '@/features/panels/ui/StatusBadge'
 import type { JsonToMarkdownMode } from '@/features/markdown/jsonToMarkdown'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import { BookOpen } from 'lucide-react'
@@ -16,17 +15,12 @@ type HeaderStatusRowProps = {
   jsonMarkdownMode: JsonMarkdownMode
   setJsonMarkdownMode: (mode: JsonMarkdownMode) => void
   jsonMarkdownSuggestedMode: JsonMarkdownMode
-  status: { ok: boolean | null; msg: string; details?: string }
-  applyStatus: { ok: boolean | null; msg: string } | null
-  isMarkdownLargeSummary: boolean
   jsonModeLabel: string
   jsonModeAutoLabel: string
   jsonModeTableLabel: string
   jsonModeKeyValueLabel: string
   jsonModeHierarchicalLabel: string
   jsonModeSuggestedPrefix: string
-  statusLabel: string
-  largeSummaryHelperText: string
   hasFrontmatterMermaid?: boolean
   onClickFrontmatterHint?: () => void
 }
@@ -41,17 +35,12 @@ export function HeaderStatusRow(props: HeaderStatusRowProps) {
     jsonMarkdownMode,
     setJsonMarkdownMode,
     jsonMarkdownSuggestedMode,
-    status,
-    applyStatus,
-    isMarkdownLargeSummary,
     jsonModeLabel,
     jsonModeAutoLabel,
     jsonModeTableLabel,
     jsonModeKeyValueLabel,
     jsonModeHierarchicalLabel,
     jsonModeSuggestedPrefix,
-    statusLabel,
-    largeSummaryHelperText,
     hasFrontmatterMermaid,
     onClickFrontmatterHint,
   } = props
@@ -104,7 +93,7 @@ export function HeaderStatusRow(props: HeaderStatusRowProps) {
           </option>
         </select>
         {jsonMarkdownSuggestedMode !== 'auto' && (
-          <span className="text-[10px] text-gray-400 whitespace-nowrap">
+          <span className="text-[10px] text-gray-400 whitespace-nowrap truncate max-w-[180px]">
             {jsonModeSuggestedPrefix}{' '}
             {jsonMarkdownSuggestedMode === 'table'
               ? jsonModeTableLabel
@@ -114,36 +103,16 @@ export function HeaderStatusRow(props: HeaderStatusRowProps) {
           </span>
         )}
       </div>
-      <div className="flex flex-col items-end gap-0.5">
-        <div className="flex items-center gap-2">
-          {hasFrontmatterMermaid && onClickFrontmatterHint && (
-            <button
-              type="button"
-              onClick={onClickFrontmatterHint}
-              className={`text-[10px] text-blue-600 hover:underline px-1 py-0.5 rounded hover:bg-blue-50 border border-transparent hover:border-blue-200 transition-colors`}
-              title="Frontmatter Mermaid diagram is available. Click to view."
-            >
-              Mermaid
-            </button>
-          )}
-          <StatusBadge
-            label={statusLabel}
-            ok={status.ok}
-            msg={status.msg}
-            details={applyStatus && applyStatus.msg ? applyStatus.msg : status.details}
-          />
-        </div>
-        {isMarkdownLargeSummary && (
-          <div
-            className={[
-              uiPanelKeyValueTextSizeClass,
-              `text-[10px] ${UI_THEME_TOKENS.text.tertiary}`,
-            ].join(' ')}
-          >
-            {largeSummaryHelperText}
-          </div>
-        )}
-      </div>
+      {hasFrontmatterMermaid && onClickFrontmatterHint && (
+        <button
+          type="button"
+          onClick={onClickFrontmatterHint}
+          className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline px-1 py-0.5 rounded hover:bg-blue-50 dark:hover:bg-blue-900/20 border border-transparent hover:border-blue-200 dark:hover:border-blue-700 transition-colors"
+          title="Frontmatter Mermaid diagram is available. Click to view."
+        >
+          Mermaid
+        </button>
+      )}
     </section>
   )
 }

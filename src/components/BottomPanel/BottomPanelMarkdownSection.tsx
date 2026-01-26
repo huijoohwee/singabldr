@@ -20,16 +20,18 @@ import { useRootThemeMode } from '@/features/panels/views/preview-panel/ui/merma
 import { useMarkdownApply } from './hooks/useMarkdownApply'
 import { useJsonMarkdown } from './hooks/useJsonMarkdown'
 import { useMarkdownPreviewTokens } from '@/features/markdown/ui/useMarkdownPreviewTokens'
+import type { MarkdownGeoDatasetIntegration } from '@/features/markdown/ui/MarkdownRendererTypes'
 
 export type MarkdownLayoutMode = 'split' | 'editor' | 'viewer' | 'presentation' | 'slides-gallery'
 
 type BottomPanelMarkdownSectionProps = {
   setBottomPanelCurationView?: (view: 'table' | 'json' | 'markdown') => void
   setTabStore?: (tab: BottomTab) => void
+  geoDatasetIntegration?: MarkdownGeoDatasetIntegration
 }
 
 export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProps) {
-  const { setBottomPanelCurationView } = props
+  const { setBottomPanelCurationView, geoDatasetIntegration } = props
   
   // Store selectors
   const graphData = useGraphStore(s => s.graphData)
@@ -105,11 +107,11 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
   const [markdownPresentationMode, setMarkdownPresentationMode] = usePersistedBoolean(LS_KEYS.markdownPresentationMode, false)
   const [markdownSyncScroll] = usePersistedBoolean(LS_KEYS.markdownSyncScroll, true)
   
-  const [annotateDisplayMode, setAnnotateDisplayMode] = React.useState<'inline' | 'beside'>(() => {
+  const [annotateDisplayMode, setAnnotateDisplayMode] = React.useState<'inline' | 'beside' | 'render'>(() => {
     if (typeof window === 'undefined') return 'inline'
     try {
       const raw = window.localStorage.getItem(LS_KEYS.markdownAnnotateDisplay)
-      return raw === 'beside' ? 'beside' : 'inline'
+      return raw === 'render' ? 'render' : raw === 'beside' ? 'beside' : 'inline'
     } catch {
       return 'inline'
     }
@@ -480,6 +482,7 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
       tokens={tokens}
       sourceFiles={mappedSourceFiles}
       onSourceFileSelect={onSourceFileSelect}
+      geoDatasetIntegration={geoDatasetIntegration}
     />
   )
 }

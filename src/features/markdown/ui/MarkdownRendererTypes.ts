@@ -1,4 +1,5 @@
 import type { MermaidInitConfig } from '@/features/panels/views/preview-panel/ui/mermaidConfig'
+import type { ReactNode } from 'react'
 
 export type HighlightedLineRange = { start: number; end: number } | null
 
@@ -11,6 +12,29 @@ export type InlineRenderOpts = {
     classNames: string[]
     tags: string[]
   } | null
+}
+
+export type MarkdownGeoDatasetRegistrationRequest = {
+  sourceDocumentPath: string
+  codeBlock: {
+    lang: 'geojson' | 'json'
+    text: string
+    startLine: number
+    endLine: number
+  }
+}
+
+export type MarkdownGeoDatasetRegistrationResult = {
+  ok: boolean
+  error?: string
+}
+
+export type MarkdownGeoDatasetIntegration = {
+  registerGeoJsonFeatureCollection?: (
+    req: MarkdownGeoDatasetRegistrationRequest,
+  ) => Promise<MarkdownGeoDatasetRegistrationResult> | MarkdownGeoDatasetRegistrationResult
+  renderGeoJsonFeatureCollection?: (req: MarkdownGeoDatasetRegistrationRequest) => ReactNode
+  requestOpenGeoPanel?: () => void
 }
 
 export type RenderOpts = InlineRenderOpts & {
@@ -28,4 +52,5 @@ export type RenderOpts = InlineRenderOpts & {
   previewOverlayPortalTarget?: HTMLElement | null
   collapsedIds?: Set<string>
   onToggleCollapse?: (id: string) => void
+  geoDatasetIntegration?: MarkdownGeoDatasetIntegration
 }

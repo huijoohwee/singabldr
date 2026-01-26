@@ -11,7 +11,7 @@ import { MarkdownHtmlBlock } from './MarkdownHtmlBlock'
 import { MarkdownParagraphBlock } from './MarkdownParagraphBlock'
 import { MarkdownBlockContainer } from './MarkdownBlockContainer'
 import { MarkdownFootnoteBlock } from './MarkdownFootnoteBlock'
-import type { RenderOpts } from './MarkdownRendererTypes'
+import type { MarkdownGeoDatasetIntegration, RenderOpts } from './MarkdownRendererTypes'
 
 type MarkdownTokenRendererProps = {
   tokens: TokenWithLines[]
@@ -38,8 +38,9 @@ type MarkdownTokenRendererProps = {
   collapsedIds?: Set<string>
   onToggleCollapse?: (id: string) => void
   codeAnnotations?: Record<string, string> | null
-  annotateDisplayMode?: 'inline' | 'beside'
+  annotateDisplayMode?: 'inline' | 'beside' | 'render'
   flashLine?: number | null
+  geoDatasetIntegration?: MarkdownGeoDatasetIntegration
 }
 
 const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: MarkdownTokenRendererProps) {
@@ -70,6 +71,7 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
     codeAnnotations,
     annotateDisplayMode,
     flashLine,
+    geoDatasetIntegration,
   } = props
 
   let stickyHeadingCascadeBaseDepth = 7
@@ -98,6 +100,7 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
     codeAnnotations,
     collapsedIds,
     onToggleCollapse,
+    geoDatasetIntegration,
   }
 
   const baseTextClass = markdownPresentationMode ? 'text-2xl leading-relaxed' : 'text-sm leading-normal'

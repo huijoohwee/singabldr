@@ -6,7 +6,7 @@ import type { RenderOpts } from './MarkdownRendererTypes'
 import { parseCodeInfoMeta } from './markdownCodeInfo'
 import { MarkdownBlockContainer } from './MarkdownBlockContainer'
 import * as hljsModule from 'highlight.js'
-import { Check, Copy } from 'lucide-react'
+import { Check, Columns, Copy, Eye, LayoutPanelTop } from 'lucide-react'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import { parseAnnotatedCode, type AnnotatedCodeRow } from './markdownAnnotatedCode'
 
@@ -60,7 +60,111 @@ type MarkdownCodeBlockProps = {
   wrapClass: string
   highlightStyle?: React.CSSProperties
   fragmentStep?: number
-  annotateDisplayMode?: 'inline' | 'beside'
+  annotateDisplayMode?: 'inline' | 'beside' | 'render'
+}
+
+type AnnotateDisplayMode = 'inline' | 'beside' | 'render'
+
+function GeoJsonGeoPanelRenderer(props: {
+  lang: 'geojson' | 'json'
+  text: string
+  startLine: number
+  endLine: number
+  opts: RenderOpts
+}) {
+  const { lang, text, startLine, endLine, opts } = props
+  const integration = opts.geoDatasetIntegration
+  const register = integration?.registerGeoJsonFeatureCollection
+  const requestOpen = integration?.requestOpenGeoPanel
+  const renderGeo = integration?.renderGeoJsonFeatureCollection
+
+  const [state, setState] = useState<'idle' | 'registering' | 'registered' | 'error'>('idle')
+  const [error, setError] = useState<string | null>(null)
+
+  const trimmed = String(text || '').trim()
+  const canAttemptRegister = !!trimmed && typeof register === 'function'
+  const canOpenPanel = typeof requestOpen === 'function'
+
+  React.useEffect(() => {
+    if (!canAttemptRegister) return
+    let cancelled = false
+    setState('registering')
+    setError(null)
+    Promise.resolve(
+      register({
+        sourceDocumentPath: opts.activeDocumentPath,
+        codeBlock: { lang, text, startLine, endLine },
+      }),
+    )
+      .then(res => {
+        if (cancelled) return
+        if (res && res.ok) {
+          setState('registered')
+          return
+        }
+        setState('error')
+        setError((res && typeof res.error === 'string' && res.error.trim()) ? res.error.trim() : 'Registration failed')
+      })
+      .catch(err => {
+        if (cancelled) return
+        setState('error')
+        if (err && typeof err === 'object' && 'message' in err) {
+          const msg = (err as { message?: unknown }).message
+          setError(String(msg || 'Registration failed'))
+          return
+        }
+        setError('Registration failed')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [canAttemptRegister, endLine, lang, opts.activeDocumentPath, register, startLine, text])
+
+  if (!trimmed) {
+    return (
+      <section className="w-full h-[120px] flex items-center justify-center">
+        <div className={`text-xs ${UI_THEME_TOKENS.text.tertiary}`}>Empty GeoJSON block.</div>
+      </section>
+    )
+  }
+
+  const renderReq = {
+    sourceDocumentPath: opts.activeDocumentPath,
+    codeBlock: { lang, text, startLine, endLine },
+  } satisfies Parameters<NonNullable<typeof renderGeo>>[0]
+
+  const mapNode = renderGeo ? renderGeo(renderReq) : (
+    <section className="w-full h-[120px] flex items-center justify-center">
+      <div className={`text-xs ${UI_THEME_TOKENS.text.tertiary}`}>Map preview unavailable.</div>
+    </section>
+  )
+
+  return (
+    <section className="w-full">
+      <div className="w-full">{mapNode}</div>
+      {(canAttemptRegister || canOpenPanel) && (
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <div className={`text-xs ${UI_THEME_TOKENS.text.tertiary}`}>
+            {state === 'registering'
+              ? 'Registering GeoJSON as a map layer…'
+              : state === 'registered'
+                ? 'GeoJSON registered.'
+                : state === 'error'
+                  ? error || 'GeoJSON registration failed.'
+                  : 'GeoJSON ready.'}
+          </div>
+          <button
+            type="button"
+            className={`px-2 py-1 text-xs rounded border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
+            onClick={() => requestOpen?.()}
+            disabled={!canOpenPanel}
+          >
+            Open Geo
+          </button>
+        </div>
+      )}
+    </section>
+  )
 }
 
 function ClipboardCopyButton({ text }: { text: string }) {
@@ -194,6 +298,56 @@ const AnnotatedRow = React.memo(({ row, lang, wrapClass, isBeside, textSizeClass
   )
 })
 
+function AnnotateDisplayModeToggle(props: {
+  mode: AnnotateDisplayMode
+  setMode: (mode: AnnotateDisplayMode) => void
+}) {
+  const { mode, setMode } = props
+
+  const base =
+    `p-1.5 rounded-md border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} ` +
+    `${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg} transition-colors`
+
+  const active =
+    `p-1.5 rounded-md border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} ` +
+    `${UI_THEME_TOKENS.button.activeText} shadow-sm transition-colors`
+
+  return (
+    <div className="flex items-center gap-1">
+      <button
+        type="button"
+        aria-label="Show annotations beside code"
+        title="Beside"
+        className={mode === 'beside' ? active : base}
+        aria-current={mode === 'beside' ? 'true' : undefined}
+        onClick={() => setMode('beside')}
+      >
+        <Columns className="w-3.5 h-3.5" strokeWidth={1.5} />
+      </button>
+      <button
+        type="button"
+        aria-label="Show annotations inline"
+        title="Inline"
+        className={mode === 'inline' ? active : base}
+        aria-current={mode === 'inline' ? 'true' : undefined}
+        onClick={() => setMode('inline')}
+      >
+        <LayoutPanelTop className="w-3.5 h-3.5" strokeWidth={1.5} />
+      </button>
+      <button
+        type="button"
+        aria-label="Render code block output"
+        title="Render"
+        className={mode === 'render' ? active : base}
+        aria-current={mode === 'render' ? 'true' : undefined}
+        onClick={() => setMode('render')}
+      >
+        <Eye className="w-3.5 h-3.5" strokeWidth={1.5} />
+      </button>
+    </div>
+  )
+}
+
 export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
   token: t,
   highlightClass,
@@ -202,7 +356,6 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
   highlightStyle,
   annotateDisplayMode,
 }: MarkdownCodeBlockProps) {
-  const [localViewMode, setLocalViewMode] = useState<'inline' | 'beside' | null>(null)
   const containerRef = React.useRef<HTMLElement>(null)
 
   React.useEffect(() => {
@@ -215,6 +368,7 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
   }, [])
 
   const c = t as unknown as TokensCode & { info?: string }
+  const codeText = String((c as { text?: unknown }).text ?? '')
   const meta = parseCodeInfoMeta(c)
   const lang = String(meta.lang || '').trim().toLowerCase()
   const isMermaidLang = lang === 'mermaid' || lang === 'mmd'
@@ -238,64 +392,34 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
     })
     return lines
   }, [c.info])
-  const effectiveViewMode = localViewMode ?? annotateDisplayMode ?? 'inline'
+  const [localMode, setLocalMode] = React.useState<AnnotateDisplayMode>(() => (annotateDisplayMode ?? 'inline'))
+  const [localOverride, setLocalOverride] = React.useState(false)
+
+  React.useEffect(() => {
+    if (localOverride) return
+    setLocalMode(annotateDisplayMode ?? 'inline')
+  }, [annotateDisplayMode, localOverride])
+
+  const effectiveViewMode = localMode
+  const isRender = effectiveViewMode === 'render'
   const isBeside = effectiveViewMode === 'beside'
   const textSizeClass = opts.markdownPresentationMode ? 'text-xl' : 'text-sm'
-
-  const handleToggleMode = (mode: 'inline' | 'beside') => {
-    if (mode === effectiveViewMode) return
-    
-    // Capture relative scroll position
-    const el = containerRef.current
-    let offsetFromTop = 0
-    if (el) {
-      const rect = el.getBoundingClientRect()
-      offsetFromTop = rect.top
-    }
-    
-    setLocalViewMode(mode)
-    
-    // Restore relative position after render
-    requestAnimationFrame(() => {
-        if (el) {
-            const rect = el.getBoundingClientRect()
-            const diff = rect.top - offsetFromTop
-            if (diff !== 0) {
-                // Try scrolling the window
-                window.scrollBy({ top: diff, behavior: 'auto' })
-            }
-        }
-    })
-  }
 
   // Parse for annotation view if needed
   const annotatedRows = useMemo(() => {
     if (isMermaidLang) return null
     // Attempt to parse annotations regardless of mode, but fallback to raw if empty
-    const rows = parseAnnotatedCode(c.text, lang, t.startLine)
+    const rows = parseAnnotatedCode(codeText, lang, t.startLine)
     // If no annotations found (single row with null annotation), we might treat it differently
     if (rows.length === 1 && !rows[0].annotation) return null
     return rows
-  }, [c.text, isMermaidLang, lang, t.startLine])
+  }, [codeText, isMermaidLang, lang, t.startLine])
 
   const containerClassName = [
     `rounded-lg border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} overflow-hidden shadow-sm ${textSizeClass} my-4 group highlight highlight-source-${lang} transition-shadow duration-200`,
   ]
     .filter(Boolean)
     .join(' ')
-
-  if (isMermaidLang) {
-    return (
-      <MermaidDiagram
-        code={c.text}
-        highlightClass={highlightClass}
-        frontmatterConfig={opts.mermaidFrontmatterConfig}
-        rootThemeMode={opts.rootThemeMode}
-        overlayScope={opts.previewOverlayScope}
-        overlayPortalTarget={opts.previewOverlayPortalTarget}
-      />
-    )
-  }
 
   return (
     <MarkdownBlockContainer
@@ -314,41 +438,47 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
           {lang || 'text'}
         </span>
 
-        <div className="annotate-toggle flex items-center mr-2 bg-gray-200/50 dark:bg-gray-700/50 rounded-md p-0.5">
-          <button
-            type="button"
-            name="annotate-display"
-            value="beside"
-            className={`annotate-option px-2 py-0.5 text-xs rounded-sm transition-colors ${
-              isBeside
-                ? 'selected bg-white dark:bg-gray-600 shadow-sm text-blue-600'
-                : 'text-gray-500 hover:text-gray-700'
-            }`}
-            aria-current={isBeside ? 'true' : undefined}
-            onClick={() => handleToggleMode('beside')}
-          >
-            Beside
-          </button>
-          <button
-            type="button"
-            name="annotate-display"
-            value="inline"
-            className={`annotate-option px-2 py-0.5 text-xs rounded-sm transition-colors ${
-              !isBeside
-                ? 'selected bg-white dark:bg-gray-600 shadow-sm text-blue-600'
-                : 'text-gray-500 hover:text-gray-700'
-            }`}
-            aria-current={!isBeside ? 'true' : undefined}
-            onClick={() => handleToggleMode('inline')}
-          >
-            Inline
-          </button>
+        <div className="flex items-center gap-2">
+          <AnnotateDisplayModeToggle
+            mode={localMode}
+            setMode={next => {
+              setLocalOverride(true)
+              setLocalMode(next)
+            }}
+          />
+          <ClipboardCopyButton text={codeText} />
         </div>
-
-        <ClipboardCopyButton text={c.text} />
       </header>
 
-      {annotatedRows ? (
+      {isRender ? (
+        <div className="relative overflow-hidden bg-white dark:bg-[#0d1117]">
+          {isMermaidLang ? (
+            <MermaidDiagram
+              code={codeText}
+              highlightClass={highlightClass}
+              frontmatterConfig={opts.mermaidFrontmatterConfig}
+              rootThemeMode={opts.rootThemeMode}
+              overlayScope={opts.previewOverlayScope}
+              overlayPortalTarget={opts.previewOverlayPortalTarget}
+              variant="codeblock"
+            />
+          ) : (lang === 'geojson' || lang === 'json') ? (
+            <GeoJsonGeoPanelRenderer
+              lang={lang === 'geojson' ? 'geojson' : 'json'}
+              text={codeText}
+              startLine={t.startLine}
+              endLine={t.endLine || t.startLine}
+              opts={opts}
+            />
+          ) : (
+            <div className="relative overflow-auto p-4">
+              <pre className={`m-0 p-0 bg-transparent ${wrapClass} font-mono ${textSizeClass}`}>
+                <HighlightedCode code={codeText} lang={lang} highlightLines={highlightLines} />
+              </pre>
+            </div>
+          )}
+        </div>
+      ) : annotatedRows ? (
          <div className="flex flex-col bg-white dark:bg-[#0d1117]">
              {annotatedRows.map(row => (
                  <AnnotatedRow key={row.id} row={row} lang={lang} wrapClass={wrapClass} isBeside={isBeside} textSizeClass={textSizeClass} />
@@ -357,7 +487,7 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
       ) : (
         <div className="relative overflow-auto p-4 bg-white dark:bg-[#0d1117]">
           <pre className={`m-0 p-0 bg-transparent ${wrapClass} font-mono ${textSizeClass}`}>
-            <HighlightedCode code={c.text} lang={lang} highlightLines={highlightLines} />
+            <HighlightedCode code={codeText} lang={lang} highlightLines={highlightLines} />
           </pre>
         </div>
       )}

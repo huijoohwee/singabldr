@@ -5,7 +5,7 @@ import MarkdownTokenRenderer from '@/features/markdown/ui/MarkdownTokenRenderer'
 import { splitMarkdownLines } from '@/lib/markdown'
 import { lexMarkdownContent, type TokenWithLines } from './markdownPreviewLex'
 import { selectTokensInLineRange } from './markdownPreviewLexUtils'
-import type { HighlightedLineRange } from './MarkdownRendererTypes'
+import type { HighlightedLineRange, MarkdownGeoDatasetIntegration } from './MarkdownRendererTypes'
 import type { MarkdownFragmentConfig } from './markdownPreviewFragments'
 import { parseMermaidConfigFromFrontmatter } from '@/features/panels/views/preview-panel/ui/mermaidConfig'
 import { SlideHeader, SlideFooter } from './SlideParts'
@@ -57,6 +57,7 @@ const buildTokenRendererProps = (
   fragmentStep: common.activeFragmentStep,
   fragmentClassNames: common.activeFragmentConfig.classNames,
   fragmentTags: common.activeFragmentConfig.tags,
+  geoDatasetIntegration: common.geoDatasetIntegration,
   stickyHeadingTopClass,
   stickyHeadingTopPx,
 })
@@ -219,6 +220,7 @@ type BuildSlideBodyArgs = {
   rootThemeMode: 'light' | 'dark'
   effectiveHighlightBackgroundColor: string | null
   effectiveHighlightUnderlineColor: string | null
+  geoDatasetIntegration?: MarkdownGeoDatasetIntegration
 }
 
 export const buildSlideBody = (args: BuildSlideBodyArgs): React.ReactNode => {

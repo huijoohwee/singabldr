@@ -81,6 +81,7 @@ export function MermaidDiagram({
   rootThemeMode,
   overlayScope = 'viewport',
   overlayPortalTarget,
+  variant = 'default',
 }: {
   code: string
   highlightClass: string
@@ -88,6 +89,7 @@ export function MermaidDiagram({
   rootThemeMode: 'light' | 'dark'
   overlayScope?: 'viewport' | 'container'
   overlayPortalTarget?: HTMLElement | null
+  variant?: 'default' | 'codeblock'
 }) {
   const containerRef = React.useRef<HTMLDivElement | null>(null)
   const id = React.useId().replace(/[^a-zA-Z0-9_-]/g, '_')
@@ -178,7 +180,9 @@ export function MermaidDiagram({
     <>
       <figure
         className={[
-          'mt-3 mb-3 p-3 rounded border border-gray-200 bg-white overflow-auto',
+          variant === 'codeblock'
+            ? 'm-0 p-0 rounded-none border-0 bg-transparent overflow-hidden w-full h-[320px]'
+            : 'mt-3 mb-3 p-3 rounded border border-gray-200 bg-white overflow-auto',
           highlightClass,
         ].filter(Boolean).join(' ')}
         onClick={() => {

@@ -19,7 +19,7 @@ export { addLineRangesToTokens } from './markdownPreviewLexUtils'
 
 const md = new MarkdownIt({
   html: true,
-  linkify: false,
+  linkify: true,
   typographer: false,
   breaks: false,
 })

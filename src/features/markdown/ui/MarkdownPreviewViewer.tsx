@@ -1,6 +1,6 @@
 import React from 'react'
 import MarkdownTokenRenderer from '@/features/markdown/ui/MarkdownTokenRenderer'
-import type { HighlightedLineRange } from './MarkdownRendererTypes'
+import type { HighlightedLineRange, MarkdownGeoDatasetIntegration } from './MarkdownRendererTypes'
 import type { TokenWithLines } from './markdownPreviewLex'
 import { MarkdownPanelLayout } from './MarkdownPanelLayout'
 import { getDefaultStickyHeadingTopPx, getMarkdownViewerWidthWrapperClassName } from './markdownSectionUtils'
@@ -31,6 +31,7 @@ export type MarkdownPreviewViewerProps = {
   hasFrontmatterMermaid: boolean
   frontmatterMermaidCode?: string
   codeAnnotations?: Record<string, string> | null
+  geoDatasetIntegration?: MarkdownGeoDatasetIntegration
   onScroll?: (event: React.UIEvent<HTMLDivElement>) => void
   onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => void
   onClick: (event: React.MouseEvent<HTMLDivElement>) => void
@@ -46,7 +47,7 @@ export type MarkdownPreviewViewerProps = {
   onTocDoubleClick?: (id: string) => void
   onTocReorder?: (parentId: string | null, fromIndex: number, toIndex: number) => void
   onDoubleClick?: (event: React.MouseEvent<HTMLDivElement>) => void
-  annotateDisplayMode?: 'inline' | 'beside'
+  annotateDisplayMode?: 'inline' | 'beside' | 'render'
   flashLine?: number | null
   contentClassName?: string
   markdownViewerWidthMode?: 'standard' | 'wide'
@@ -93,6 +94,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
     frontmatterMermaidCode,
     onDoubleClick,
     codeAnnotations,
+    geoDatasetIntegration,
     annotateDisplayMode,
     flashLine,
     contentClassName,
@@ -100,6 +102,8 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
     sourceFiles,
     onSourceFileSelect,
   } = props
+
+  const isRenderMode = annotateDisplayMode === 'render'
 
   const scrollRootRef = React.useRef<HTMLDivElement | null>(null)
   const handleScrollRootRef = React.useCallback(
@@ -286,6 +290,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
         previewOverlayPortalTarget={previewOverlayPortalTarget}
         markdownTextHighlight={markdownTextHighlight}
         codeAnnotations={codeAnnotations}
+        geoDatasetIntegration={geoDatasetIntegration}
         annotateDisplayMode={annotateDisplayMode}
         selectionKind={selectionKind}
         highlightBackgroundColor={effectiveHighlightBackgroundColor}
@@ -361,14 +366,20 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
               UI_THEME_TOKENS.text.primary,
             ].join(' ')}
           >
-            <MermaidDiagram
-              code={frontmatterMermaidCode}
-              highlightClass=""
-              frontmatterConfig={mermaidFrontmatterConfig}
-              rootThemeMode={rootThemeMode}
-              overlayScope={previewOverlayScope}
-              overlayPortalTarget={previewOverlayPortalTarget}
-            />
+            {isRenderMode ? (
+              <MermaidDiagram
+                code={frontmatterMermaidCode}
+                highlightClass=""
+                frontmatterConfig={mermaidFrontmatterConfig}
+                rootThemeMode={rootThemeMode}
+                overlayScope={previewOverlayScope}
+                overlayPortalTarget={previewOverlayPortalTarget}
+              />
+            ) : (
+              <pre className="m-0 p-0 bg-transparent overflow-auto">
+                <code className="block whitespace-pre font-mono text-xs">{frontmatterMermaidCode}</code>
+              </pre>
+            )}
           </figure>
         )}
         <article
