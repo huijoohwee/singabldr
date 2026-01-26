@@ -4,6 +4,7 @@ import IconButton from '@/components/IconButton'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import type { OrchestratorView } from '@/features/panels/hooks/useOrchestratorBottomPanelState'
 import { getIconSizeClass } from '@/lib/ui'
+import { UI_COPY, UI_LABELS } from '@/lib/config'
 
 type BottomPanelOrchestratorToolbarProps = {
   orchestratorView: OrchestratorView
@@ -32,20 +33,20 @@ export default function BottomPanelOrchestratorToolbar({
             className={toggleButtonClassName(orchestratorView === 'ui')}
             onClick={() => setOrchestratorView('ui')}
           >
-            UI Editor
+            {UI_COPY.orchestratorUiEditorTabLabel}
           </button>
           <button
             type="button"
             className={toggleButtonClassName(orchestratorView === 'text')}
             onClick={() => setOrchestratorView('text')}
           >
-            Text Editor
+            {UI_COPY.orchestratorTextEditorTabLabel}
           </button>
         </div>
         {orchestratorView === 'ui' && (
           <IconButton
             className="App-toolbar__btn flex items-center justify-center"
-            title={areAllOrchestratorSectionsCollapsed ? 'Expand All' : 'Collapse All'}
+            title={areAllOrchestratorSectionsCollapsed ? UI_LABELS.expandAll : UI_LABELS.collapseAll}
             onClick={() => {
               const nextCollapsed = !areAllOrchestratorSectionsCollapsed
               setAllOrchestratorSectionsCollapsed(nextCollapsed)

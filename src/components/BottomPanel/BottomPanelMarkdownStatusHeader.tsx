@@ -64,7 +64,7 @@ export function HeaderStatusRow(props: HeaderStatusRowProps) {
           <Tooltip
             content={jsonBackedBadgeTooltip}
             maxWidthPx={260}
-            contentClassName="bg-gray-800/90"
+            contentClassName={`${UI_THEME_TOKENS.tooltip.bg} ${UI_THEME_TOKENS.tooltip.text}`}
           >
             <span className={`inline-flex items-center rounded border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.headerBg} px-1 py-px text-[10px] ${UI_THEME_TOKENS.text.tertiary}`}>
               {jsonBackedBadgeLabel}
