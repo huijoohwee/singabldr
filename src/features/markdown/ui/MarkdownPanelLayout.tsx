@@ -8,6 +8,8 @@ import { slugify } from '@/features/parsers/markdownJsonLd'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import IconButton from '@/components/IconButton'
 import { getIconSizeClass } from '@/lib/ui'
+import { GripDotsIcon } from '@/features/graph-fields/ui/graphFieldIcons'
+import { applyComposedGraphFromSourceFiles } from '@/features/source-files/applyComposedGraphFromSourceFiles'
 
 export type MarkdownPanelLayoutProps = {
   children: React.ReactNode
@@ -102,6 +104,10 @@ export function MarkdownPanelLayout(props: MarkdownPanelLayoutProps) {
   const uiIconScale = useGraphStore(s => s.uiIconScale)
   const uiIconStrokeWidth = useGraphStore(s => s.uiIconStrokeWidth)
   const iconSizeClass = getIconSizeClass(uiIconScale)
+  const reorderSourceFiles = useGraphStore(s => s.reorderSourceFiles)
+
+  const [draggingSourceFileId, setDraggingSourceFileId] = React.useState<string | null>(null)
+  const [dragOverSourceFileId, setDragOverSourceFileId] = React.useState<string | null>(null)
 
   return (
     <section className={`flex flex-1 min-h-0 relative h-full ${className || ''}`}>
@@ -154,18 +160,66 @@ export function MarkdownPanelLayout(props: MarkdownPanelLayoutProps) {
                       <ul className="flex flex-col">
                         {sourceFiles.map(f => (
                           <li key={f.id}>
-                            <button
-                              type="button"
+                            <div
+                              className={[
+                                `border-b ${UI_THEME_TOKENS.panel.divider} last:border-b-0 px-2 py-1.5`,
+                                'flex items-center gap-2 border-l-2',
+                                f.active ? UI_THEME_TOKENS.table.rowSelected : UI_THEME_TOKENS.table.rowHoverAmber,
+                                dragOverSourceFileId === f.id ? UI_THEME_TOKENS.table.rowSelectedBorder : '',
+                                'min-w-0 overflow-hidden cursor-pointer',
+                              ]
+                                .filter(Boolean)
+                                .join(' ')}
+                              draggable
                               onClick={() => onSourceFileSelect?.(f.id)}
-                              className={`w-full text-left px-3 py-1.5 text-xs truncate transition-colors ${
-                                f.active
-                                  ? `${UI_THEME_TOKENS.table.rowSelected} font-medium`
-                                  : `${UI_THEME_TOKENS.text.primary} ${UI_THEME_TOKENS.table.rowHover}`
-                              } ${uiPanelTextFontClass}`}
+                              onDragStart={e => {
+                                const t = e.target as HTMLElement | null
+                                if (t?.tagName && ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'A', 'LABEL'].includes(t.tagName)) {
+                                  e.preventDefault()
+                                  return
+                                }
+                                setDraggingSourceFileId(f.id)
+                                setDragOverSourceFileId(f.id)
+                                e.dataTransfer.effectAllowed = 'move'
+                                e.dataTransfer.setData('text/plain', f.id)
+                              }}
+                              onDragOver={e => {
+                                e.preventDefault()
+                                if (!draggingSourceFileId) return
+                                e.dataTransfer.dropEffect = 'move'
+                                setDragOverSourceFileId(f.id)
+                              }}
+                              onDrop={e => {
+                                e.preventDefault()
+                                const from = draggingSourceFileId || e.dataTransfer.getData('text/plain')
+                                if (!from || from === f.id) return
+                                reorderSourceFiles(from, f.id)
+                                applyComposedGraphFromSourceFiles()
+                                setDraggingSourceFileId(null)
+                                setDragOverSourceFileId(null)
+                              }}
+                              onDragEnd={() => {
+                                setDraggingSourceFileId(null)
+                                setDragOverSourceFileId(null)
+                              }}
+                              onDragLeave={e => {
+                                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                                  if (dragOverSourceFileId === f.id) setDragOverSourceFileId(null)
+                                }
+                              }}
                               title={f.name}
                             >
-                              {f.name}
-                            </button>
+                              <GripDotsIcon className={`${iconSizeClass} ${UI_THEME_TOKENS.text.tertiary}`} />
+                              <div
+                                className={[
+                                  'min-w-0 flex-1 text-xs truncate transition-colors',
+                                  f.active ? 'font-medium' : UI_THEME_TOKENS.text.primary,
+                                  uiPanelTextFontClass,
+                                ].join(' ')}
+                              >
+                                {f.name}
+                              </div>
+                            </div>
                           </li>
                         ))}
                       </ul>

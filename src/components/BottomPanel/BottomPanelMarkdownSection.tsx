@@ -53,21 +53,50 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
   const schema = useGraphStore(s => s.schema)
   const selectionFlashDurationMs = useGraphStore(s => s.selectionFlashDurationMs || 500)
   const sourceFiles = useGraphStore(s => s.sourceFiles)
+  const setJsonSourceDocument = useGraphStore(s => s.setJsonSourceDocument)
   
   const themeMode = useRootThemeMode()
 
   const onSourceFileSelect = React.useCallback((id: string) => {
     const file = sourceFiles?.find(f => f.id === id)
     if (!file) return
-    setMarkdownDocument(file.name, file.text)
-  }, [sourceFiles, setMarkdownDocument])
+    const lower = String(file.name || '').toLowerCase()
+    const isJsonish =
+      lower.endsWith('.json') ||
+      lower.endsWith('.jsonld') ||
+      lower.endsWith('.geojson') ||
+      lower.endsWith('.csv') ||
+      lower.endsWith('.yaml') ||
+      lower.endsWith('.yml')
+    if (isJsonish) {
+      setJsonSourceDocument(file.name, file.text)
+      setBottomPanelCurationView?.('json')
+    } else {
+      setMarkdownDocument(file.name, file.text)
+      setMarkdownDocumentSourceUrl(file.source?.kind === 'url' ? String(file.source?.url || '').trim() || null : null)
+      setBottomPanelCurationView?.('markdown')
+    }
+  }, [setBottomPanelCurationView, setJsonSourceDocument, setMarkdownDocument, setMarkdownDocumentSourceUrl, sourceFiles])
 
   const mappedSourceFiles = React.useMemo(() => {
-    return sourceFiles?.map(f => ({
-      ...f,
-      active: f.name === markdownDocumentName
-    }))
+    return (sourceFiles || [])
+      .filter(f => f.enabled)
+      .map(f => ({
+        ...f,
+        active: f.name === markdownDocumentName,
+      }))
   }, [sourceFiles, markdownDocumentName])
+
+  React.useEffect(() => {
+    const active = (sourceFiles || []).find(f => f.name === markdownDocumentName)
+    if (active && active.enabled) return
+    const next = (sourceFiles || []).find(f => f.enabled && String(f.text || '').trim())
+    if (next) {
+      setMarkdownDocument(next.name, next.text)
+      return
+    }
+    if (active) setMarkdownDocument(null, null)
+  }, [markdownDocumentName, setMarkdownDocument, sourceFiles])
 
   // UI State
   const [markdownTextHighlight, setMarkdownTextHighlight] = usePersistedBoolean(LS_KEYS.markdownTextHighlight, false)

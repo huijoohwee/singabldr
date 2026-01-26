@@ -4,6 +4,8 @@ import { UI_COPY } from '@/lib/config'
 import { loadGraphDataFromTextViaParser } from '@/features/parsers/loader'
 import { getDocumentPathFromMetadata, toMetadataRecord } from '@/lib/graph/documentMetadata'
 import { emitMarkdownPanelMetric } from '@/features/metrics/uiMetrics'
+import { composeGraphFromSourceLayers } from '@/lib/graph/sourceLayers'
+import { hashStringToHex } from '@/lib/hash/stringHash'
 
 type UseMarkdownApplyProps = {
   markdownText: string
@@ -23,6 +25,10 @@ export function useMarkdownApply(props: UseMarkdownApplyProps) {
     activeDocumentPath,
     hasSelection,
   } = props
+
+  const updateSourceFile = useGraphStore(s => s.updateSourceFile)
+  const setGraphData = useGraphStore(s => s.setGraphData)
+  const setGraphDataPreservingLayout = useGraphStore(s => s.setGraphDataPreservingLayout)
 
   const [applyStatus, setApplyStatus] = React.useState<{
     ok: boolean | null
@@ -68,6 +74,81 @@ export function useMarkdownApply(props: UseMarkdownApplyProps) {
     try {
       const beforeStore = useGraphStore.getState()
       const beforeGraph = beforeStore.graphData || null
+      const storeSourceFiles = beforeStore.sourceFiles || []
+      const exactSourceFile =
+        storeSourceFiles.find(f => String(f.name || '').trim() === targetDocumentPath.trim()) ||
+        storeSourceFiles.find(f => String(f.name || '').trim() === baseName.trim()) ||
+        null
+
+      if (exactSourceFile && typeof updateSourceFile === 'function') {
+        updateSourceFile(exactSourceFile.id, {
+          text: markdownText,
+          status: 'loading',
+          error: undefined,
+          parsedGraphData: undefined,
+          parsedParserId: undefined,
+          parsedTextHash: undefined,
+        })
+        const res = await loadGraphDataFromTextViaParser(baseName, markdownText, { applyToStore: false })
+        if (!res || !res.graphData) {
+          updateSourceFile(exactSourceFile.id, { status: 'error', error: UI_COPY.parserDataLoadFailed })
+          setApplyStatus({ ok: false, msg: UI_COPY.parserDataLoadFailed })
+          return
+        }
+        const warnings = res.warnings || []
+        const counts = res.counts
+        const nodeCount = counts ? Number(counts.n || 0) : 0
+        const edgeCount = counts ? Number(counts.e || 0) : 0
+        const hasGraph = nodeCount > 0 || edgeCount > 0
+        if (warnings.length > 0 && !hasGraph) {
+          updateSourceFile(exactSourceFile.id, { status: 'error', error: warnings[0] || UI_COPY.parserDataLoadFailed })
+          setApplyStatus({
+            ok: false,
+            msg: UI_COPY.parserDataLoadSyntaxErrorStatus(warnings[0] || ''),
+          })
+          return
+        }
+        updateSourceFile(exactSourceFile.id, {
+          status: 'parsed',
+          error: undefined,
+          parsedParserId: res.parserId,
+          parsedTextHash: hashStringToHex(markdownText),
+          parsedGraphData: res.graphData,
+        })
+
+        const afterStore = useGraphStore.getState()
+        const layers = (afterStore.sourceFiles || []).map(f => ({
+          id: f.id,
+          name: f.name,
+          enabled: Boolean(f.enabled),
+          source: f.source,
+          text: f.text,
+          parsedTextHash: f.parsedTextHash,
+          parsedGraphData: f.parsedGraphData,
+        }))
+        const { graphData, contentKey, orderKey } = composeGraphFromSourceLayers({ layers })
+        const prevMeta = (beforeGraph?.metadata || {}) as Record<string, unknown>
+        const prevContentKey = typeof prevMeta.sourceLayerHash === 'string' ? prevMeta.sourceLayerHash : ''
+        const prevOrderKey = typeof prevMeta.sourceLayerOrderHash === 'string' ? prevMeta.sourceLayerOrderHash : ''
+        if (prevContentKey === contentKey && prevOrderKey === orderKey) {
+          setApplyStatus({
+            ok: true,
+            msg: res.input && res.input.name ? res.input.name : UI_COPY.parserDataLoadSuccess,
+          })
+          return
+        }
+        if (prevContentKey === contentKey && prevOrderKey !== orderKey) {
+          if (typeof setGraphDataPreservingLayout === 'function') setGraphDataPreservingLayout(graphData)
+        } else {
+          if (typeof setGraphData === 'function') setGraphData(graphData)
+        }
+        setApplyStatus({
+          ok: true,
+          msg: res.input && res.input.name ? res.input.name : UI_COPY.parserDataLoadSuccess,
+        })
+        return
+      }
+
       const res = await loadGraphDataFromTextViaParser(baseName, markdownText)
       if (!res) {
         setApplyStatus({ ok: false, msg: UI_COPY.parserDataLoadFailed })
