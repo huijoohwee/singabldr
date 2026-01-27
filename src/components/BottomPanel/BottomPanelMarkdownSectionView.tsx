@@ -189,7 +189,7 @@ export function BottomPanelMarkdownSectionView(
       ? 'gallery'
       : 'viewer'
 
-  const isEditing = !markdownPresentationMode && markdownLayoutMode === 'editor'
+  const isEditing = markdownLayoutMode === 'editor'
 
   return (
     <section className="h-full min-h-0 flex flex-col">
@@ -231,6 +231,7 @@ export function BottomPanelMarkdownSectionView(
             editorTitle={UI_COPY.bottomPanelMarkdownEditorTitle}
             markdownLayoutMode={markdownLayoutMode}
             setMarkdownLayoutMode={setMarkdownLayoutMode}
+            setMarkdownPresentationMode={setMarkdownPresentationMode}
             iconSizeClass={iconSizeClass}
             uiIconStrokeWidth={uiIconStrokeWidth}
             markdownTextHighlight={markdownTextHighlight}
@@ -265,6 +266,7 @@ export function BottomPanelMarkdownSectionView(
             onToggleEdit={() => {
               const nextIsEditing = !isEditing
               if (nextIsEditing) {
+                setMarkdownPresentationMode(false)
                 setMarkdownLayoutMode('editor')
                 // When toggling to editor, try to sync scroll to current viewer position
                 // We can use the start line of the visible range
@@ -298,6 +300,7 @@ export function BottomPanelMarkdownSectionView(
                       ? fallbackTextarea.scrollTop / editorScrollable
                       : null
 
+                setMarkdownPresentationMode(false)
                 setMarkdownLayoutMode('viewer')
                 // Trigger sync from editor to viewer
                 if (syncViewerFromEditor) {
@@ -377,10 +380,12 @@ export function BottomPanelMarkdownSectionView(
             }}
             onShowInPresentation={(line) => {
               setMarkdownLayoutMode('presentation')
+              setMarkdownPresentationMode(false)
               triggerJump(line)
             }}
             onShowInSlidesGallery={(line) => {
               setMarkdownLayoutMode('slides-gallery')
+              setMarkdownPresentationMode(false)
               triggerJump(line)
             }}
             onShowInGraphDataTable={(line) => onShowInGraphDataTable?.(line)}

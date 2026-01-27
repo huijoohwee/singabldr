@@ -30,10 +30,11 @@ export type MarkdownGeoDatasetRegistrationResult = {
 }
 
 export type MarkdownGeoDatasetIntegration = {
+  isGeoJsonCodeBlock?: (req: MarkdownGeoDatasetRegistrationRequest) => boolean
   registerGeoJsonFeatureCollection?: (
     req: MarkdownGeoDatasetRegistrationRequest,
   ) => Promise<MarkdownGeoDatasetRegistrationResult> | MarkdownGeoDatasetRegistrationResult
-  renderGeoJsonFeatureCollection?: (req: MarkdownGeoDatasetRegistrationRequest) => ReactNode
+  renderGeoJsonFeatureCollection?: (req: MarkdownGeoDatasetRegistrationRequest) => ReactNode | null
   requestOpenGeoPanel?: () => void
 }
 

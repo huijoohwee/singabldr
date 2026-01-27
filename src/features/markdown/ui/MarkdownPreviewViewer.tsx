@@ -1,11 +1,11 @@
 import React from 'react'
 import MarkdownTokenRenderer from '@/features/markdown/ui/MarkdownTokenRenderer'
-import type { HighlightedLineRange, MarkdownGeoDatasetIntegration } from './MarkdownRendererTypes'
+import type { HighlightedLineRange, MarkdownGeoDatasetIntegration, RenderOpts } from './MarkdownRendererTypes'
 import type { TokenWithLines } from './markdownPreviewLex'
 import { MarkdownPanelLayout } from './MarkdownPanelLayout'
 import { getDefaultStickyHeadingTopPx, getMarkdownViewerWidthWrapperClassName } from './markdownSectionUtils'
 import { slugify } from '@/features/parsers/markdownJsonLd'
-import { MermaidDiagram } from '@/features/panels/views/preview-panel/ui/MermaidDiagram'
+import { MarkdownCodeBlock } from './MarkdownCodeBlock'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 
@@ -28,8 +28,8 @@ export type MarkdownPreviewViewerProps = {
   effectiveHighlightBackgroundColor: string | null
   effectiveHighlightUnderlineColor: string | null
   scrollClass: string
-  hasFrontmatterMermaid: boolean
   frontmatterMermaidCode?: string
+  frontmatterRawText?: string
   codeAnnotations?: Record<string, string> | null
   geoDatasetIntegration?: MarkdownGeoDatasetIntegration
   onScroll?: (event: React.UIEvent<HTMLDivElement>) => void
@@ -76,7 +76,6 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
     effectiveHighlightBackgroundColor,
     effectiveHighlightUnderlineColor,
     scrollClass,
-    hasFrontmatterMermaid,
     onScroll,
     onContextMenu,
     onClick,
@@ -92,6 +91,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
     onTocDoubleClick,
     onTocReorder,
     frontmatterMermaidCode,
+    frontmatterRawText,
     onDoubleClick,
     codeAnnotations,
     geoDatasetIntegration,
@@ -104,6 +104,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
   } = props
 
   const isRenderMode = annotateDisplayMode === 'render'
+  const frontmatterModeEnabled = useGraphStore(s => s.frontmatterModeEnabled || false)
 
   const scrollRootRef = React.useRef<HTMLDivElement | null>(null)
   const handleScrollRootRef = React.useCallback(
@@ -304,6 +305,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
       activeDocumentPath,
       effectiveHighlightBackgroundColor,
       effectiveHighlightUnderlineColor,
+      geoDatasetIntegration,
       highlightedLineRange,
       markdownTextHighlight,
       markdownWordWrap,
@@ -324,6 +326,97 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
       flashLine,
     ],
   )
+
+  const frontmatterBlocks = React.useMemo(() => {
+    if (!frontmatterModeEnabled) return null
+    const yaml = String(frontmatterRawText || '').trim()
+    const mermaid = String(frontmatterMermaidCode || '').trim()
+    if (!yaml && !mermaid) return null
+
+    const wrapClass = markdownWordWrap ? 'whitespace-pre-wrap break-words' : ''
+
+    const opts: RenderOpts = {
+      activeDocumentPath,
+      highlightedLineRange,
+      markdownWordWrap,
+      markdownPresentationMode: false,
+      uiPanelTextFontClass,
+      uiPanelMonospaceTextClass,
+      stickyHeadingTopClass,
+      stickyHeadingTopPx: effectiveStickyHeadingTopPx,
+      mermaidFrontmatterConfig: mermaidFrontmatterConfig as never,
+      rootThemeMode,
+      previewOverlayScope,
+      previewOverlayPortalTarget,
+      codeAnnotations,
+      collapsedIds: effectiveCollapsedIds,
+      onToggleCollapse: handleToggleCollapse,
+      geoDatasetIntegration,
+    }
+
+    const mkCodeToken = (args: { lang: string; text: string; startLine: number }): TokenWithLines => {
+      const lines = String(args.text || '').split('\n').length
+      return {
+        type: 'code',
+        raw: args.text,
+        text: args.text,
+        lang: args.lang,
+        info: args.lang,
+        startLine: args.startLine,
+        endLine: Math.max(args.startLine, args.startLine + Math.max(0, lines - 1)),
+      } as unknown as TokenWithLines
+    }
+
+    const blocks: React.ReactNode[] = []
+
+    if (yaml) {
+      blocks.push(
+        <MarkdownCodeBlock
+          key="frontmatter:yaml"
+          token={mkCodeToken({ lang: 'yaml', text: yaml, startLine: 1 })}
+          annotateDisplayMode="inline"
+          highlightClass=""
+          opts={opts}
+          wrapClass={wrapClass}
+        />,
+      )
+    }
+
+    if (mermaid) {
+      blocks.push(
+        <MarkdownCodeBlock
+          key="frontmatter:mermaid"
+          token={mkCodeToken({ lang: 'mermaid', text: mermaid, startLine: 1 })}
+          annotateDisplayMode={annotateDisplayMode}
+          highlightClass=""
+          opts={opts}
+          wrapClass={wrapClass}
+        />,
+      )
+    }
+
+    return <div className="mb-8">{blocks}</div>
+  }, [
+    activeDocumentPath,
+    annotateDisplayMode,
+    codeAnnotations,
+    effectiveCollapsedIds,
+    effectiveStickyHeadingTopPx,
+    frontmatterMermaidCode,
+    frontmatterModeEnabled,
+    frontmatterRawText,
+    geoDatasetIntegration,
+    handleToggleCollapse,
+    highlightedLineRange,
+    markdownWordWrap,
+    mermaidFrontmatterConfig,
+    previewOverlayPortalTarget,
+    previewOverlayScope,
+    rootThemeMode,
+    stickyHeadingTopClass,
+    uiPanelMonospaceTextClass,
+    uiPanelTextFontClass,
+  ])
 
   return (
     <MarkdownPanelLayout
@@ -357,31 +450,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
         data-testid="markdown-preview-root"
         aria-label="Markdown Preview Content"
       >
-        {hasFrontmatterMermaid && frontmatterMermaidCode && (
-          <figure
-            className={[
-              'mb-8 p-4 border rounded overflow-auto',
-              UI_THEME_TOKENS.panel.bg,
-              UI_THEME_TOKENS.panel.border,
-              UI_THEME_TOKENS.text.primary,
-            ].join(' ')}
-          >
-            {isRenderMode ? (
-              <MermaidDiagram
-                code={frontmatterMermaidCode}
-                highlightClass=""
-                frontmatterConfig={mermaidFrontmatterConfig}
-                rootThemeMode={rootThemeMode}
-                overlayScope={previewOverlayScope}
-                overlayPortalTarget={previewOverlayPortalTarget}
-              />
-            ) : (
-              <pre className="m-0 p-0 bg-transparent overflow-auto">
-                <code className="block whitespace-pre font-mono text-xs">{frontmatterMermaidCode}</code>
-              </pre>
-            )}
-          </figure>
-        )}
+        {frontmatterBlocks}
         <article
           className={
             contentClassName ||

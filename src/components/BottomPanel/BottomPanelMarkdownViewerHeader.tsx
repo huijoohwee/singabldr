@@ -6,6 +6,7 @@ import {
   Columns,
   Edit3,
   Eye,
+  FileText,
   LayoutGrid,
   LayoutPanelTop,
   Maximize2,
@@ -15,6 +16,7 @@ import {
 import IconButton from '@/components/IconButton'
 import { uiPrimaryIconActiveClassName, uiPrimaryIconInactiveClassName } from '@/features/graph-data-table/ui/GraphDataTableToolbarStyles'
 import { emitMarkdownPanelMetric } from '@/features/metrics/uiMetrics'
+import { useGraphStore } from '@/hooks/useGraphStore'
 
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 
@@ -31,6 +33,7 @@ export type ViewerHeaderRowProps = {
   setMarkdownViewerWidthMode?: (next: 'standard' | 'wide') => void
   markdownLayoutMode: 'split' | 'editor' | 'viewer' | 'presentation' | 'slides-gallery'
   setMarkdownLayoutMode: (mode: 'split' | 'editor' | 'viewer' | 'presentation' | 'slides-gallery') => void
+  setMarkdownPresentationMode?: (next: boolean) => void
   markdownWordWrap: boolean
   setMarkdownWordWrap: (next: boolean) => void
   wordWrapToggleTitle: string
@@ -71,6 +74,7 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
     setMarkdownViewerWidthMode,
     markdownLayoutMode,
     setMarkdownLayoutMode,
+    setMarkdownPresentationMode,
     markdownWordWrap,
     setMarkdownWordWrap,
     wordWrapToggleTitle,
@@ -95,6 +99,17 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
     showSidebar,
     onToggleSidebar,
   } = props
+
+  const frontmatterModeEnabled = useGraphStore(s => s.frontmatterModeEnabled || false)
+  const setFrontmatterModeEnabled = useGraphStore(s => s.setFrontmatterModeEnabled)
+  const markdownDocumentText = useGraphStore(s => s.markdownDocumentText)
+
+  const hasTopFrontmatter = React.useMemo(() => {
+    const raw = String(markdownDocumentText || '')
+    if (!raw.trim()) return false
+    const firstLine = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n')[0]
+    return String(firstLine || '').trim() === '---'
+  }, [markdownDocumentText])
 
   const isPresentationOrGallery = markdownLayoutMode === 'presentation' || markdownLayoutMode === 'slides-gallery'
   const viewerIconProps = ({ title: props.viewerTitle || 'Markdown Viewer' } as unknown) as Record<string, unknown>
@@ -165,53 +180,61 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
           </div>
         )}
         <div className={`flex items-center mr-1 ${UI_THEME_TOKENS.badge.chip} p-0.5`}>
-          <div className={`px-1 ${UI_THEME_TOKENS.text.tertiary}`}>
-             <Columns className="w-3 h-3" strokeWidth={1.5} />
-          </div>
           <button
             type="button"
             name="annotate-display"
             value="beside"
             className={[
-              'px-2 py-0.5 text-[10px] rounded-sm transition-colors',
+              'p-1.5 rounded-sm transition-colors',
               annotateDisplayMode === 'beside'
                 ? `${UI_THEME_TOKENS.panel.bg} shadow-sm ${UI_THEME_TOKENS.button.activeText}`
                 : `${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`,
             ].join(' ')}
             aria-current={annotateDisplayMode === 'beside' ? 'true' : undefined}
+            aria-label="Show annotations beside code"
+            title="Beside"
             onClick={() => setAnnotateDisplayMode('beside')}
           >
-            Beside
+            <Columns className="w-3.5 h-3.5" strokeWidth={1.5} />
           </button>
           <button
             type="button"
             name="annotate-display"
             value="inline"
             className={[
-              'px-2 py-0.5 text-[10px] rounded-sm transition-colors',
+              'p-1.5 rounded-sm transition-colors',
               annotateDisplayMode === 'inline'
                 ? `${UI_THEME_TOKENS.panel.bg} shadow-sm ${UI_THEME_TOKENS.button.activeText}`
                 : `${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`,
             ].join(' ')}
             aria-current={annotateDisplayMode === 'inline' ? 'true' : undefined}
+            aria-label="Show annotations inline"
+            title="Inline"
             onClick={() => setAnnotateDisplayMode('inline')}
           >
-            Inline
+            <LayoutPanelTop className="w-3.5 h-3.5" strokeWidth={1.5} />
           </button>
           <button
             type="button"
             name="annotate-display"
             value="render"
             className={[
-              'px-2 py-0.5 text-[10px] rounded-sm transition-colors',
+              'p-1.5 rounded-sm transition-colors',
               annotateDisplayMode === 'render'
                 ? `${UI_THEME_TOKENS.panel.bg} shadow-sm ${UI_THEME_TOKENS.button.activeText}`
                 : `${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`,
             ].join(' ')}
             aria-current={annotateDisplayMode === 'render' ? 'true' : undefined}
-            onClick={() => setAnnotateDisplayMode('render')}
+            aria-label="Render code block output"
+            title="Render"
+            onClick={() => {
+              setAnnotateDisplayMode('render')
+              if (!frontmatterModeEnabled && hasTopFrontmatter) {
+                setFrontmatterModeEnabled(true)
+              }
+            }}
           >
-            Render
+            <Eye className="w-3.5 h-3.5" strokeWidth={1.5} />
           </button>
         </div>
         {isEditing && (
@@ -255,6 +278,17 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
         >
           <WrapText className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
         </IconButton>
+        <IconButton
+          className={`App-toolbar__btn flex items-center justify-center ${
+            frontmatterModeEnabled ? uiPrimaryIconActiveClassName : uiPrimaryIconInactiveClassName
+          }`}
+          title={frontmatterModeEnabled ? 'Hide Frontmatter' : 'Show Frontmatter'}
+          tooltipContent={frontmatterModeEnabled ? 'Hide Frontmatter' : 'Show Frontmatter'}
+          onClick={() => setFrontmatterModeEnabled(!frontmatterModeEnabled)}
+          showTooltip
+        >
+          <FileText className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
+        </IconButton>
         {!isPresentationOrGallery && (onExpandAll || onCollapseAll) && typeof allCollapsed === 'boolean' && (
           <IconButton
             className={`App-toolbar__btn flex items-center justify-center ${uiPrimaryIconInactiveClassName}`}
@@ -292,7 +326,10 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
           }`}
           title="Markdown Presentation"
           tooltipContent="Markdown Presentation"
-          onClick={() => setMarkdownLayoutMode('presentation')}
+          onClick={() => {
+            setMarkdownPresentationMode?.(false)
+            setMarkdownLayoutMode('presentation')
+          }}
           showTooltip
         >
           <MonitorPlay className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
@@ -303,7 +340,10 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
           }`}
           title="Gallery"
           tooltipContent="Gallery"
-          onClick={() => setMarkdownLayoutMode('slides-gallery')}
+          onClick={() => {
+            setMarkdownPresentationMode?.(false)
+            setMarkdownLayoutMode('slides-gallery')
+          }}
           showTooltip
         >
           <LayoutGrid className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
@@ -317,17 +357,6 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
         >
           <Maximize2 className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
         </IconButton>
-        {isPresentationOrGallery && (
-          <IconButton
-            className={`App-toolbar__btn flex items-center justify-center ${uiPrimaryIconInactiveClassName}`}
-            title="Enter Full Screen"
-            tooltipContent="Enter Full Screen"
-            onClick={onFullscreenToggleRequested}
-            showTooltip
-          >
-            <Maximize2 className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
-          </IconButton>
-        )}
       </nav>
     </section>
   )

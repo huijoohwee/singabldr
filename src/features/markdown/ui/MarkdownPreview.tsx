@@ -146,6 +146,15 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
     activeDocumentPath,
   )
 
+  const frontmatterRawText = React.useMemo(() => {
+    const lines = splitMarkdownLines(markdownText || '')
+    if (!lines.length) return null
+    if (String(lines[0] || '').trim() !== '---') return null
+    if (!startLineOffset || startLineOffset <= 0) return null
+    const raw = lines.slice(0, startLineOffset).join('\n')
+    return raw.trim() ? raw : null
+  }, [markdownText, startLineOffset])
+
   const { headMeta, slides } = React.useMemo(
     () =>
       splitSlides(markdownText || '', {
@@ -192,7 +201,6 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
   }, [headMeta])
 
   const frontmatterMermaidCode = frontmatterMermaidCodeProp ?? computedFrontmatterMermaidCode
-  const hasFrontmatterMermaid = !!frontmatterMermaidCode
   const isPresentationMode = markdownPresentationMode || viewMode === 'presentation'
 
   const {
@@ -456,7 +464,6 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
       effectiveHighlightBackgroundColor={effectiveHighlightBackgroundColor}
       effectiveHighlightUnderlineColor={effectiveHighlightUnderlineColor}
       scrollClass={scrollClass}
-      hasFrontmatterMermaid={hasFrontmatterMermaid}
       onScroll={onScroll}
       onContextMenu={handleContextMenu}
       onClick={handleClick}
@@ -473,6 +480,7 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
       onTocDoubleClick={onTocDoubleClick}
       onTocReorder={onTocReorder}
       frontmatterMermaidCode={frontmatterMermaidCode}
+      frontmatterRawText={frontmatterRawText || undefined}
       codeAnnotations={codeAnnotations}
       geoDatasetIntegration={geoDatasetIntegration}
       annotateDisplayMode={annotateDisplayMode}

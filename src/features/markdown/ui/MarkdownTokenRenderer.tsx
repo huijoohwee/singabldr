@@ -114,7 +114,7 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
   const renderBlockTokens = (list: TokenWithLines[]) => {
     return list.map((t, i) => {
       const tt = t as unknown as TokensGeneric
-      const key = `${tt.type}:${i}`
+      const key = `${activeDocumentPath}:${tt.type}:${t.startLine}:${t.endLine || t.startLine}:${i}`
 
       let highlightClass = ''
       let highlightStyle: React.CSSProperties | undefined

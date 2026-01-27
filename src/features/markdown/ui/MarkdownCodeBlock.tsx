@@ -2,13 +2,19 @@ import React, { useMemo, useState } from 'react'
 import type { TokensCode } from './MarkdownTokens'
 import type { TokenWithLines } from '@/features/markdown/ui/markdownPreviewLex'
 import { MermaidDiagram } from '@/features/panels/views/preview-panel/ui/MermaidDiagram'
+import PreviewOverlay from '@/features/panels/views/preview-panel/ui/PreviewOverlay'
 import type { RenderOpts } from './MarkdownRendererTypes'
 import { parseCodeInfoMeta } from './markdownCodeInfo'
 import { MarkdownBlockContainer } from './MarkdownBlockContainer'
 import * as hljsModule from 'highlight.js'
-import { Check, Columns, Copy, Eye, LayoutPanelTop } from 'lucide-react'
+import { Check, Columns, Copy, Eye, LayoutPanelTop, Map } from 'lucide-react'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
+import { UI_COPY } from '@/lib/config'
 import { parseAnnotatedCode, type AnnotatedCodeRow } from './markdownAnnotatedCode'
+import { mergeMermaidInitConfig, splitMermaidBlockFrontmatter } from './mermaidBlockFrontmatter'
+import IconButton from '@/components/IconButton'
+import { ErrorFeedback } from '@/components/ui/ErrorFeedback'
+import { uiPrimaryIconActiveClassName } from '@/features/graph-data-table/ui/GraphDataTableToolbarStyles'
 
 const HLJS_STYLE_ID = 'kg-hljs-theme'
 const HLJS_THEME_CSS = `
@@ -65,24 +71,118 @@ type MarkdownCodeBlockProps = {
 
 type AnnotateDisplayMode = 'inline' | 'beside' | 'render'
 
+const buildGeoReq = (args: {
+  activeDocumentPath: string
+  lang: 'geojson' | 'json'
+  text: string
+  startLine: number
+  endLine: number
+}) => {
+  return {
+    sourceDocumentPath: args.activeDocumentPath,
+    codeBlock: { lang: args.lang, text: args.text, startLine: args.startLine, endLine: args.endLine },
+  }
+}
+
+const isRenderableGeoJsonCodeBlock = (args: {
+  lang: 'geojson' | 'json'
+  req: { sourceDocumentPath: string; codeBlock: { lang: 'geojson' | 'json'; text: string; startLine: number; endLine: number } }
+  isGeoJsonCodeBlock?: ((req: any) => boolean) | undefined
+}): boolean => {
+  if (args.lang === 'geojson') return true
+  if (args.lang !== 'json') return false
+  if (typeof args.isGeoJsonCodeBlock !== 'function') return false
+  try {
+    return !!args.isGeoJsonCodeBlock(args.req)
+  } catch {
+    return false
+  }
+}
+
+function AnnotateDisplayModeToggle(props: {
+  baseMode: AnnotateDisplayMode
+  mode: AnnotateDisplayMode
+  setMode: (mode: AnnotateDisplayMode) => void
+  clearOverride: () => void
+}) {
+  const { baseMode, mode, setMode, clearOverride } = props
+
+  const base = `p-1.5 rounded-md ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg} transition-colors`
+  const active = `p-1.5 rounded-md ${UI_THEME_TOKENS.panel.bg} shadow-sm ${UI_THEME_TOKENS.button.activeText} transition-colors`
+
+  const onPick = (next: AnnotateDisplayMode) => {
+    if (next === baseMode) {
+      clearOverride()
+      return
+    }
+    setMode(next)
+  }
+
+  return (
+    <div className="flex items-center gap-1">
+      <button
+        type="button"
+        aria-label="Show annotations beside code"
+        title="Beside"
+        className={mode === 'beside' ? active : base}
+        aria-current={mode === 'beside' ? 'true' : undefined}
+        onClick={() => onPick('beside')}
+      >
+        <Columns className="w-3.5 h-3.5" strokeWidth={1.5} />
+      </button>
+      <button
+        type="button"
+        aria-label="Show annotations inline"
+        title="Inline"
+        className={mode === 'inline' ? active : base}
+        aria-current={mode === 'inline' ? 'true' : undefined}
+        onClick={() => onPick('inline')}
+      >
+        <LayoutPanelTop className="w-3.5 h-3.5" strokeWidth={1.5} />
+      </button>
+      <button
+        type="button"
+        aria-label="Render code block output"
+        title="Render"
+        className={mode === 'render' ? active : base}
+        aria-current={mode === 'render' ? 'true' : undefined}
+        onClick={() => onPick('render')}
+      >
+        <Eye className="w-3.5 h-3.5" strokeWidth={1.5} />
+      </button>
+    </div>
+  )
+}
+
 function GeoJsonGeoPanelRenderer(props: {
   lang: 'geojson' | 'json'
   text: string
   startLine: number
   endLine: number
   opts: RenderOpts
+  monospaceCodeClass: string
 }) {
-  const { lang, text, startLine, endLine, opts } = props
+  const { lang, text, startLine, endLine, opts, monospaceCodeClass } = props
   const integration = opts.geoDatasetIntegration
+  const isGeoJsonCodeBlock = integration?.isGeoJsonCodeBlock
   const register = integration?.registerGeoJsonFeatureCollection
   const requestOpen = integration?.requestOpenGeoPanel
   const renderGeo = integration?.renderGeoJsonFeatureCollection
+
+  const [isFullscreenOpen, setIsFullscreenOpen] = useState(false)
 
   const [state, setState] = useState<'idle' | 'registering' | 'registered' | 'error'>('idle')
   const [error, setError] = useState<string | null>(null)
 
   const trimmed = String(text || '').trim()
-  const canAttemptRegister = !!trimmed && typeof register === 'function'
+  const req = React.useMemo(
+    () => buildGeoReq({ activeDocumentPath: opts.activeDocumentPath, lang, text, startLine, endLine }),
+    [endLine, lang, opts.activeDocumentPath, startLine, text],
+  )
+
+  const shouldTreatAsGeoJson = isRenderableGeoJsonCodeBlock({ lang, req, isGeoJsonCodeBlock })
+
+  const canAttemptRegister = shouldTreatAsGeoJson && !!trimmed && typeof register === 'function'
   const canOpenPanel = typeof requestOpen === 'function'
 
   React.useEffect(() => {
@@ -91,10 +191,7 @@ function GeoJsonGeoPanelRenderer(props: {
     setState('registering')
     setError(null)
     Promise.resolve(
-      register({
-        sourceDocumentPath: opts.activeDocumentPath,
-        codeBlock: { lang, text, startLine, endLine },
-      }),
+      register(req),
     )
       .then(res => {
         if (cancelled) return
@@ -128,20 +225,115 @@ function GeoJsonGeoPanelRenderer(props: {
     )
   }
 
-  const renderReq = {
-    sourceDocumentPath: opts.activeDocumentPath,
-    codeBlock: { lang, text, startLine, endLine },
-  } satisfies Parameters<NonNullable<typeof renderGeo>>[0]
+  if (!shouldTreatAsGeoJson) {
+    return (
+      <div className="relative overflow-auto p-4 bg-white dark:bg-[#0d1117]">
+        <pre className={`m-0 p-0 bg-transparent whitespace-pre ${monospaceCodeClass}`}>
+          <HighlightedCode code={text} lang={lang} highlightLines={null} />
+        </pre>
+      </div>
+    )
+  }
 
-  const mapNode = renderGeo ? renderGeo(renderReq) : (
-    <section className="w-full h-[120px] flex items-center justify-center">
-      <div className={`text-xs ${UI_THEME_TOKENS.text.tertiary}`}>Map preview unavailable.</div>
-    </section>
-  )
+  const createMapNode = (): React.ReactNode | null => {
+    if (!renderGeo) return null
+    try {
+      return renderGeo(req)
+    } catch (err) {
+      throw err
+    }
+  }
+
+  const { mapNode, mapError } = React.useMemo(() => {
+    if (!shouldTreatAsGeoJson) {
+      return { mapNode: null as React.ReactNode | null, mapError: null as unknown }
+    }
+    if (!renderGeo) {
+      return {
+        mapNode: null as React.ReactNode | null,
+        mapError: new Error('Map preview unavailable'),
+      }
+    }
+    try {
+      const node = renderGeo(req)
+      if (!node) return { mapNode: null as React.ReactNode | null, mapError: new Error('GeoJSON renderer returned no output') }
+      return { mapNode: node, mapError: null as unknown }
+    } catch (err) {
+      return { mapNode: null as React.ReactNode | null, mapError: err }
+    }
+  }, [renderGeo, req, shouldTreatAsGeoJson])
+
+  const fallbackNode = (
+        <div className="relative overflow-auto p-4 bg-white dark:bg-[#0d1117]">
+          <pre className={`m-0 p-0 bg-transparent whitespace-pre ${monospaceCodeClass}`}>
+            <HighlightedCode code={text} lang={lang} highlightLines={null} />
+          </pre>
+        </div>
+      )
+  const effectiveNode = mapNode ?? fallbackNode
 
   return (
     <section className="w-full">
-      <div className="w-full">{mapNode}</div>
+      {mapError ? (
+        <div className="mb-2">
+          <ErrorFeedback title="GeoJSON render failed" error={mapError} variant="compact" className="mt-0 mb-2" />
+          {canOpenPanel && (
+            <div className="flex items-center justify-end">
+              <IconButton
+                className={`App-toolbar__btn ${uiPrimaryIconActiveClassName}`}
+                title={UI_COPY.geospatialModeOnTitle}
+                onClick={() => requestOpen?.()}
+                showTooltip
+              >
+                <Map className="w-4 h-4 LaunchButton__icon" aria-hidden="true" strokeWidth={1.5} />
+              </IconButton>
+            </div>
+          )}
+        </div>
+      ) : null}
+      <div className="w-full">
+        {mapNode ? (
+          <>
+            <figure
+              className="m-0 p-0 w-full"
+              onClick={() => {
+                if (opts.previewOverlayScope === 'container') {
+                  setIsFullscreenOpen(true)
+                  return
+                }
+                requestOpen?.()
+              }}
+              role="figure"
+              aria-label="GeoJSON map"
+            >
+              {effectiveNode}
+              <figcaption className="sr-only">GeoJSON map preview</figcaption>
+            </figure>
+            {opts.previewOverlayScope === 'container' && (
+              <PreviewOverlay
+                open={isFullscreenOpen}
+                onClose={() => setIsFullscreenOpen(false)}
+                scope={opts.previewOverlayScope}
+                portalTarget={opts.previewOverlayPortalTarget}
+              >
+                <div className="w-[min(1200px,calc(100vw-40px))] h-[min(720px,calc(100vh-80px))]">
+                  {(() => {
+                    try {
+                      const node = createMapNode()
+                      if (node) return node
+                      return <ErrorFeedback title="GeoJSON render failed" error="GeoJSON renderer returned no output" className="mt-0" />
+                    } catch (err) {
+                      return <ErrorFeedback title="GeoJSON render failed" error={err} className="mt-0" />
+                    }
+                  })()}
+                </div>
+              </PreviewOverlay>
+            )}
+          </>
+        ) : (
+          effectiveNode
+        )}
+      </div>
       {(canAttemptRegister || canOpenPanel) && (
         <div className="mt-2 flex items-center justify-between gap-2">
           <div className={`text-xs ${UI_THEME_TOKENS.text.tertiary}`}>
@@ -153,14 +345,15 @@ function GeoJsonGeoPanelRenderer(props: {
                   ? error || 'GeoJSON registration failed.'
                   : 'GeoJSON ready.'}
           </div>
-          <button
-            type="button"
-            className={`px-2 py-1 text-xs rounded border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
+          <IconButton
+            className={`App-toolbar__btn ${uiPrimaryIconActiveClassName}`}
+            title={UI_COPY.geospatialModeOnTitle}
             onClick={() => requestOpen?.()}
             disabled={!canOpenPanel}
+            showTooltip
           >
-            Open Geo
-          </button>
+            <Map className="w-4 h-4 LaunchButton__icon" aria-hidden="true" strokeWidth={1.5} />
+          </IconButton>
         </div>
       )}
     </section>
@@ -267,7 +460,7 @@ const AnnotatedRow = React.memo(({ row, lang, wrapClass, isBeside, textSizeClass
   
   const codeBlock = (
     <div className={`annotate-code flex-1 min-w-0 p-4 bg-white dark:bg-[#0d1117] overflow-x-auto ${!isBeside && row.annotation ? 'border-b border-dashed border-gray-200 dark:border-gray-800' : ''}`}>
-      <pre className={`m-0 p-0 bg-transparent ${wrapClass} font-mono ${textSizeClass}`}>
+      <pre className={`m-0 p-0 bg-transparent ${wrapClass} ${textSizeClass}`}>
         <HighlightedCode code={row.code} lang={lang} highlightLines={null} />
       </pre>
     </div>
@@ -298,56 +491,6 @@ const AnnotatedRow = React.memo(({ row, lang, wrapClass, isBeside, textSizeClass
   )
 })
 
-function AnnotateDisplayModeToggle(props: {
-  mode: AnnotateDisplayMode
-  setMode: (mode: AnnotateDisplayMode) => void
-}) {
-  const { mode, setMode } = props
-
-  const base =
-    `p-1.5 rounded-md border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} ` +
-    `${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg} transition-colors`
-
-  const active =
-    `p-1.5 rounded-md border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} ` +
-    `${UI_THEME_TOKENS.button.activeText} shadow-sm transition-colors`
-
-  return (
-    <div className="flex items-center gap-1">
-      <button
-        type="button"
-        aria-label="Show annotations beside code"
-        title="Beside"
-        className={mode === 'beside' ? active : base}
-        aria-current={mode === 'beside' ? 'true' : undefined}
-        onClick={() => setMode('beside')}
-      >
-        <Columns className="w-3.5 h-3.5" strokeWidth={1.5} />
-      </button>
-      <button
-        type="button"
-        aria-label="Show annotations inline"
-        title="Inline"
-        className={mode === 'inline' ? active : base}
-        aria-current={mode === 'inline' ? 'true' : undefined}
-        onClick={() => setMode('inline')}
-      >
-        <LayoutPanelTop className="w-3.5 h-3.5" strokeWidth={1.5} />
-      </button>
-      <button
-        type="button"
-        aria-label="Render code block output"
-        title="Render"
-        className={mode === 'render' ? active : base}
-        aria-current={mode === 'render' ? 'true' : undefined}
-        onClick={() => setMode('render')}
-      >
-        <Eye className="w-3.5 h-3.5" strokeWidth={1.5} />
-      </button>
-    </div>
-  )
-}
-
 export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
   token: t,
   highlightClass,
@@ -372,6 +515,39 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
   const meta = parseCodeInfoMeta(c)
   const lang = String(meta.lang || '').trim().toLowerCase()
   const isMermaidLang = lang === 'mermaid' || lang === 'mmd'
+
+  const isGeoJsonRenderable = React.useMemo(() => {
+    const integration = opts.geoDatasetIntegration
+    const normalizedLang: 'geojson' | 'json' | null =
+      lang === 'geojson' ? 'geojson' : lang === 'json' ? 'json' : null
+    const req = buildGeoReq({
+      activeDocumentPath: opts.activeDocumentPath,
+      lang: normalizedLang || 'json',
+      text: codeText,
+      startLine: t.startLine,
+      endLine: t.endLine || t.startLine,
+    })
+    if (normalizedLang) {
+      return isRenderableGeoJsonCodeBlock({
+        lang: normalizedLang,
+        req,
+        isGeoJsonCodeBlock: integration?.isGeoJsonCodeBlock,
+      })
+    }
+    if (integration && typeof integration.isGeoJsonCodeBlock === 'function') {
+      try {
+        return !!integration.isGeoJsonCodeBlock(req)
+      } catch {
+        return false
+      }
+    }
+    return false
+  }, [codeText, lang, opts.activeDocumentPath, opts.geoDatasetIntegration, t.endLine, t.startLine])
+
+  const mermaidBlock = useMemo(() => {
+    if (!isMermaidLang) return null
+    return splitMermaidBlockFrontmatter(codeText)
+  }, [codeText, isMermaidLang])
   
   // Parse line highlighting from meta.info (e.g. "ts {1-3,5}")
   const highlightLines = useMemo(() => {
@@ -392,18 +568,36 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
     })
     return lines
   }, [c.info])
-  const [localMode, setLocalMode] = React.useState<AnnotateDisplayMode>(() => (annotateDisplayMode ?? 'inline'))
+  const defaultMode: AnnotateDisplayMode = annotateDisplayMode ?? 'inline'
+  const baseMode: AnnotateDisplayMode = isGeoJsonRenderable
+    ? (opts.markdownPresentationMode ? 'render' : defaultMode)
+    : defaultMode
+  const [localMode, setLocalMode] = React.useState<AnnotateDisplayMode>(() => baseMode)
   const [localOverride, setLocalOverride] = React.useState(false)
 
   React.useEffect(() => {
+    if (!localOverride) return
+    if (localMode !== baseMode) return
+    setLocalOverride(false)
+  }, [baseMode, localMode, localOverride])
+
+  React.useEffect(() => {
     if (localOverride) return
-    setLocalMode(annotateDisplayMode ?? 'inline')
-  }, [annotateDisplayMode, localOverride])
+    setLocalMode(baseMode)
+  }, [baseMode, localOverride])
+
+  const clearOverride = React.useCallback(() => {
+    setLocalOverride(false)
+    setLocalMode(baseMode)
+  }, [baseMode])
 
   const effectiveViewMode = localMode
   const isRender = effectiveViewMode === 'render'
   const isBeside = effectiveViewMode === 'beside'
-  const textSizeClass = opts.markdownPresentationMode ? 'text-xl' : 'text-sm'
+  const monospaceCodeClass = React.useMemo(() => {
+    const base = String(opts.uiPanelMonospaceTextClass || '').trim() || 'font-mono text-xs'
+    return opts.markdownPresentationMode ? `${base} text-xl` : base
+  }, [opts.markdownPresentationMode, opts.uiPanelMonospaceTextClass])
 
   // Parse for annotation view if needed
   const annotatedRows = useMemo(() => {
@@ -416,7 +610,7 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
   }, [codeText, isMermaidLang, lang, t.startLine])
 
   const containerClassName = [
-    `rounded-lg border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} overflow-hidden shadow-sm ${textSizeClass} my-4 group highlight highlight-source-${lang} transition-shadow duration-200`,
+    `rounded-lg border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} overflow-hidden shadow-sm my-4 group highlight highlight-source-${lang} transition-shadow duration-200`,
   ]
     .filter(Boolean)
     .join(' ')
@@ -440,11 +634,13 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
 
         <div className="flex items-center gap-2">
           <AnnotateDisplayModeToggle
+            baseMode={baseMode}
             mode={localMode}
             setMode={next => {
               setLocalOverride(true)
               setLocalMode(next)
             }}
+            clearOverride={clearOverride}
           />
           <ClipboardCopyButton text={codeText} />
         </div>
@@ -454,25 +650,26 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
         <div className="relative overflow-hidden bg-white dark:bg-[#0d1117]">
           {isMermaidLang ? (
             <MermaidDiagram
-              code={codeText}
+              code={mermaidBlock?.diagramCode ?? codeText}
               highlightClass={highlightClass}
-              frontmatterConfig={opts.mermaidFrontmatterConfig}
+              frontmatterConfig={mergeMermaidInitConfig(opts.mermaidFrontmatterConfig, mermaidBlock?.mergedInitConfig ?? null)}
               rootThemeMode={opts.rootThemeMode}
               overlayScope={opts.previewOverlayScope}
               overlayPortalTarget={opts.previewOverlayPortalTarget}
               variant="codeblock"
             />
-          ) : (lang === 'geojson' || lang === 'json') ? (
+          ) : isGeoJsonRenderable ? (
             <GeoJsonGeoPanelRenderer
               lang={lang === 'geojson' ? 'geojson' : 'json'}
               text={codeText}
               startLine={t.startLine}
               endLine={t.endLine || t.startLine}
               opts={opts}
+              monospaceCodeClass={monospaceCodeClass}
             />
           ) : (
             <div className="relative overflow-auto p-4">
-              <pre className={`m-0 p-0 bg-transparent ${wrapClass} font-mono ${textSizeClass}`}>
+              <pre className={`m-0 p-0 bg-transparent ${wrapClass} ${monospaceCodeClass}`}>
                 <HighlightedCode code={codeText} lang={lang} highlightLines={highlightLines} />
               </pre>
             </div>
@@ -481,12 +678,12 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
       ) : annotatedRows ? (
          <div className="flex flex-col bg-white dark:bg-[#0d1117]">
              {annotatedRows.map(row => (
-                 <AnnotatedRow key={row.id} row={row} lang={lang} wrapClass={wrapClass} isBeside={isBeside} textSizeClass={textSizeClass} />
+                 <AnnotatedRow key={row.id} row={row} lang={lang} wrapClass={wrapClass} isBeside={isBeside} textSizeClass={monospaceCodeClass} />
              ))}
          </div>
       ) : (
         <div className="relative overflow-auto p-4 bg-white dark:bg-[#0d1117]">
-          <pre className={`m-0 p-0 bg-transparent ${wrapClass} font-mono ${textSizeClass}`}>
+          <pre className={`m-0 p-0 bg-transparent ${wrapClass} ${monospaceCodeClass}`}>
             <HighlightedCode code={codeText} lang={lang} highlightLines={highlightLines} />
           </pre>
         </div>
