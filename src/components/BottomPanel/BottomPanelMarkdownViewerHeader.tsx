@@ -7,6 +7,7 @@ import {
   Columns,
   Edit3,
   Eye,
+  FileDown,
   FileText,
   Heading2,
   Italic,
@@ -18,6 +19,7 @@ import {
   Maximize2,
   MonitorPlay,
   Quote,
+  Save,
   Strikethrough,
   Code,
   WrapText,
@@ -59,6 +61,8 @@ export type ViewerHeaderRowProps = {
   applyButtonLabel: string
   applyButtonTitle: string
   onApplyMarkdown: () => void
+  onSaveRequested?: () => void
+  onSaveAsRequested?: () => void
   onFullscreenToggleRequested: () => void
   fullscreenToggleTitle: string
   fullscreenToggleTooltip: string
@@ -98,6 +102,8 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
     textHighlightOffTooltip,
     applyButtonTitle,
     onApplyMarkdown,
+    onSaveRequested,
+    onSaveAsRequested,
     onFullscreenToggleRequested,
     fullscreenToggleTitle,
     fullscreenToggleTooltip,
@@ -346,6 +352,30 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
           >
             <Check className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
           </IconButton>
+        )}
+        {isEditing && (onSaveRequested || onSaveAsRequested) && (
+          <>
+            <IconButton
+              className={`App-toolbar__btn flex items-center justify-center ${UI_THEME_TOKENS.text.secondary}`}
+              title="Save"
+              tooltipContent="Save"
+              onClick={() => onSaveRequested?.()}
+              disabled={!onSaveRequested}
+              showTooltip
+            >
+              <Save className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
+            </IconButton>
+            <IconButton
+              className={`App-toolbar__btn flex items-center justify-center ${UI_THEME_TOKENS.text.secondary}`}
+              title="Save As..."
+              tooltipContent="Save As..."
+              onClick={() => onSaveAsRequested?.()}
+              disabled={!onSaveAsRequested}
+              showTooltip
+            >
+              <FileDown className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
+            </IconButton>
+          </>
         )}
         <IconButton
           className={`App-toolbar__btn flex items-center justify-center ${

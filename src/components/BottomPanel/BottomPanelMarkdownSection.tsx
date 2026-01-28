@@ -24,6 +24,12 @@ import { useMarkdownApply } from './hooks/useMarkdownApply'
 import { useJsonMarkdown } from './hooks/useJsonMarkdown'
 import { useMarkdownPreviewTokens } from '@/features/markdown/ui/useMarkdownPreviewTokens'
 import type { MarkdownGeoDatasetIntegration } from '@/features/markdown/ui/MarkdownRendererTypes'
+import {
+  createLocalMarkdownFileFromText,
+  readLocalMarkdownFileText,
+  syncLocalMarkdownFolderToSourceFiles,
+  writeLocalMarkdownFileText,
+} from '@/features/source-files/localMarkdownFolder'
 
 export type MarkdownLayoutMode = 'split' | 'editor' | 'viewer' | 'presentation' | 'slides-gallery'
 
@@ -59,10 +65,36 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
   const selectionFlashDurationMs = useGraphStore(s => s.selectionFlashDurationMs || 500)
   const sourceFiles = useGraphStore(s => s.sourceFiles)
   const setJsonSourceDocument = useGraphStore(s => s.setJsonSourceDocument)
+  const updateSourceFile = useGraphStore(s => s.updateSourceFile)
+  const pushUiToast = useGraphStore(s => s.pushUiToast)
+  const localMarkdownFolderHandle = useGraphStore(s => s.localMarkdownFolderHandle)
+  const localMarkdownFolderAccessMode = useGraphStore(s => s.localMarkdownFolderAccessMode)
+  const localMarkdownSelectedFolderPath = useGraphStore(s => s.localMarkdownSelectedFolderPath)
 
   const resolvedThemeMode = useGraphStore(s => s.resolvedThemeMode)
   const rootThemeMode = useRootThemeMode()
   const themeMode = resolvedThemeMode || rootThemeMode
+
+  const {
+    selectionInfo,
+    selectionDocumentPath,
+    activeDocumentPath,
+    markdownText,
+    setMarkdownText,
+    isLoading,
+    loadError,
+    previewBasePath,
+  } = useBottomPanelMarkdownModel({
+    graphData,
+    schema,
+    selectedNodeId,
+    selectedEdgeId,
+    importedMarkdownText,
+    markdownDocumentName,
+    markdownDocumentSourceUrl,
+    setMarkdownDocument,
+    setMarkdownDocumentSourceUrl,
+  })
 
   const onSourceFileSelect = React.useCallback((id: string) => {
     const file = sourceFiles?.find(f => f.id === id)
@@ -75,15 +107,35 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
       lower.endsWith('.csv') ||
       lower.endsWith('.yaml') ||
       lower.endsWith('.yml')
-    if (isJsonish) {
-      setJsonSourceDocument(file.name, file.text)
-      setBottomPanelCurationView?.('json')
-    } else {
-      setMarkdownDocument(file.name, file.text)
+
+    const applyTextToView = (resolvedText: string) => {
+      if (isJsonish) {
+        setJsonSourceDocument(file.name, resolvedText)
+        setBottomPanelCurationView?.('json')
+        return
+      }
+      setMarkdownDocument(file.name, resolvedText)
+      setMarkdownText(resolvedText)
       setMarkdownDocumentSourceUrl(file.source?.kind === 'url' ? String(file.source?.url || '').trim() || null : null)
       setBottomPanelCurationView?.('markdown')
     }
-  }, [setBottomPanelCurationView, setJsonSourceDocument, setMarkdownDocument, setMarkdownDocumentSourceUrl, sourceFiles])
+
+    if (file.source?.kind === 'local') {
+      void (async () => {
+        try {
+          const path = String(file.source?.path || file.name || '').trim()
+          const text = await readLocalMarkdownFileText(path)
+          updateSourceFile(file.id, { text })
+          applyTextToView(text)
+        } catch {
+          pushUiToast({ id: 'local-file-read-failed', kind: 'error', message: `Failed to read: ${file.name}` })
+        }
+      })()
+      return
+    }
+
+    applyTextToView(file.text)
+  }, [pushUiToast, setBottomPanelCurationView, setJsonSourceDocument, setMarkdownDocument, setMarkdownDocumentSourceUrl, setMarkdownText, sourceFiles, updateSourceFile])
 
   const mappedSourceFiles = React.useMemo(() => {
     return (sourceFiles || [])
@@ -99,11 +151,121 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
     if (active && active.enabled) return
     const next = (sourceFiles || []).find(f => f.enabled && String(f.text || '').trim())
     if (next) {
-      setMarkdownDocument(next.name, next.text)
+      onSourceFileSelect(next.id)
       return
     }
     if (active) setMarkdownDocument(null, null)
-  }, [markdownDocumentName, setMarkdownDocument, sourceFiles])
+  }, [markdownDocumentName, onSourceFileSelect, setMarkdownDocument, sourceFiles])
+
+  const markdownDocumentTextForSave = useGraphStore(s => s.markdownDocumentText)
+
+  const handleSaveActiveLocalMarkdown = React.useCallback(() => {
+    if (!localMarkdownFolderHandle) {
+      if (localMarkdownFolderAccessMode === 'file-input') {
+        pushUiToast({ id: 'local-file-save-readonly', kind: 'warning', message: 'Local folder is read-only in this browser.' })
+      }
+      return
+    }
+    const name = String(markdownDocumentName || '').trim()
+    if (!name) return
+    void (async () => {
+      try {
+        await writeLocalMarkdownFileText(name, markdownDocumentTextForSave || '')
+        await syncLocalMarkdownFolderToSourceFiles()
+        pushUiToast({ id: 'local-file-saved', kind: 'success', message: `Saved: ${name}` })
+      } catch {
+        pushUiToast({ id: 'local-file-save-failed', kind: 'error', message: `Failed to save: ${name}` })
+      }
+    })()
+  }, [localMarkdownFolderAccessMode, localMarkdownFolderHandle, markdownDocumentName, markdownDocumentTextForSave, pushUiToast])
+
+  const downloadMarkdownTextAsFile = React.useCallback((fileName: string, text: string) => {
+    if (typeof document === 'undefined') return
+    const safeName = String(fileName || '').trim() || 'document.md'
+    const blob = new Blob([text || ''], { type: 'text/markdown;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = safeName
+    a.rel = 'noopener'
+    a.style.position = 'fixed'
+    a.style.left = '-9999px'
+    try {
+      document.body.appendChild(a)
+      a.click()
+    } finally {
+      try {
+        document.body.removeChild(a)
+      } catch {
+        void 0
+      }
+      try {
+        URL.revokeObjectURL(url)
+      } catch {
+        void 0
+      }
+    }
+  }, [])
+
+  const handleSaveAsMarkdown = React.useCallback(() => {
+    const text = String(markdownDocumentTextForSave || '')
+    const currentName = String(markdownDocumentName || '').trim()
+    const suggestedName = currentName && currentName.toLowerCase().endsWith('.md') ? currentName : 'document.md'
+
+    if (!localMarkdownFolderHandle) {
+      downloadMarkdownTextAsFile(suggestedName, text)
+      pushUiToast({ id: 'local-file-savedas-download', kind: 'success', message: `Saved as download: ${suggestedName}` })
+      return
+    }
+
+    const parent =
+      (currentName.includes('/') ? currentName.split('/').slice(0, -1).join('/') : '') ||
+      String(localMarkdownSelectedFolderPath || '').trim() ||
+      null
+
+    void (async () => {
+      try {
+        const created = await createLocalMarkdownFileFromText({ parentPath: parent, text })
+        if (!created) return
+        setMarkdownDocument(created, text)
+        await syncLocalMarkdownFolderToSourceFiles()
+        pushUiToast({ id: 'local-file-savedas', kind: 'success', message: `Saved as: ${created}` })
+      } catch {
+        pushUiToast({ id: 'local-file-savedas-failed', kind: 'error', message: 'Failed to Save As.' })
+      }
+    })()
+  }, [
+    createLocalMarkdownFileFromText,
+    downloadMarkdownTextAsFile,
+    localMarkdownFolderHandle,
+    localMarkdownSelectedFolderPath,
+    markdownDocumentName,
+    markdownDocumentTextForSave,
+    pushUiToast,
+    setMarkdownDocument,
+  ])
+
+  React.useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const key = String(e.key || '').toLowerCase()
+      if (key !== 's') return
+      if (!(e.metaKey || e.ctrlKey)) return
+      e.preventDefault()
+      handleSaveActiveLocalMarkdown()
+    }
+    try {
+      window.addEventListener('keydown', handler)
+    } catch {
+      void 0
+    }
+    return () => {
+      try {
+        window.removeEventListener('keydown', handler)
+      } catch {
+        void 0
+      }
+    }
+  }, [handleSaveActiveLocalMarkdown])
 
   // UI State
   const [markdownTextHighlight, setMarkdownTextHighlight] = usePersistedBoolean(LS_KEYS.markdownTextHighlight, false)
@@ -175,28 +337,6 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
 
   const iconSizeClass = getIconSizeClass(uiIconScale)
 
-  // Model Hook
-  const {
-    selectionInfo,
-    selectionDocumentPath,
-    activeDocumentPath,
-    markdownText,
-    setMarkdownText,
-    isLoading,
-    loadError,
-    previewBasePath,
-  } = useBottomPanelMarkdownModel({
-    graphData,
-    schema,
-    selectedNodeId,
-    selectedEdgeId,
-    importedMarkdownText,
-    markdownDocumentName,
-    markdownDocumentSourceUrl,
-    setMarkdownDocument,
-    setMarkdownDocumentSourceUrl,
-  })
-
   // JSON Hook
   const {
     jsonMarkdownMode,
@@ -212,6 +352,10 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
     setMarkdownDocument,
     setMarkdownText,
   })
+
+  const resolvedMarkdownTextForEditor = React.useMemo(() => {
+    return String(deferredMarkdownText || markdownText || '')
+  }, [deferredMarkdownText, markdownText])
 
   // Token Sharing
   const tokens = useMarkdownPreviewTokens(
@@ -479,6 +623,7 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
       editorPaddingTopPx={editorPaddingTopPx}
       lineHeightPx={lineHeightPx}
       markdownText={markdownText}
+      resolvedMarkdownTextForEditor={resolvedMarkdownTextForEditor}
       setMarkdownText={setMarkdownText}
       setMarkdownDocument={setMarkdownDocument}
       markdownDocumentName={markdownDocumentName}
@@ -506,6 +651,8 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
       tokens={tokens}
       sourceFiles={mappedSourceFiles}
       onSourceFileSelect={onSourceFileSelect}
+      onSaveRequested={handleSaveActiveLocalMarkdown}
+      onSaveAsRequested={handleSaveAsMarkdown}
       geoDatasetIntegration={geoDatasetIntegration}
     />
   )

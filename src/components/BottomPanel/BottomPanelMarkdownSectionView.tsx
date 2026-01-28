@@ -61,6 +61,7 @@ type BottomPanelMarkdownSectionViewProps = {
   setMarkdownText: (next: string) => void
   setMarkdownDocument: (name: string | null, text: string) => void
   markdownDocumentName: string | null
+  resolvedMarkdownTextForEditor: string
   markdownPreviewText: string
   previewBasePath: string
   viewerRef: React.RefObject<HTMLDivElement>
@@ -75,6 +76,8 @@ type BottomPanelMarkdownSectionViewProps = {
   isMarkdownPreviewTruncated: boolean
   handleApplyMarkdown: () => void | Promise<void>
   onFullscreenToggleRequested: () => void
+  onSaveRequested?: () => void
+  onSaveAsRequested?: () => void
   onShowInGraphDataTable?: (line: number) => void
   selectNode: (id: string) => void
   selectEdge: (id: string) => void
@@ -124,6 +127,7 @@ export function BottomPanelMarkdownSectionView(
     setMarkdownText,
     setMarkdownDocument,
     markdownDocumentName,
+    resolvedMarkdownTextForEditor,
     markdownPreviewText,
     previewBasePath,
     viewerRef,
@@ -144,6 +148,8 @@ export function BottomPanelMarkdownSectionView(
     themeMode,
     tokens: providedTokens,
     onFullscreenToggleRequested,
+    onSaveRequested,
+    onSaveAsRequested,
     sourceFiles,
     onSourceFileSelect,
     geoDatasetIntegration,
@@ -199,6 +205,11 @@ export function BottomPanelMarkdownSectionView(
   const handleToggleEdit = React.useCallback(() => {
     const nextIsEditing = !isEditing
     if (nextIsEditing) {
+      const effectiveText = String(resolvedMarkdownTextForEditor || '')
+      if (effectiveText && effectiveText !== markdownText) {
+        setMarkdownText(effectiveText)
+        setMarkdownDocument(markdownDocumentName, effectiveText)
+      }
       setMarkdownPresentationMode(false)
       setMarkdownLayoutMode('editor')
       const targetLine =
@@ -270,10 +281,15 @@ export function BottomPanelMarkdownSectionView(
     editorTextAreaRef,
     handleViewerScroll,
     isEditing,
+    markdownDocumentName,
     markdownPresentationMode,
+    markdownText,
+    resolvedMarkdownTextForEditor,
     presentationSlideState?.activeSlideLine,
     setMarkdownLayoutMode,
     setMarkdownPresentationMode,
+    setMarkdownDocument,
+    setMarkdownText,
     syncViewerFromEditor,
     triggerJump,
     viewerRef,
@@ -410,6 +426,8 @@ export function BottomPanelMarkdownSectionView(
             fullscreenToggleTitle={UI_COPY.bottomPanelMarkdownFullscreenToggleTitle}
             fullscreenToggleTooltip={UI_COPY.bottomPanelMarkdownFullscreenOffTooltip}
             onApplyMarkdown={() => void handleApplyMarkdown()}
+            onSaveRequested={onSaveRequested}
+            onSaveAsRequested={onSaveAsRequested}
             editToggleTitle={UI_COPY.bottomPanelMarkdownEditToggleTitle}
             isEditing={isEditing}
             onFormatAction={isEditing ? handleFormatAction : undefined}

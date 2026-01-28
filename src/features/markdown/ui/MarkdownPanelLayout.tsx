@@ -7,8 +7,13 @@ import { slugify } from '@/features/parsers/markdownJsonLd'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { getIconSizeClass } from '@/lib/ui'
 import { applyComposedGraphFromSourceFiles } from '@/features/source-files/applyComposedGraphFromSourceFiles'
-import { ChevronDown, ChevronRight, FolderPlus, FilePlus, FileText } from 'lucide-react'
+import { ChevronDown, ChevronRight, FolderOpen, FolderPlus, FilePlus, FileText, Trash2 } from 'lucide-react'
 import { createNewMarkdownSourceFileAndOpenViewer } from '@/features/source-files/createNewMarkdownSourceFile'
+import {
+  createLocalMarkdownFolder,
+  deleteLocalMarkdownEntry,
+  openLocalMarkdownFolder,
+} from '@/features/source-files/localMarkdownFolder'
 
 export type MarkdownPanelLayoutProps = {
   children: React.ReactNode
@@ -96,6 +101,11 @@ export function MarkdownPanelLayout(props: MarkdownPanelLayoutProps) {
   const sidebarIconClassName = getIconSizeClass(uiIconScale)
 
   const reorderSourceFiles = useGraphStore(s => s.reorderSourceFiles)
+
+  const localMarkdownFolderName = useGraphStore(s => s.localMarkdownFolderName)
+  const localMarkdownFolderHandle = useGraphStore(s => s.localMarkdownFolderHandle)
+  const localMarkdownFolderAccessMode = useGraphStore(s => s.localMarkdownFolderAccessMode)
+  const setLocalMarkdownSelectedFolderPath = useGraphStore(s => s.setLocalMarkdownSelectedFolderPath)
 
   const [draggingSourceFileId, setDraggingSourceFileId] = React.useState<string | null>(null)
   const [dragOverSourceFileId, setDragOverSourceFileId] = React.useState<string | null>(null)
@@ -236,7 +246,7 @@ export function MarkdownPanelLayout(props: MarkdownPanelLayoutProps) {
   const treeIndentStepPx = 12
   const renderAside = (
     <aside
-      className={`flex-shrink-0 flex flex-col h-full ${sidebarBorderClass} ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.headerBg} transition-all duration-300 ${
+      className={`relative z-10 flex-shrink-0 flex flex-col h-full ${sidebarBorderClass} ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.headerBg} transition-all duration-300 ${
         showSidebar ? sidebarWidth : 'w-0 overflow-hidden'
       }`}
     >
@@ -280,63 +290,88 @@ export function MarkdownPanelLayout(props: MarkdownPanelLayoutProps) {
       {sidebarContent ? (
         sidebarContent
       ) : (
-        <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          {tokens || (sourceFiles && sourceFiles.length > 0) ? (
-            <nav className="flex-1 overflow-auto" aria-label="Table of Contents">
-              {sourceFiles && sourceFiles.length > 0 && (
-                <section className={`border-b ${UI_THEME_TOKENS.panel.border}`} aria-label={UI_COPY.markdownPreviewSourceFilesLabel}>
-                  <header className={[`px-2 py-1 ${UI_THEME_TOKENS.panel.bg}`, 'flex items-center justify-between gap-2'].join(' ')}>
-                    <span className={sidebarHeaderLabelClassName}>{UI_COPY.markdownPreviewSourceFilesLabel}</span>
-                    <span className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        className={`p-0.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
-                        aria-label="New folder"
-                        title="New folder"
-                        onClick={() => {
-                          const existingFolders = new Set(sourceFileTree.folders.map(v => v.toLowerCase()))
-                          let n = 1
-                          let folder = `folder-${n}`
-                          while (existingFolders.has(folder.toLowerCase())) {
-                            n += 1
-                            folder = `folder-${n}`
-                          }
-                          setExpandedSourceFolderPaths(prev => {
-                            const next = new Set(prev)
-                            next.add(folder)
-                            next.add('')
-                            return next
-                          })
-                          setSelectedSourceFolderPath(folder)
-                          createNewMarkdownSourceFileAndOpenViewer({ parentPath: folder })
-                        }}
-                      >
-                        <FolderPlus className={sidebarIconClassName} strokeWidth={1.5} />
-                      </button>
-                      <button
-                        type="button"
-                        className={`p-0.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
-                        aria-label="New source file"
-                        title="New source file"
-                        onClick={() => {
-                          const parent = String(selectedSourceFolderPath || '').trim() || null
-                          if (parent) {
-                            setExpandedSourceFolderPaths(prev => {
-                              const next = new Set(prev)
-                              next.add(parent)
-                              next.add('')
-                              return next
-                            })
-                          }
-                          createNewMarkdownSourceFileAndOpenViewer({ parentPath: parent })
-                        }}
-                      >
-                        <FilePlus className={sidebarIconClassName} strokeWidth={1.5} />
-                      </button>
-                    </span>
-                  </header>
-                  <ul className="flex flex-col">
-                    {visibleSourceFileNodes.map(node => {
+        <section className="flex-1 flex flex-col min-h-0 overflow-hidden" aria-label="Markdown panel sidebar">
+          <nav className="flex-1 overflow-auto" aria-label="Table of Contents">
+            <section className={`border-b ${UI_THEME_TOKENS.panel.border}`} aria-label={UI_COPY.markdownPreviewSourceFilesLabel}>
+              <header className={[`px-2 py-1 ${UI_THEME_TOKENS.panel.bg}`, 'flex items-center justify-between gap-2'].join(' ')}>
+                <span className={sidebarHeaderLabelClassName}>{UI_COPY.markdownPreviewSourceFilesLabel}</span>
+                <span className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    className={`p-0.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
+                    aria-label="Open folder"
+                    title={localMarkdownFolderName ? `Open folder (current: ${localMarkdownFolderName})` : 'Open folder'}
+                    onClick={() => {
+                      void openLocalMarkdownFolder()
+                    }}
+                  >
+                    <FolderOpen className={sidebarIconClassName} strokeWidth={1.5} />
+                  </button>
+                  <button
+                    type="button"
+                    className={`p-0.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
+                    aria-label="New folder"
+                    title={
+                      localMarkdownFolderHandle
+                        ? 'New folder'
+                        : localMarkdownFolderAccessMode
+                          ? 'New folder (requires write support)'
+                          : 'New folder'
+                    }
+                    onClick={() => {
+                      const parent = String(selectedSourceFolderPath || '').trim() || null
+                      void (async () => {
+                        if (!useGraphStore.getState().localMarkdownFolderHandle && !useGraphStore.getState().localMarkdownFolderAccessMode) {
+                          const ok = await openLocalMarkdownFolder()
+                          if (!ok) return
+                        }
+                        const createdFolderPath = await createLocalMarkdownFolder({ parentPath: parent })
+                        if (!createdFolderPath) return
+                        setExpandedSourceFolderPaths(prev => {
+                          const next = new Set(prev)
+                          next.add(createdFolderPath)
+                          next.add('')
+                          return next
+                        })
+                        setSelectedSourceFolderPath(createdFolderPath)
+                        setLocalMarkdownSelectedFolderPath(createdFolderPath)
+                      })()
+                    }}
+                  >
+                    <FolderPlus className={sidebarIconClassName} strokeWidth={1.5} />
+                  </button>
+                  <button
+                    type="button"
+                    className={`p-0.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
+                    aria-label="New source file"
+                    title={
+                      localMarkdownFolderHandle
+                        ? 'New source file'
+                        : localMarkdownFolderAccessMode
+                          ? 'New source file (requires write support)'
+                          : 'New source file'
+                    }
+                    onClick={() => {
+                      const parent = String(selectedSourceFolderPath || '').trim() || null
+                      if (parent) {
+                        setExpandedSourceFolderPaths(prev => {
+                          const next = new Set(prev)
+                          next.add(parent)
+                          next.add('')
+                          return next
+                        })
+                      }
+                      setLocalMarkdownSelectedFolderPath(parent)
+                      createNewMarkdownSourceFileAndOpenViewer({ parentPath: parent })
+                    }}
+                  >
+                    <FilePlus className={sidebarIconClassName} strokeWidth={1.5} />
+                  </button>
+                </span>
+              </header>
+              {visibleSourceFileNodes.length > 0 ? (
+                <ul className="flex flex-col">
+                  {visibleSourceFileNodes.map(node => {
                       const isFolder = node.kind === 'folder'
                       const expanded = isFolder && expandedSourceFolderPaths.has(node.path)
                       const isSelectedFolder = isFolder && selectedSourceFolderPath === node.path
@@ -375,6 +410,7 @@ export function MarkdownPanelLayout(props: MarkdownPanelLayoutProps) {
                               style={{ paddingLeft: treeIndentBasePx + indentPx }}
                               onClick={() => {
                                 setSelectedSourceFolderPath(node.path)
+                                setLocalMarkdownSelectedFolderPath(node.path)
                                 handleToggleSourceFolder(node.path)
                               }}
                               title={node.path}
@@ -398,76 +434,95 @@ export function MarkdownPanelLayout(props: MarkdownPanelLayoutProps) {
                       const activeTocTokens = isActiveFile ? tokens : null
                       return (
                         <li key={node.key}>
-                          <button
-                            type="button"
-                            className={rowClassName}
-                            style={{ paddingLeft: treeIndentBasePx + indentPx }}
-                            draggable
-                            onClick={() => {
-                              if (node.fileId) onSourceFileSelect?.(node.fileId)
-                              const parentPath = String(node.path || '').split('/').slice(0, -1).join('/')
-                              setSelectedSourceFolderPath(parentPath)
-                              if (parentPath) {
-                                setExpandedSourceFolderPaths(prev => {
-                                  const next = new Set(prev)
-                                  next.add(parentPath)
-                                  next.add('')
-                                  return next
-                                })
-                              }
-                            }}
-                            onDragStart={e => {
-                              const t = e.target as HTMLElement | null
-                              if (t?.tagName && ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'A', 'LABEL'].includes(t.tagName)) {
+                          <article className={rowClassName} style={{ paddingLeft: treeIndentBasePx + indentPx }}>
+                            <button
+                              type="button"
+                              className="min-w-0 flex flex-1 items-center gap-2 overflow-hidden"
+                              draggable
+                              onClick={() => {
+                                if (node.fileId) onSourceFileSelect?.(node.fileId)
+                                const parentPath = String(node.path || '').split('/').slice(0, -1).join('/')
+                                setSelectedSourceFolderPath(parentPath)
+                                setLocalMarkdownSelectedFolderPath(parentPath)
+                                if (parentPath) {
+                                  setExpandedSourceFolderPaths(prev => {
+                                    const next = new Set(prev)
+                                    next.add(parentPath)
+                                    next.add('')
+                                    return next
+                                  })
+                                }
+                              }}
+                              onDragStart={e => {
+                                const t = e.target as HTMLElement | null
+                                if (t?.tagName && ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'A', 'LABEL'].includes(t.tagName)) {
+                                  e.preventDefault()
+                                  return
+                                }
+                                const id = String(node.fileId || '')
+                                if (!id) return
+                                setDraggingSourceFileId(id)
+                                setDragOverSourceFileId(id)
+                                e.dataTransfer.effectAllowed = 'move'
+                                e.dataTransfer.setData('text/plain', id)
+                              }}
+                              onDragOver={e => {
                                 e.preventDefault()
-                                return
-                              }
-                              const id = String(node.fileId || '')
-                              if (!id) return
-                              setDraggingSourceFileId(id)
-                              setDragOverSourceFileId(id)
-                              e.dataTransfer.effectAllowed = 'move'
-                              e.dataTransfer.setData('text/plain', id)
-                            }}
-                            onDragOver={e => {
-                              e.preventDefault()
-                              if (!draggingSourceFileId) return
-                              e.dataTransfer.dropEffect = 'move'
-                              if (node.fileId) setDragOverSourceFileId(node.fileId)
-                            }}
-                            onDrop={e => {
-                              e.preventDefault()
-                              const toId = String(node.fileId || '')
-                              if (!toId) return
-                              const from = draggingSourceFileId || e.dataTransfer.getData('text/plain')
-                              if (!from || from === toId) return
-                              reorderSourceFiles(from, toId)
-                              applyComposedGraphFromSourceFiles()
-                              setDraggingSourceFileId(null)
-                              setDragOverSourceFileId(null)
-                            }}
-                            onDragEnd={() => {
-                              setDraggingSourceFileId(null)
-                              setDragOverSourceFileId(null)
-                            }}
-                            onDragLeave={e => {
-                              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                                if (dragOverSourceFileId === node.fileId) setDragOverSourceFileId(null)
-                              }
-                            }}
-                            title={node.path}
-                          >
-                            {icon}
-                            <bdi
-                              className={[
-                                'min-w-0 flex-1 text-sm truncate transition-colors',
-                                node.active ? 'font-medium' : UI_THEME_TOKENS.text.primary,
-                                uiPanelTextFontClass,
-                              ].join(' ')}
+                                if (!draggingSourceFileId) return
+                                e.dataTransfer.dropEffect = 'move'
+                                if (node.fileId) setDragOverSourceFileId(node.fileId)
+                              }}
+                              onDrop={e => {
+                                e.preventDefault()
+                                const toId = String(node.fileId || '')
+                                if (!toId) return
+                                const from = draggingSourceFileId || e.dataTransfer.getData('text/plain')
+                                if (!from || from === toId) return
+                                reorderSourceFiles(from, toId)
+                                applyComposedGraphFromSourceFiles()
+                                setDraggingSourceFileId(null)
+                                setDragOverSourceFileId(null)
+                              }}
+                              onDragEnd={() => {
+                                setDraggingSourceFileId(null)
+                                setDragOverSourceFileId(null)
+                              }}
+                              onDragLeave={e => {
+                                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                                  if (dragOverSourceFileId === node.fileId) setDragOverSourceFileId(null)
+                                }
+                              }}
+                              title={node.path}
                             >
-                              {node.label}
-                            </bdi>
-                          </button>
+                              {icon}
+                              <bdi
+                                className={[
+                                  'min-w-0 flex-1 text-sm truncate transition-colors',
+                                  node.active ? 'font-medium' : UI_THEME_TOKENS.text.primary,
+                                  uiPanelTextFontClass,
+                                ].join(' ')}
+                              >
+                                {node.label}
+                              </bdi>
+                            </button>
+                            {localMarkdownFolderHandle && node.fileId ? (
+                              <button
+                                type="button"
+                                className={`p-0.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
+                                aria-label="Delete file"
+                                title="Delete file"
+                                onClick={e => {
+                                  e.preventDefault()
+                                  e.stopPropagation()
+                                  const confirmed = typeof window !== 'undefined' ? window.confirm(`Delete ${node.path}?`) : false
+                                  if (!confirmed) return
+                                  void deleteLocalMarkdownEntry(node.path)
+                                }}
+                              >
+                                <Trash2 className={sidebarIconClassName} strokeWidth={1.5} aria-hidden="true" />
+                              </button>
+                            ) : null}
+                          </article>
                           {activeTocTokens && activeTocTokens.length > 0 ? (
                             <MarkdownTableOfContents
                               tokens={activeTocTokens}
@@ -488,10 +543,14 @@ export function MarkdownPanelLayout(props: MarkdownPanelLayoutProps) {
                         </li>
                       )
                     })}
-                  </ul>
-                </section>
+                </ul>
+              ) : (
+                <p className={[`px-2 py-2 ${UI_THEME_TOKENS.text.tertiary}`, uiPanelTextFontClass, 'text-xs'].join(' ')}>
+                  {localMarkdownFolderName ? 'No Markdown files found in this folder.' : 'Open a folder to load Markdown files.'}
+                </p>
               )}
-              {tokens && (!sourceFiles || sourceFiles.length === 0) ? (
+            </section>
+            {tokens && (!sourceFiles || sourceFiles.length === 0) ? (
                 <MarkdownTableOfContents
                   tokens={tokens}
                   onSelect={onTocSelect}
@@ -507,8 +566,7 @@ export function MarkdownPanelLayout(props: MarkdownPanelLayoutProps) {
                 />
               ) : null}
             </nav>
-          ) : null}
-        </div>
+        </section>
       )}
     </aside>
   )
@@ -516,7 +574,7 @@ export function MarkdownPanelLayout(props: MarkdownPanelLayoutProps) {
   return (
     <section className={`flex flex-1 min-h-0 relative h-full ${className || ''}`}>
       {sidebarPosition === 'left' ? renderAside : null}
-      <main className="flex-1 flex flex-col min-w-0 relative">{children}</main>
+      <main className="relative z-0 flex-1 flex flex-col min-w-0 overflow-hidden">{children}</main>
       {sidebarPosition === 'right' ? renderAside : null}
     </section>
   )
