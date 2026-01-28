@@ -18,6 +18,7 @@ type MarkdownViewerPaneProps = {
   markdownWordWrap: boolean
   markdownPresentationMode: boolean
   markdownTextHighlight: boolean
+  sidebarPosition?: 'left' | 'right'
   stickyHeadingTopPx?: number
   selectionInfo: MarkdownSelectionInfo | null
   flashSelectionId: string | null
@@ -44,6 +45,12 @@ type MarkdownViewerPaneProps = {
   onTocSelect?: (id: string) => void
   onTocDoubleClick?: (id: string) => void
   onTocReorder?: (parentId: string | null, fromIndex: number, toIndex: number) => void
+  onInsertLineAfter?: (afterLine: number) => void
+  onReorderLineBlock?: (
+    source: { startLine: number; endLine: number },
+    target: { startLine: number; endLine: number },
+    position: 'before' | 'after',
+  ) => void
   sourceFiles?: Array<{ id: string; name: string; active?: boolean }>
   onSourceFileSelect?: (id: string) => void
   geoDatasetIntegration?: MarkdownGeoDatasetIntegration
@@ -59,6 +66,7 @@ export function MarkdownViewerPane(props: MarkdownViewerPaneProps) {
     markdownWordWrap,
     markdownPresentationMode,
     markdownTextHighlight,
+    sidebarPosition,
     stickyHeadingTopPx,
     selectionInfo,
     flashSelectionId,
@@ -85,6 +93,8 @@ export function MarkdownViewerPane(props: MarkdownViewerPaneProps) {
     onTocSelect,
     onTocDoubleClick,
     onTocReorder,
+    onInsertLineAfter,
+    onReorderLineBlock,
     sourceFiles,
     onSourceFileSelect,
     geoDatasetIntegration,
@@ -111,6 +121,7 @@ export function MarkdownViewerPane(props: MarkdownViewerPaneProps) {
         markdownWordWrap={markdownWordWrap}
         markdownPresentationMode={markdownPresentationMode}
         markdownTextHighlight={markdownTextHighlight}
+        sidebarPosition={sidebarPosition}
         stickyHeadingTopPx={stickyHeadingTopPx}
         selectionKind={selectionInfo?.kind}
         highlightBackgroundColor={selectionInfo?.highlightBackgroundColor}
@@ -138,6 +149,8 @@ export function MarkdownViewerPane(props: MarkdownViewerPaneProps) {
         onTocSelect={onTocSelect}
         onTocDoubleClick={onTocDoubleClick}
         onTocReorder={onTocReorder}
+        onInsertLineAfter={onInsertLineAfter}
+        onReorderLineBlock={onReorderLineBlock}
         sourceFiles={sourceFiles}
         onSourceFileSelect={onSourceFileSelect}
         geoDatasetIntegration={geoDatasetIntegration}

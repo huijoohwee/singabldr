@@ -14,7 +14,10 @@ import {
 } from './BottomPanelMarkdownSectionModel'
 import { BottomPanelMarkdownSectionView } from './BottomPanelMarkdownSectionView'
 import { emitMarkdownPanelMetric } from '@/features/metrics/uiMetrics'
-import { BOTTOM_PANEL_MARKDOWN_AUTO_OPEN_EVENT } from '@/features/bottom-panel/constants'
+import {
+  BOTTOM_PANEL_MARKDOWN_AUTO_OPEN_EVENT,
+  BOTTOM_PANEL_MARKDOWN_OPEN_VIEWER_EVENT,
+} from '@/features/bottom-panel/constants'
 import type { BottomTab } from '@/features/bottom-panel/open'
 import { useRootThemeMode } from '@/features/panels/views/preview-panel/ui/mermaidConfig'
 import { useMarkdownApply } from './hooks/useMarkdownApply'
@@ -56,8 +59,10 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
   const selectionFlashDurationMs = useGraphStore(s => s.selectionFlashDurationMs || 500)
   const sourceFiles = useGraphStore(s => s.sourceFiles)
   const setJsonSourceDocument = useGraphStore(s => s.setJsonSourceDocument)
-  
-  const themeMode = useRootThemeMode()
+
+  const resolvedThemeMode = useGraphStore(s => s.resolvedThemeMode)
+  const rootThemeMode = useRootThemeMode()
+  const themeMode = resolvedThemeMode || rootThemeMode
 
   const onSourceFileSelect = React.useCallback((id: string) => {
     const file = sourceFiles?.find(f => f.id === id)
@@ -136,6 +141,25 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
   React.useEffect(() => {
     lsSetJson<MarkdownLayoutMode>(LS_KEYS.markdownLayoutMode, markdownLayoutMode)
   }, [markdownLayoutMode])
+
+  React.useEffect(() => {
+    const handler = () => {
+      setMarkdownPresentationMode(false)
+      setMarkdownLayoutMode('viewer')
+    }
+    try {
+      window.addEventListener(BOTTOM_PANEL_MARKDOWN_OPEN_VIEWER_EVENT, handler)
+    } catch {
+      void 0
+    }
+    return () => {
+      try {
+        window.removeEventListener(BOTTOM_PANEL_MARKDOWN_OPEN_VIEWER_EVENT, handler)
+      } catch {
+        void 0
+      }
+    }
+  }, [setMarkdownPresentationMode])
 
   const [markdownViewerWidthMode, setMarkdownViewerWidthMode] = React.useState<'standard' | 'wide'>(() =>
     lsJson<'standard' | 'wide'>(

@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "clsx": "^2.1.1",
+    "grph-shared": "file:../knowgrph/grph-shared",
     "highlight.js": "^11.11.1",
     "js-yaml": "^4.1.1",
     "katex": "^0.16.11",

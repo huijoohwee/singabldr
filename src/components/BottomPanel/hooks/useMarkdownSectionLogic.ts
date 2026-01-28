@@ -5,6 +5,8 @@ import { useMarkdownPreviewTokens } from '@/features/markdown/ui/useMarkdownPrev
 import type { TokenWithLines } from '@/features/markdown/ui/markdownPreviewLex'
 import { slugify } from '@/features/parsers/markdownJsonLd'
 import { reorderMarkdownHeadings } from '@/features/markdown/ui/markdownSectionUtils'
+import { insertMarkdownLineAfter } from 'grph-shared/markdown/lineEditing'
+import { splitMarkdownLines } from '@/lib/markdown'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { MAIN_PANEL_OPEN_EVENT } from '@/features/panels/utils/useMainPanelRect'
 import { findSelectionTarget } from '@/features/markdown/ui/markdownPreviewSelection'
@@ -12,6 +14,9 @@ import type { GraphData } from '@/lib/graph/types'
 import { scrollToLineInViewer } from '../markdownScrollUtils'
 import type { MonacoTextEditorHandle } from '@/features/monaco/MonacoTextEditor'
 import type { MarkdownLayoutMode } from '../BottomPanelMarkdownSection'
+import { lsBool, lsSetBool, lsJson, lsSetJson } from '@/lib/persistence'
+import { LS_KEYS } from '@/lib/config'
+import { parseStringArray } from '@/lib/persistence.parsers'
 
 type UseMarkdownSectionLogicProps = {
   markdownText: string
@@ -50,8 +55,12 @@ export function useMarkdownSectionLogic(props: UseMarkdownSectionLogicProps) {
     providedTokens,
   } = props
 
-  const [showSidebar, setShowSidebar] = React.useState(true)
-  const [collapsedIds, setCollapsedIds] = React.useState<Set<string>>(new Set())
+  const [showSidebar, setShowSidebar] = React.useState<boolean>(() =>
+    lsBool(LS_KEYS.markdownSidebarOpen, true),
+  )
+  const [collapsedIds, setCollapsedIds] = React.useState<Set<string>>(
+    () => new Set(lsJson<string[]>(LS_KEYS.markdownCollapsedHeadingIds, [], parseStringArray)),
+  )
   const [pendingScrollLine, setPendingScrollLine] = React.useState<number | null>(null)
   const jumpFlashSeqRef = React.useRef(0)
   const [jumpFlash, setJumpFlash] = React.useState<{ line: number; seq: number } | null>(null)
@@ -323,29 +332,9 @@ export function useMarkdownSectionLogic(props: UseMarkdownSectionLogicProps) {
     }
   }, [pendingScrollLine, editorTextAreaRef, markdownLayoutMode, viewerRef])
 
-  React.useEffect(() => {
-    try {
-      const storedEditor = localStorage.getItem('markdownEditorSidebarOpen')
-      const storedPreview = localStorage.getItem('markdownPreviewSidebarOpen')
-      // Prefer editor setting, then preview, then default true
-      if (storedEditor !== null) {
-        setShowSidebar(storedEditor === 'true')
-      } else if (storedPreview !== null) {
-        setShowSidebar(storedPreview === 'true')
-      }
-    } catch {
-      void 0
-    }
-  }, [])
-
   const handleToggleSidebar = React.useCallback((show: boolean) => {
     setShowSidebar(show)
-    try {
-      localStorage.setItem('markdownEditorSidebarOpen', String(show))
-      localStorage.setItem('markdownPreviewSidebarOpen', String(show))
-    } catch {
-      void 0
-    }
+    lsSetBool(LS_KEYS.markdownSidebarOpen, show)
   }, [])
 
   const tokens = useMarkdownPreviewTokens(
@@ -363,12 +352,14 @@ export function useMarkdownSectionLogic(props: UseMarkdownSectionLogicProps) {
       } else {
         next.add(id)
       }
+      lsSetJson(LS_KEYS.markdownCollapsedHeadingIds, Array.from(next))
       return next
     })
   }, [])
 
   const handleExpandAll = React.useCallback(() => {
     setCollapsedIds(new Set())
+    lsSetJson(LS_KEYS.markdownCollapsedHeadingIds, [])
   }, [])
 
   const allHeadingIds = React.useMemo(() => {
@@ -385,6 +376,7 @@ export function useMarkdownSectionLogic(props: UseMarkdownSectionLogicProps) {
 
   const handleCollapseAll = React.useCallback(() => {
     setCollapsedIds(allHeadingIds)
+    lsSetJson(LS_KEYS.markdownCollapsedHeadingIds, Array.from(allHeadingIds))
   }, [allHeadingIds])
 
   const allCollapsed = React.useMemo(() => {
@@ -431,6 +423,58 @@ export function useMarkdownSectionLogic(props: UseMarkdownSectionLogicProps) {
     [markdownText, tokens, markdownDocumentName, setMarkdownText, setMarkdownDocument],
   )
 
+  const handleInsertLineAfter = React.useCallback(
+    (afterLine: number) => {
+      const next = insertMarkdownLineAfter({ markdownText, afterLine })
+      if (next !== markdownText) {
+        setMarkdownText(next)
+        setMarkdownDocument(markdownDocumentName, next)
+      }
+    },
+    [markdownText, markdownDocumentName, setMarkdownText, setMarkdownDocument],
+  )
+
+  const handleReorderLineBlock = React.useCallback(
+    (
+      source: { startLine: number; endLine: number },
+      target: { startLine: number; endLine: number },
+      position: 'before' | 'after',
+    ) => {
+      const sourceStart = Math.max(1, Math.floor(source.startLine || 0))
+      const sourceEnd = Math.max(sourceStart, Math.floor(source.endLine || sourceStart))
+      const targetStart = Math.max(1, Math.floor(target.startLine || 0))
+      const targetEnd = Math.max(targetStart, Math.floor(target.endLine || targetStart))
+      if (sourceStart === targetStart && sourceEnd === targetEnd) return
+
+      const lines = splitMarkdownLines(markdownText || '')
+      const srcStartIdx = sourceStart - 1
+      const srcEndIdx = Math.min(lines.length, sourceEnd)
+      const tgtStartIdx = targetStart - 1
+      const tgtEndIdx = Math.min(lines.length, targetEnd)
+      if (srcStartIdx < 0 || srcStartIdx >= lines.length) return
+      if (srcEndIdx <= srcStartIdx) return
+
+      if (tgtStartIdx >= srcStartIdx && tgtStartIdx < srcEndIdx) return
+
+      const chunk = lines.slice(srcStartIdx, srcEndIdx)
+      const remaining = [...lines]
+      const chunkLen = srcEndIdx - srcStartIdx
+      remaining.splice(srcStartIdx, chunkLen)
+
+      let insertAt = position === 'before' ? tgtStartIdx : tgtEndIdx
+      if (srcStartIdx < tgtStartIdx) insertAt -= chunkLen
+      insertAt = Math.max(0, Math.min(remaining.length, insertAt))
+      remaining.splice(insertAt, 0, ...chunk)
+
+      const next = remaining.join('\n')
+      if (next !== markdownText) {
+        setMarkdownText(next)
+        setMarkdownDocument(markdownDocumentName, next)
+      }
+    },
+    [markdownText, markdownDocumentName, setMarkdownDocument, setMarkdownText],
+  )
+
   return {
     handleShowOnCanvas,
     triggerJump,
@@ -445,6 +489,8 @@ export function useMarkdownSectionLogic(props: UseMarkdownSectionLogicProps) {
     allCollapsed,
     handleTocSelect,
     handleTocReorder,
+    handleInsertLineAfter,
+    handleReorderLineBlock,
     handleClickFrontmatterMermaidHint,
     hasFrontmatterMermaid,
   }

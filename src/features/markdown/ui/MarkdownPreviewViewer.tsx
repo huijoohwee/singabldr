@@ -3,11 +3,20 @@ import MarkdownTokenRenderer from '@/features/markdown/ui/MarkdownTokenRenderer'
 import type { HighlightedLineRange, MarkdownGeoDatasetIntegration, RenderOpts } from './MarkdownRendererTypes'
 import type { TokenWithLines } from './markdownPreviewLex'
 import { MarkdownPanelLayout } from './MarkdownPanelLayout'
-import { getDefaultStickyHeadingTopPx, getMarkdownViewerWidthWrapperClassName } from './markdownSectionUtils'
+import {
+  buildTocTree,
+  getDefaultStickyHeadingTopPx,
+  getMarkdownViewerWidthWrapperClassName,
+} from './markdownSectionUtils'
 import { slugify } from '@/features/parsers/markdownJsonLd'
 import { MarkdownCodeBlock } from './MarkdownCodeBlock'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
+import { lsBool, lsSetBool, lsJson, lsSetJson } from '@/lib/persistence'
+import { LS_KEYS } from '@/lib/config'
+import { parseStringArray } from '@/lib/persistence.parsers'
+import { computeMarkdownTocMove } from 'grph-shared/markdown/toc'
+import { computeMarkdownTocReorder } from 'grph-shared/markdown/toc'
 
 export type MarkdownPreviewViewerProps = {
   rootRef: (el: HTMLDivElement | null) => void
@@ -19,6 +28,7 @@ export type MarkdownPreviewViewerProps = {
   selectionKind: 'node' | 'edge' | null
   uiPanelTextFontClass: string
   uiPanelMonospaceTextClass: string
+  sidebarPosition?: 'left' | 'right'
   stickyHeadingTopClass?: string
   stickyHeadingTopPx?: number
   mermaidFrontmatterConfig: Record<string, unknown> | null
@@ -46,6 +56,12 @@ export type MarkdownPreviewViewerProps = {
   onTocSelect?: (id: string) => void
   onTocDoubleClick?: (id: string) => void
   onTocReorder?: (parentId: string | null, fromIndex: number, toIndex: number) => void
+  onInsertLineAfter?: (afterLine: number) => void
+  onReorderLineBlock?: (
+    source: { startLine: number; endLine: number },
+    target: { startLine: number; endLine: number },
+    position: 'before' | 'after',
+  ) => void
   onDoubleClick?: (event: React.MouseEvent<HTMLDivElement>) => void
   annotateDisplayMode?: 'inline' | 'beside' | 'render'
   flashLine?: number | null
@@ -67,6 +83,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
     selectionKind,
     uiPanelTextFontClass,
     uiPanelMonospaceTextClass,
+    sidebarPosition,
     stickyHeadingTopClass,
     stickyHeadingTopPx,
     mermaidFrontmatterConfig,
@@ -90,6 +107,8 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
     onTocSelect,
     onTocDoubleClick,
     onTocReorder,
+    onInsertLineAfter,
+    onReorderLineBlock,
     frontmatterMermaidCode,
     frontmatterRawText,
     onDoubleClick,
@@ -115,40 +134,14 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
     [rootRef],
   )
 
-  const [localShowSidebar, setLocalShowSidebar] = React.useState(true)
+  const [localShowSidebar, setLocalShowSidebar] = React.useState<boolean>(() =>
+    lsBool(LS_KEYS.markdownSidebarOpen, true),
+  )
   const effectiveShowSidebar = showSidebar ?? localShowSidebar
-  const [localCollapsedIds, setLocalCollapsedIds] = React.useState<Set<string>>(() => new Set())
+  const [localCollapsedIds, setLocalCollapsedIds] = React.useState<Set<string>>(
+    () => new Set(lsJson<string[]>(LS_KEYS.markdownCollapsedHeadingIds, [], parseStringArray)),
+  )
   const effectiveCollapsedIds = collapsedIds ?? localCollapsedIds
-
-  React.useEffect(() => {
-    if (showSidebar === undefined) {
-      try {
-        const stored = localStorage.getItem('markdownPreviewSidebarOpen')
-        if (stored !== null) {
-          setLocalShowSidebar(stored === 'true')
-        }
-      } catch {
-        void 0
-      }
-    }
-  }, [showSidebar])
-
-  React.useEffect(() => {
-    if (collapsedIds !== undefined) return
-    try {
-      const raw = localStorage.getItem('markdownPreviewCollapsedIds')
-      if (!raw) return
-      const parsed = JSON.parse(raw) as unknown
-      if (!Array.isArray(parsed)) return
-      const next = new Set<string>()
-      parsed.forEach(v => {
-        if (typeof v === 'string' && v.trim()) next.add(v)
-      })
-      setLocalCollapsedIds(next)
-    } catch {
-      void 0
-    }
-  }, [collapsedIds])
 
   const handleToggleSidebar = React.useCallback(
     (show: boolean) => {
@@ -156,11 +149,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
         onToggleSidebar(show)
       } else {
         setLocalShowSidebar(show)
-        try {
-          localStorage.setItem('markdownPreviewSidebarOpen', String(show))
-        } catch {
-          void 0
-        }
+        lsSetBool(LS_KEYS.markdownSidebarOpen, show)
       }
     },
     [onToggleSidebar],
@@ -176,11 +165,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
         const next = new Set(prev)
         if (next.has(id)) next.delete(id)
         else next.add(id)
-        try {
-          localStorage.setItem('markdownPreviewCollapsedIds', JSON.stringify(Array.from(next)))
-        } catch {
-          void 0
-        }
+        lsSetJson(LS_KEYS.markdownCollapsedHeadingIds, Array.from(next))
         return next
       })
     },
@@ -203,11 +188,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
       return
     }
     setLocalCollapsedIds(new Set())
-    try {
-      localStorage.setItem('markdownPreviewCollapsedIds', JSON.stringify([]))
-    } catch {
-      void 0
-    }
+    lsSetJson(LS_KEYS.markdownCollapsedHeadingIds, [])
   }, [onExpandAll])
 
   const handleCollapseAll = React.useCallback(() => {
@@ -216,11 +197,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
       return
     }
     setLocalCollapsedIds(allHeadingIds)
-    try {
-      localStorage.setItem('markdownPreviewCollapsedIds', JSON.stringify(Array.from(allHeadingIds)))
-    } catch {
-      void 0
-    }
+    lsSetJson(LS_KEYS.markdownCollapsedHeadingIds, Array.from(allHeadingIds))
   }, [allHeadingIds, onCollapseAll])
 
   const handleTocSelect = React.useCallback((id: string) => {
@@ -266,6 +243,28 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
     return result
   }, [tokens, effectiveCollapsedIds])
 
+  const handleMoveHeadingSection = React.useCallback(
+    (id: string, direction: 'up' | 'down') => {
+      if (!onTocReorder) return
+      const toc = buildTocTree(tokens)
+      const move = computeMarkdownTocMove({ root: toc, id, direction })
+      if (!move) return
+      onTocReorder(move.parentId, move.fromIndex, move.toIndex)
+    },
+    [onTocReorder, tokens],
+  )
+
+  const handleReorderHeadingSection = React.useCallback(
+    (sourceId: string, targetId: string, position: 'before' | 'after') => {
+      if (!onTocReorder) return
+      const toc = buildTocTree(tokens)
+      const move = computeMarkdownTocReorder({ root: toc, sourceId, targetId, position })
+      if (!move) return
+      onTocReorder(move.parentId, move.fromIndex, move.toIndex)
+    },
+    [onTocReorder, tokens],
+  )
+
   const providedStickyHeadingTopPx = React.useMemo(
     () => getDefaultStickyHeadingTopPx(stickyHeadingTopPx),
     [stickyHeadingTopPx],
@@ -298,6 +297,11 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
         highlightUnderlineColor={effectiveHighlightUnderlineColor}
         collapsedIds={effectiveCollapsedIds}
         onToggleCollapse={handleToggleCollapse}
+        viewerBlockEditingEnabled={!!onTocReorder || !!onInsertLineAfter || !!onReorderLineBlock}
+        onMoveHeadingSection={handleMoveHeadingSection}
+        onReorderHeadingSection={handleReorderHeadingSection}
+        onInsertLineAfter={onInsertLineAfter}
+        onReorderLineBlock={onReorderLineBlock}
         flashLine={flashLine}
       />
     ),
@@ -434,6 +438,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
       onCollapseAll={onCollapseAll ?? handleCollapseAll}
       sourceFiles={sourceFiles}
       onSourceFileSelect={onSourceFileSelect}
+      sidebarPosition={sidebarPosition}
     >
       <section
         ref={handleScrollRootRef}

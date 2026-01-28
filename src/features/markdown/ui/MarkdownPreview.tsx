@@ -39,6 +39,7 @@ type MarkdownPreviewProps = {
   markdownWordWrap: boolean
   markdownPresentationMode: boolean
   markdownTextHighlight: boolean
+  sidebarPosition?: 'left' | 'right'
   selectionKind?: 'node' | 'edge' | null
   highlightBackgroundColor?: string | null
   highlightUnderlineColor?: string | null
@@ -65,6 +66,12 @@ type MarkdownPreviewProps = {
   onTocSelect?: (id: string) => void
   onTocDoubleClick?: (id: string) => void
   onTocReorder?: (parentId: string | null, fromIndex: number, toIndex: number) => void
+  onInsertLineAfter?: (afterLine: number) => void
+  onReorderLineBlock?: (
+    source: { startLine: number; endLine: number },
+    target: { startLine: number; endLine: number },
+    position: 'before' | 'after',
+  ) => void
   frontmatterMermaidCode?: string
   onShowInViewer?: (line: number) => void
   onShowInEditor?: (line: number) => void
@@ -88,6 +95,7 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
     markdownWordWrap,
     markdownPresentationMode,
     markdownTextHighlight,
+    sidebarPosition,
     selectionKind,
     highlightBackgroundColor,
     highlightUnderlineColor,
@@ -114,6 +122,8 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
     onTocSelect,
     onTocDoubleClick,
     onTocReorder,
+    onInsertLineAfter,
+    onReorderLineBlock,
     frontmatterMermaidCode: frontmatterMermaidCodeProp,
     onShowInViewer,
     onShowInEditor,
@@ -277,8 +287,6 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
 
   const { handleClick, handleContextMenu, handleDoubleClick, handleMouseUp } = useMarkdownPreviewEvents({
     rootElRef,
-    onShowInEditor,
-    onPreviewClick,
     handleShowOnCanvas,
     setSelectionToolbar,
   })
@@ -455,6 +463,7 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
       selectionKind={selectionKind || null}
       uiPanelTextFontClass={uiPanelTextFontClass}
       uiPanelMonospaceTextClass={uiPanelMonospaceTextClass}
+      sidebarPosition={sidebarPosition}
       stickyHeadingTopClass={stickyHeadingTopClass}
       stickyHeadingTopPx={stickyHeadingTopPx}
       mermaidFrontmatterConfig={mermaidFrontmatterConfig as Record<string, unknown> | null}
@@ -479,6 +488,8 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
       onTocSelect={onTocSelect}
       onTocDoubleClick={onTocDoubleClick}
       onTocReorder={onTocReorder}
+      onInsertLineAfter={onInsertLineAfter}
+      onReorderLineBlock={onReorderLineBlock}
       frontmatterMermaidCode={frontmatterMermaidCode}
       frontmatterRawText={frontmatterRawText || undefined}
       codeAnnotations={codeAnnotations}

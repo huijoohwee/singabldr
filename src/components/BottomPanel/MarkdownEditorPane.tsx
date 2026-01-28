@@ -74,7 +74,7 @@ export function MarkdownEditorPane(props: MarkdownEditorPaneProps) {
         const clientX = event.event.posx
         const clientY = event.event.posy
         const x = clientX - rect.left
-        const y = clientY - rect.top + 20
+        const y = clientY - rect.top
 
         setSelectionToolbar({
           x,
@@ -126,11 +126,6 @@ export function MarkdownEditorPane(props: MarkdownEditorPaneProps) {
           setMarkdownDocument(markdownDocumentName, next)
         }}
         onContextMenuSelection={handleEditorSelection}
-        onDoubleClickSelection={handleEditorSelection}
-        onDoubleClickSelectionOffsets={({ startOffset }) => {
-          const line = offsetToLine(markdownText, startOffset)
-          onShowInViewer(line)
-        }}
         onContextMenu={handleEditorContextMenu}
         flashLine={flashLine}
       />

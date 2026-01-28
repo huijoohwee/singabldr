@@ -7,11 +7,16 @@ import type { RenderOpts } from './MarkdownRendererTypes'
 import { MarkdownBlockContainer } from './MarkdownBlockContainer'
 import { ChevronDown, Link2 } from 'lucide-react'
 import { slugify } from '@/features/parsers/markdownJsonLd'
-import IconButton from '@/components/IconButton'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { getIconSizeClass } from '@/lib/ui'
 import { getStickyHeadingCascadeOffsets } from './markdownSectionUtils'
 import { getMarkdownHeadingTextSizeClass } from '@/features/markdown/ui/markdownTypography'
+import {
+  MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS,
+  MARKDOWN_BLOCK_GUTTER_PADDING_RIGHT_CLASS,
+  MarkdownBlockDropMarkers,
+  MarkdownBlockGutterControls,
+} from './MarkdownBlockGutter'
 
 type MarkdownHeadingBlockProps = {
   token: TokenWithLines
@@ -45,9 +50,9 @@ export const MarkdownHeadingBlock = React.memo(function MarkdownHeadingBlock({
   const baseSize = getMarkdownHeadingTextSizeClass({ depth, presentation: opts.markdownPresentationMode })
   const size =
     depth === 1 && !opts.markdownPresentationMode
-      ? `${baseSize} pb-2 border-b ${UI_THEME_TOKENS.panel.border}`
+      ? `${baseSize} pb-1 border-b ${UI_THEME_TOKENS.panel.border}`
       : depth === 2 && !opts.markdownPresentationMode
-      ? `${baseSize} pb-1 border-b ${UI_THEME_TOKENS.panel.divider}`
+      ? `${baseSize} pb-0.5 border-b ${UI_THEME_TOKENS.panel.divider}`
       : baseSize
   
   const color =
@@ -77,7 +82,7 @@ export const MarkdownHeadingBlock = React.memo(function MarkdownHeadingBlock({
     zIndex,
   } as React.CSSProperties
   const mergedStyle = { ...(highlightStyle || {}) } as React.CSSProperties
-  const cls = ['font-bold', size, color, opts.uiPanelTextFontClass].filter(Boolean).join(' ')
+  const cls = ['font-semibold', size, color, opts.uiPanelTextFontClass].filter(Boolean).join(' ')
   const content = renderInlineTokens(h.tokens, {
     activeDocumentPath: opts.activeDocumentPath,
     uiPanelMonospaceTextClass: opts.uiPanelMonospaceTextClass,
@@ -101,25 +106,109 @@ export const MarkdownHeadingBlock = React.memo(function MarkdownHeadingBlock({
 
   const isCollapsed = opts.collapsedIds && id ? opts.collapsedIds.has(id) : false
   const canCollapse = !!opts.onToggleCollapse && !!id
+  const canReorder =
+    !opts.markdownPresentationMode &&
+    !!opts.viewerBlockEditingEnabled &&
+    !!opts.onReorderHeadingSection &&
+    opts.markdownBlockControlsEnabled !== false &&
+    !!id
+  const canInsertLine =
+    !opts.markdownPresentationMode &&
+    !!opts.viewerBlockEditingEnabled &&
+    !!opts.onInsertLineAfter &&
+    opts.markdownBlockControlsEnabled !== false &&
+    !!id
+  const gutterEnabled = (canInsertLine || canReorder) && opts.markdownBlockGutterEnabled !== false
+
+  const [dragState, setDragState] = React.useState<'none' | 'top' | 'bottom'>('none')
+  const [isDragging, setIsDragging] = React.useState(false)
+
+  const handleDragStart = React.useCallback(
+    (e: React.DragEvent) => {
+      if (!canReorder || !id) return
+      setIsDragging(true)
+      e.dataTransfer.setData('text/plain', id)
+      e.dataTransfer.effectAllowed = 'move'
+    },
+    [canReorder, id],
+  )
+
+  const handleDragEnd = React.useCallback(() => {
+    setIsDragging(false)
+    setDragState('none')
+  }, [])
+
+  const handleDragOver = React.useCallback(
+    (e: React.DragEvent) => {
+      if (!canReorder || !id) return
+      e.preventDefault()
+      e.dataTransfer.dropEffect = 'move'
+      const rect = e.currentTarget.getBoundingClientRect()
+      const midY = rect.top + rect.height / 2
+      if (e.clientY < midY) {
+        setDragState('top')
+      } else {
+        setDragState('bottom')
+      }
+    },
+    [canReorder, id],
+  )
+
+  const handleDragLeave = React.useCallback((e: React.DragEvent) => {
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return
+    setDragState('none')
+  }, [])
+
+  const handleDrop = React.useCallback(
+    (e: React.DragEvent) => {
+      if (!canReorder || !id) return
+      e.preventDefault()
+      e.stopPropagation()
+      setDragState('none')
+      const sourceId = e.dataTransfer.getData('text/plain')
+      if (!sourceId || sourceId === id) return
+      opts.onReorderHeadingSection?.(sourceId, id, dragState === 'bottom' ? 'after' : 'before')
+    },
+    [canReorder, dragState, id, opts],
+  )
 
   return (
     <header
       className={[
         'sticky',
         stickyTopClass,
-        `${UI_THEME_TOKENS.panel.bg} backdrop-blur-md py-1 mb-4 border-b-0`, // Enhanced backdrop blur for better sticky visibility
+        `${UI_THEME_TOKENS.panel.bg} backdrop-blur-md py-0.5 mb-2 border-b-0`,
       ].join(' ')}
       style={stickyStyle}
     >
       <MarkdownBlockContainer
         as={Tag}
-        className={`${cls} flex items-center gap-2 group min-w-0`}
+        className={`${cls} flex items-center gap-1.5 group min-w-0 relative ${gutterEnabled ? `${MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS} ${MARKDOWN_BLOCK_GUTTER_PADDING_RIGHT_CLASS}` : ''} ${isDragging ? `${UI_THEME_TOKENS.button.activeBg} opacity-60` : ''}`}
         highlightClass={highlightClass}
         highlightStyle={mergedStyle}
         startLine={startLine}
         endLine={endLine}
         id={id}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
       >
+        {gutterEnabled && (
+          <>
+            <MarkdownBlockDropMarkers dragState={dragState} withArrow />
+            <MarkdownBlockGutterControls
+              canInsertLine={canInsertLine}
+              onInsertLine={() => opts.onInsertLineAfter?.(endLine)}
+              canReorder={canReorder}
+              onDragStart={handleDragStart}
+              onDragEnd={handleDragEnd}
+              iconSizeClass={iconSizeClass}
+              iconStrokeWidth={uiIconStrokeWidth}
+              labelReorder="Reorder section"
+              labelInsert="Add line"
+            />
+          </>
+        )}
         <bdi className="flex-1 min-w-0 overflow-hidden">{content}</bdi>
         <span className="ml-auto flex items-center gap-1 shrink-0">
           {id && (
@@ -139,22 +228,29 @@ export const MarkdownHeadingBlock = React.memo(function MarkdownHeadingBlock({
             </a>
           )}
           {canCollapse && (
-            <IconButton
-              className="App-toolbar__btn flex items-center justify-center shrink-0"
+            <button
+              type="button"
+              className={[
+                'opacity-0 group-hover:opacity-100 transition-opacity',
+                'p-0.5 rounded',
+                UI_THEME_TOKENS.button.text,
+                UI_THEME_TOKENS.button.hoverBg,
+                'flex items-center justify-center shrink-0',
+              ].join(' ')}
               title={isCollapsed ? 'Expand section' : 'Collapse section'}
+              aria-label={isCollapsed ? 'Expand section' : 'Collapse section'}
               onClick={(e: React.MouseEvent) => {
                 e.preventDefault()
                 e.stopPropagation()
                 opts.onToggleCollapse?.(id)
               }}
-              showTooltip
             >
               <ChevronDown
                 className={`${iconSizeClass} ${UI_THEME_TOKENS.text.secondary} transition-transform ${isCollapsed ? '' : 'rotate-180'}`}
                 strokeWidth={uiIconStrokeWidth}
                 aria-hidden="true"
               />
-            </IconButton>
+            </button>
           )}
         </span>
       </MarkdownBlockContainer>

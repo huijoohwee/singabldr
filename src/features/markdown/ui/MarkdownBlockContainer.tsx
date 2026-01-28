@@ -11,7 +11,7 @@ type MarkdownBlockContainerProps = {
   children: React.ReactNode
 }
 
-export const MarkdownBlockContainer = React.forwardRef<HTMLElement, MarkdownBlockContainerProps>(({
+export const MarkdownBlockContainer = React.forwardRef<HTMLElement, MarkdownBlockContainerProps & React.HTMLAttributes<HTMLElement>>(({
   as: Tag,
   className,
   highlightClass,
@@ -20,12 +20,14 @@ export const MarkdownBlockContainer = React.forwardRef<HTMLElement, MarkdownBloc
   endLine,
   id,
   children,
+  ...rest
 }, ref) => {
   const cls = [className, highlightClass].filter(Boolean).join(' ')
 
   return (
     <Tag
       ref={ref}
+      {...(rest as unknown as Record<string, unknown>)}
       id={id}
       className={cls}
       style={highlightStyle}

@@ -13,7 +13,7 @@ import { MarkdownBlockContainer } from './MarkdownBlockContainer'
 import { MarkdownFootnoteBlock } from './MarkdownFootnoteBlock'
 import type { MarkdownGeoDatasetIntegration, RenderOpts } from './MarkdownRendererTypes'
 
-type MarkdownTokenRendererProps = {
+export type MarkdownTokenRendererProps = {
   tokens: TokenWithLines[]
   activeDocumentPath: string
   highlightedLineRange: { start: number; end: number } | null
@@ -37,10 +37,20 @@ type MarkdownTokenRendererProps = {
   fragmentTags?: string[]
   collapsedIds?: Set<string>
   onToggleCollapse?: (id: string) => void
+  viewerBlockEditingEnabled?: boolean
+  onMoveHeadingSection?: (id: string, direction: 'up' | 'down') => void
+  onReorderHeadingSection?: (sourceId: string, targetId: string, position: 'before' | 'after') => void
+  onInsertLineAfter?: (afterLine: number) => void
+  onReorderLineBlock?: (
+    source: { startLine: number; endLine: number },
+    target: { startLine: number; endLine: number },
+    position: 'before' | 'after',
+  ) => void
   codeAnnotations?: Record<string, string> | null
   annotateDisplayMode?: 'inline' | 'beside' | 'render'
   flashLine?: number | null
   geoDatasetIntegration?: MarkdownGeoDatasetIntegration
+  blockNestingLevel?: number
 }
 
 const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: MarkdownTokenRendererProps) {
@@ -68,11 +78,20 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
     fragmentTags,
     collapsedIds,
     onToggleCollapse,
+    viewerBlockEditingEnabled,
+    onMoveHeadingSection,
+    onReorderHeadingSection,
+    onInsertLineAfter,
+    onReorderLineBlock,
     codeAnnotations,
     annotateDisplayMode,
     flashLine,
     geoDatasetIntegration,
+    blockNestingLevel,
   } = props
+
+  const nestingLevel = typeof blockNestingLevel === 'number' && Number.isFinite(blockNestingLevel) ? blockNestingLevel : 0
+  const blockControlsEnabled = nestingLevel <= 0
 
   let stickyHeadingCascadeBaseDepth = 7
   for (const t of tokens) {
@@ -100,10 +119,17 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
     codeAnnotations,
     collapsedIds,
     onToggleCollapse,
+    viewerBlockEditingEnabled,
+    onMoveHeadingSection,
+    onReorderHeadingSection,
+    onInsertLineAfter,
+    onReorderLineBlock,
     geoDatasetIntegration,
+    markdownBlockControlsEnabled: blockControlsEnabled,
+    markdownBlockGutterEnabled: blockControlsEnabled,
   }
 
-  const baseTextClass = markdownPresentationMode ? 'text-2xl leading-relaxed' : 'text-sm leading-normal'
+  const baseTextClass = markdownPresentationMode ? 'text-lg leading-relaxed' : 'text-sm leading-normal'
   
   // In presentation mode, we want to override the default panel text size (usually text-xs/text-sm)
   // but keep the font family.

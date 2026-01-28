@@ -15,6 +15,15 @@ import { mergeMermaidInitConfig, splitMermaidBlockFrontmatter } from './mermaidB
 import IconButton from '@/components/IconButton'
 import { ErrorFeedback } from '@/components/ui/ErrorFeedback'
 import { uiPrimaryIconActiveClassName } from '@/features/graph-data-table/ui/GraphDataTableToolbarStyles'
+import { useGraphStore } from '@/hooks/useGraphStore'
+import { getIconSizeClass } from '@/lib/ui'
+import {
+  MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS,
+  MARKDOWN_BLOCK_GUTTER_PADDING_RIGHT_CLASS,
+  MarkdownBlockDropMarkers,
+  MarkdownBlockGutterControls,
+  useMarkdownLineBlockDnD,
+} from './MarkdownBlockGutter'
 
 const HLJS_STYLE_ID = 'kg-hljs-theme'
 const HLJS_THEME_CSS = `
@@ -503,6 +512,10 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
   highlightStyle,
   annotateDisplayMode,
 }: MarkdownCodeBlockProps) {
+  const uiIconScale = useGraphStore(s => s.uiIconScale)
+  const uiIconStrokeWidth = useGraphStore(s => s.uiIconStrokeWidth)
+  const iconSizeClass = getIconSizeClass(uiIconScale)
+
   const containerRef = React.useRef<HTMLElement>(null)
 
   React.useEffect(() => {
@@ -611,28 +624,30 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
     return rows
   }, [codeText, isMermaidLang, lang, t.startLine])
 
-  const containerClassName = [
-    `rounded-lg border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} overflow-hidden shadow-sm my-4 group highlight highlight-source-${lang} transition-shadow duration-200`,
-  ]
-    .filter(Boolean)
-    .join(' ')
+  const endLine = t.endLine || t.startLine
+  const blockControlsAllowed =
+    !opts.markdownPresentationMode &&
+    !!opts.viewerBlockEditingEnabled &&
+    opts.markdownBlockControlsEnabled !== false
+  const canInsertLine = blockControlsAllowed && !!opts.onInsertLineAfter && Number.isFinite(endLine)
+  const canReorder = blockControlsAllowed && !!opts.onReorderLineBlock && Number.isFinite(t.startLine)
+  const gutterEnabled = (canInsertLine || canReorder) && opts.markdownBlockGutterEnabled !== false
 
-  return (
-    <MarkdownBlockContainer
-      as="figure"
-      ref={containerRef}
-      className={containerClassName}
-      highlightClass={highlightClass}
-      highlightStyle={highlightStyle}
-      startLine={t.startLine}
-      endLine={t.endLine}
-    >
+  const dnd = useMarkdownLineBlockDnD({
+    enabled: canReorder,
+    targetStartLine: t.startLine,
+    targetEndLine: endLine,
+    onReorder: (source, target, position) => opts.onReorderLineBlock?.(source, target, position),
+  })
+
+  const figureClassName = `rounded-lg border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} overflow-hidden shadow-sm highlight highlight-source-${lang} transition-shadow duration-200`
+
+  const figureInner = (
+    <>
       <header
         className={`flex items-center justify-between px-3 py-1.5 border-b ${UI_THEME_TOKENS.panel.border} bg-gray-50/50 dark:bg-gray-800/50`}
       >
-        <span className="flex-1 font-mono text-xs text-gray-600 dark:text-gray-400 font-semibold uppercase">
-          {lang || 'text'}
-        </span>
+        <span className="flex-1 font-mono text-xs text-gray-600 dark:text-gray-400 font-semibold uppercase">{lang || 'text'}</span>
 
         <div className="flex items-center gap-2">
           <AnnotateDisplayModeToggle
@@ -678,11 +693,18 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
           )}
         </div>
       ) : annotatedRows ? (
-         <div className="flex flex-col bg-white dark:bg-[#0d1117]">
-             {annotatedRows.map(row => (
-                 <AnnotatedRow key={row.id} row={row} lang={lang} wrapClass={wrapClass} isBeside={isBeside} textSizeClass={monospaceCodeClass} />
-             ))}
-         </div>
+        <div className="flex flex-col bg-white dark:bg-[#0d1117]">
+          {annotatedRows.map(row => (
+            <AnnotatedRow
+              key={row.id}
+              row={row}
+              lang={lang}
+              wrapClass={wrapClass}
+              isBeside={isBeside}
+              textSizeClass={monospaceCodeClass}
+            />
+          ))}
+        </div>
       ) : (
         <div className="relative overflow-auto p-4 bg-white dark:bg-[#0d1117]">
           <pre className={`m-0 p-0 bg-transparent ${wrapClass} ${monospaceCodeClass}`}>
@@ -690,6 +712,62 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
           </pre>
         </div>
       )}
+    </>
+  )
+
+  if (!gutterEnabled) {
+    return (
+      <MarkdownBlockContainer
+        as="figure"
+        ref={containerRef}
+        className={`my-4 ${figureClassName}`}
+        highlightClass={highlightClass}
+        highlightStyle={highlightStyle}
+        startLine={t.startLine}
+        endLine={t.endLine}
+      >
+        {figureInner}
+      </MarkdownBlockContainer>
+    )
+  }
+
+  const wrapperClassName = [
+    'my-4 relative group',
+    MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS,
+    MARKDOWN_BLOCK_GUTTER_PADDING_RIGHT_CLASS,
+    dnd.isDragging ? 'opacity-60' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  return (
+    <MarkdownBlockContainer
+      as="section"
+      ref={containerRef}
+      className={wrapperClassName}
+      highlightClass={highlightClass}
+      highlightStyle={highlightStyle}
+      startLine={t.startLine}
+      endLine={t.endLine}
+      onDragOver={dnd.handleDragOver}
+      onDragLeave={dnd.handleDragLeave}
+      onDrop={dnd.handleDrop}
+    >
+      <MarkdownBlockDropMarkers dragState={dnd.dragState} />
+      <MarkdownBlockGutterControls
+        canInsertLine={canInsertLine}
+        onInsertLine={() => opts.onInsertLineAfter?.(endLine)}
+        canReorder={canReorder}
+        onDragStart={dnd.handleDragStart}
+        onDragEnd={dnd.handleDragEnd}
+        iconSizeClass={iconSizeClass}
+        iconStrokeWidth={uiIconStrokeWidth}
+        labelReorder="Reorder line"
+        labelInsert="Add line"
+      />
+      <figure className={figureClassName}>
+        {figureInner}
+      </figure>
     </MarkdownBlockContainer>
   )
 })

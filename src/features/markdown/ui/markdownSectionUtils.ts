@@ -1,15 +1,14 @@
 import { slugify } from '@/features/parsers/markdownJsonLd'
 import { splitMarkdownLines } from '@/lib/markdown'
 import type { TokenWithLines } from './markdownPreviewLex'
+import {
+  buildMarkdownTocTree,
+  findMarkdownTocParent,
+  type MarkdownHeadingInfo,
+  type MarkdownTocItem,
+} from 'grph-shared/markdown/toc'
 
-export type TocItem = {
-  id: string
-  text: string
-  depth: number
-  index: number // Index in the original tokens array
-  startLine: number
-  children: TocItem[]
-}
+export type TocItem = MarkdownTocItem
 
 export function getMarkdownViewerWidthWrapperClassName(
   mode: 'standard' | 'wide' = 'wide',
@@ -52,42 +51,24 @@ export function getStickyHeadingCascadeOffsets(args: {
 }
 
 export function buildTocTree(tokens: TokenWithLines[]): TocItem[] {
-  const root: TocItem[] = []
-  const stack: TocItem[] = []
-
+  const headings: MarkdownHeadingInfo[] = []
   tokens.forEach((t, i) => {
-    if (t.type === 'heading') {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const h = t as any
-      const text = h.text || ''
-      const id = h.id || slugify(text)
-      const depth = h.depth || 1
-      const startLine = h.startLine || 0
-
-      if (text) {
-        const item: TocItem = {
-          id,
-          text,
-          depth,
-          index: i,
-          startLine,
-          children: [],
-        }
-
-        while (stack.length > 0 && stack[stack.length - 1].depth >= depth) {
-          stack.pop()
-        }
-
-        if (stack.length === 0) {
-          root.push(item)
-        } else {
-          stack[stack.length - 1].children.push(item)
-        }
-        stack.push(item)
-      }
-    }
+    if (t.type !== 'heading') return
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const h = t as any
+    const text = h.text || ''
+    if (!text) return
+    const id = h.id || slugify(text)
+    if (!id) return
+    headings.push({
+      id,
+      text,
+      depth: h.depth || 1,
+      index: i,
+      startLine: h.startLine || 0,
+    })
   })
-  return root
+  return buildMarkdownTocTree(headings)
 }
 
 export function reorderMarkdownHeadings(
@@ -166,19 +147,4 @@ export function reorderMarkdownHeadings(
   return [...prefix, ...newBody, ...suffix].join('\n')
 }
 
-export function findParent(items: TocItem[], id: string): { parent: TocItem | null; siblings: TocItem[]; index: number } | null {
-  for (let i = 0; i < items.length; i++) {
-    if (items[i].id === id) {
-      return { parent: null, siblings: items, index: i }
-    }
-    const found = findParent(items[i].children, id)
-    if (found) {
-      if (found.parent === null) {
-        // Child of items[i]
-        return { parent: items[i], siblings: items[i].children, index: found.index }
-      }
-      return found
-    }
-  }
-  return null
-}
+export const findParent = findMarkdownTocParent

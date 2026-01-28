@@ -17,6 +17,7 @@ import { MarkdownViewerPane } from './MarkdownViewerPane'
 import { useMarkdownSectionLogic } from './hooks/useMarkdownSectionLogic'
 import type { TokenWithLines } from '@/features/markdown/ui/markdownPreviewLex'
 import type { MarkdownGeoDatasetIntegration } from '@/features/markdown/ui/MarkdownRendererTypes'
+import { applyMarkdownFormatAction, type MarkdownFormatAction } from 'grph-shared/markdown/formatting'
 
 type JsonMarkdownMode = JsonToMarkdownMode
 
@@ -162,6 +163,8 @@ export function BottomPanelMarkdownSectionView(
     allCollapsed,
     handleTocSelect,
     handleTocReorder,
+    handleInsertLineAfter,
+    handleReorderLineBlock,
     handleClickFrontmatterMermaidHint,
     hasFrontmatterMermaid,
   } = useMarkdownSectionLogic({
@@ -191,9 +194,161 @@ export function BottomPanelMarkdownSectionView(
 
   const isEditing = markdownLayoutMode === 'editor'
 
+  const rootRef = React.useRef<HTMLElement | null>(null)
+
+  const handleToggleEdit = React.useCallback(() => {
+    const nextIsEditing = !isEditing
+    if (nextIsEditing) {
+      setMarkdownPresentationMode(false)
+      setMarkdownLayoutMode('editor')
+      const targetLine =
+        markdownPresentationMode && presentationSlideState?.activeSlideLine
+          ? presentationSlideState.activeSlideLine
+          : visibleLineRange.startLine
+
+      if (targetLine > 0) {
+        triggerJump(targetLine)
+      } else {
+        handleViewerScroll({
+          currentTarget: viewerRef.current as unknown as HTMLDivElement,
+        } as React.UIEvent<HTMLDivElement>)
+      }
+      return
+    }
+
+    const editorHandle = editorTextAreaRef.current
+    const fallbackTextarea =
+      !editorHandle && typeof document !== 'undefined'
+        ? (document.querySelector('textarea') as HTMLTextAreaElement | null)
+        : null
+    const editorScrollable = editorHandle
+      ? Math.max(0, editorHandle.getScrollHeight() - editorHandle.getClientHeight())
+      : fallbackTextarea
+        ? Math.max(0, fallbackTextarea.scrollHeight - fallbackTextarea.clientHeight)
+        : 0
+    const scrollRatio =
+      editorHandle && editorScrollable > 0
+        ? editorHandle.getScrollTop() / editorScrollable
+        : fallbackTextarea && editorScrollable > 0
+          ? fallbackTextarea.scrollTop / editorScrollable
+          : null
+
+    setMarkdownPresentationMode(false)
+    setMarkdownLayoutMode('viewer')
+    if (!syncViewerFromEditor) return
+
+    const raf =
+      typeof window !== 'undefined' && window.requestAnimationFrame
+        ? window.requestAnimationFrame.bind(window)
+        : ((cb: FrameRequestCallback) => setTimeout(() => cb(Date.now()), 0) as unknown as number)
+
+    let attempts = 0
+    const apply = () => {
+      attempts += 1
+      const viewerEl =
+        viewerRef.current ||
+        (typeof document !== 'undefined'
+          ? (document.querySelector('[data-testid="markdown-preview-root"]') as HTMLDivElement | null)
+          : null)
+      if (viewerEl && scrollRatio != null) {
+        const viewerScrollable = Math.max(0, viewerEl.scrollHeight - viewerEl.clientHeight)
+        const clamped = Math.min(1, Math.max(0, scrollRatio))
+        if (viewerScrollable > 0) {
+          viewerEl.scrollTop = clamped * viewerScrollable
+          syncViewerFromEditor()
+          return
+        }
+      }
+      if (attempts < 8) {
+        raf(() => apply())
+        return
+      }
+      syncViewerFromEditor()
+    }
+    raf(() => apply())
+  }, [
+    editorTextAreaRef,
+    handleViewerScroll,
+    isEditing,
+    markdownPresentationMode,
+    presentationSlideState?.activeSlideLine,
+    setMarkdownLayoutMode,
+    setMarkdownPresentationMode,
+    syncViewerFromEditor,
+    triggerJump,
+    viewerRef,
+    visibleLineRange.startLine,
+  ])
+
+  React.useEffect(() => {
+    if (!(markdownLayoutMode === 'editor' || markdownLayoutMode === 'viewer')) return
+    const handler = (e: KeyboardEvent) => {
+      const isMod = e.metaKey || e.ctrlKey
+      if (!isMod) return
+      if (e.key !== 'Enter') return
+      const root = rootRef.current
+      const target = e.target as Node | null
+      if (root && target && !root.contains(target)) return
+
+      e.preventDefault()
+      e.stopPropagation()
+
+      if (isEditing) {
+        void (async () => {
+          await handleApplyMarkdown()
+          handleToggleEdit()
+        })()
+        return
+      }
+      handleToggleEdit()
+    }
+    try {
+      window.addEventListener('keydown', handler, true)
+    } catch {
+      void 0
+    }
+    return () => {
+      try {
+        window.removeEventListener('keydown', handler, true)
+      } catch {
+        void 0
+      }
+    }
+  }, [handleApplyMarkdown, handleToggleEdit, isEditing, markdownLayoutMode])
+
+  const handleFormatAction = React.useCallback(
+    (action: MarkdownFormatAction) => {
+      const handle = editorTextAreaRef.current
+      const selection = handle?.getSelectionOffsets()
+      if (!selection) return
+      const { nextText, nextSelection } = applyMarkdownFormatAction({
+        text: markdownText,
+        selection,
+        action,
+      })
+      if (nextText === markdownText) return
+      setMarkdownText(nextText)
+      setMarkdownDocument(markdownDocumentName, nextText)
+      const raf =
+        typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function'
+          ? window.requestAnimationFrame
+          : (cb: FrameRequestCallback) => window.setTimeout(() => cb(Date.now()), 0) as unknown as number
+      raf(() => {
+        raf(() => {
+          const h = editorTextAreaRef.current
+          if (!h) return
+          h.focus()
+          h.setSelectionOffsets(nextSelection.startOffset, nextSelection.endOffset)
+        })
+      })
+    },
+    [editorTextAreaRef, markdownDocumentName, markdownText, setMarkdownDocument, setMarkdownText],
+  )
+
   return (
     <section className="h-full min-h-0 flex flex-col">
       <article
+        ref={rootRef as unknown as React.RefObject<HTMLElement>}
         className={[
           `flex-1 min-h-0 flex flex-col border rounded overflow-hidden transition-colors duration-300 ${UI_THEME_TOKENS.panel.bg} ${UI_THEME_TOKENS.panel.border}`,
           autoOpenHighlight ? 'border-blue-400 ring-1 ring-blue-200' : '',
@@ -257,84 +412,14 @@ export function BottomPanelMarkdownSectionView(
             onApplyMarkdown={() => void handleApplyMarkdown()}
             editToggleTitle={UI_COPY.bottomPanelMarkdownEditToggleTitle}
             isEditing={isEditing}
+            onFormatAction={isEditing ? handleFormatAction : undefined}
             onFullscreenToggleRequested={onFullscreenToggleRequested}
             onExpandAll={handleExpandAll}
             onCollapseAll={handleCollapseAll}
             allCollapsed={allCollapsed}
             showSidebar={showSidebar}
             onToggleSidebar={() => handleToggleSidebar(!showSidebar)}
-            onToggleEdit={() => {
-              const nextIsEditing = !isEditing
-              if (nextIsEditing) {
-                setMarkdownPresentationMode(false)
-                setMarkdownLayoutMode('editor')
-                // When toggling to editor, try to sync scroll to current viewer position
-                // We can use the start line of the visible range
-                const targetLine =
-                  markdownPresentationMode && presentationSlideState?.activeSlideLine
-                    ? presentationSlideState.activeSlideLine
-                    : visibleLineRange.startLine
-
-                if (targetLine > 0) {
-                  triggerJump(targetLine)
-                } else {
-                  handleViewerScroll({
-                    currentTarget: viewerRef.current as unknown as HTMLDivElement,
-                  } as React.UIEvent<HTMLDivElement>)
-                }
-              } else {
-                const editorHandle = editorTextAreaRef.current
-                const fallbackTextarea =
-                  !editorHandle && typeof document !== 'undefined'
-                    ? (document.querySelector('textarea') as HTMLTextAreaElement | null)
-                    : null
-                const editorScrollable = editorHandle
-                  ? Math.max(0, editorHandle.getScrollHeight() - editorHandle.getClientHeight())
-                  : fallbackTextarea
-                    ? Math.max(0, fallbackTextarea.scrollHeight - fallbackTextarea.clientHeight)
-                    : 0
-                const scrollRatio =
-                  editorHandle && editorScrollable > 0
-                    ? editorHandle.getScrollTop() / editorScrollable
-                    : fallbackTextarea && editorScrollable > 0
-                      ? fallbackTextarea.scrollTop / editorScrollable
-                      : null
-
-                setMarkdownPresentationMode(false)
-                setMarkdownLayoutMode('viewer')
-                // Trigger sync from editor to viewer
-                if (syncViewerFromEditor) {
-                    const raf =
-                      typeof window !== 'undefined' && window.requestAnimationFrame
-                        ? window.requestAnimationFrame.bind(window)
-                        : (cb: FrameRequestCallback) => setTimeout(() => cb(Date.now()), 0) as unknown as number
-                  let attempts = 0
-                  const apply = () => {
-                    attempts += 1
-                    const viewerEl =
-                      viewerRef.current ||
-                      (typeof document !== 'undefined'
-                        ? (document.querySelector('[data-testid="markdown-preview-root"]') as HTMLDivElement | null)
-                        : null)
-                    if (viewerEl && scrollRatio != null) {
-                      const viewerScrollable = Math.max(0, viewerEl.scrollHeight - viewerEl.clientHeight)
-                      const clamped = Math.min(1, Math.max(0, scrollRatio))
-                      if (viewerScrollable > 0) {
-                        viewerEl.scrollTop = clamped * viewerScrollable
-                        syncViewerFromEditor()
-                        return
-                      }
-                    }
-                    if (attempts < 8) {
-                      raf(() => apply())
-                      return
-                    }
-                    syncViewerFromEditor()
-                  }
-                  raf(() => apply())
-                }
-              }
-            }}
+            onToggleEdit={handleToggleEdit}
           />
         </header>
 
@@ -346,12 +431,15 @@ export function BottomPanelMarkdownSectionView(
           showSidebar={showSidebar}
           setShowSidebar={handleToggleSidebar}
           onTocSelect={handleTocSelect}
+          sidebarPosition="left"
           className={`flex-1 ${isEditing ? '' : 'hidden'}`}
           collapsedIds={collapsedIds}
           onToggleCollapse={handleToggleCollapse}
           onExpandAll={handleExpandAll}
           onCollapseAll={handleCollapseAll}
           onTocReorder={handleTocReorder}
+          sourceFiles={sourceFiles}
+          onSourceFileSelect={onSourceFileSelect}
         >
           <MarkdownEditorPane
             editorTextAreaRef={editorTextAreaRef}
@@ -411,6 +499,7 @@ export function BottomPanelMarkdownSectionView(
               markdownWordWrap={markdownWordWrap}
               markdownPresentationMode={markdownPresentationMode}
               markdownTextHighlight={markdownTextHighlight}
+              sidebarPosition="left"
               selectionInfo={selectionInfo}
               flashSelectionId={flashSelectionId}
               presentationApiRef={presentationApiRef}
@@ -442,6 +531,8 @@ export function BottomPanelMarkdownSectionView(
               onCollapseAll={handleCollapseAll}
               onTocSelect={handleTocSelect}
               onTocReorder={handleTocReorder}
+              onInsertLineAfter={handleInsertLineAfter}
+              onReorderLineBlock={handleReorderLineBlock}
               sourceFiles={sourceFiles}
               onSourceFileSelect={onSourceFileSelect}
               geoDatasetIntegration={geoDatasetIntegration}

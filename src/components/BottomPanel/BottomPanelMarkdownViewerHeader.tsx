@@ -1,16 +1,25 @@
 import React from 'react'
 import {
   ArrowLeftRight,
+  Bold,
   Check,
   ChevronDown,
   Columns,
   Edit3,
   Eye,
   FileText,
+  Heading2,
+  Italic,
+  Link,
   LayoutGrid,
   LayoutPanelTop,
+  List,
+  ListOrdered,
   Maximize2,
   MonitorPlay,
+  Quote,
+  Strikethrough,
+  Code,
   WrapText,
 } from 'lucide-react'
 import IconButton from '@/components/IconButton'
@@ -19,6 +28,7 @@ import { emitMarkdownPanelMetric } from '@/features/metrics/uiMetrics'
 import { useGraphStore } from '@/hooks/useGraphStore'
 
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
+import type { MarkdownFormatAction } from 'grph-shared/markdown/formatting'
 
 export type ViewerHeaderRowProps = {
   uiPanelKeyValueTextSizeClass: string
@@ -55,6 +65,7 @@ export type ViewerHeaderRowProps = {
   editToggleTitle: string
   isEditing: boolean
   onToggleEdit: () => void
+  onFormatAction?: (action: MarkdownFormatAction) => void
   onExpandAll?: () => void
   onCollapseAll?: () => void
   allCollapsed?: boolean
@@ -93,6 +104,7 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
     editToggleTitle,
     isEditing,
     onToggleEdit,
+    onFormatAction,
     onExpandAll,
     onCollapseAll,
     allCollapsed,
@@ -148,6 +160,91 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
         </div>
       </div>
       <nav className="flex items-center gap-1 flex-wrap justify-end" aria-label="Markdown Toolbar">
+        {isEditing && onFormatAction && (
+          <div className={`flex items-center mr-1 ${UI_THEME_TOKENS.badge.chip} p-0.5`}>
+            <button
+              type="button"
+              className={`p-1.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
+              title="Bold"
+              aria-label="Bold"
+              onClick={() => onFormatAction('bold')}
+            >
+              <Bold className="w-3.5 h-3.5" strokeWidth={1.5} />
+            </button>
+            <button
+              type="button"
+              className={`p-1.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
+              title="Italic"
+              aria-label="Italic"
+              onClick={() => onFormatAction('italic')}
+            >
+              <Italic className="w-3.5 h-3.5" strokeWidth={1.5} />
+            </button>
+            <button
+              type="button"
+              className={`p-1.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
+              title="Strike"
+              aria-label="Strikethrough"
+              onClick={() => onFormatAction('strike')}
+            >
+              <Strikethrough className="w-3.5 h-3.5" strokeWidth={1.5} />
+            </button>
+            <button
+              type="button"
+              className={`p-1.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
+              title="Inline code"
+              aria-label="Inline code"
+              onClick={() => onFormatAction('inlineCode')}
+            >
+              <Code className="w-3.5 h-3.5" strokeWidth={1.5} />
+            </button>
+            <button
+              type="button"
+              className={`p-1.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
+              title="Link"
+              aria-label="Link"
+              onClick={() => onFormatAction('link')}
+            >
+              <Link className="w-3.5 h-3.5" strokeWidth={1.5} />
+            </button>
+            <button
+              type="button"
+              className={`p-1.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
+              title="Heading"
+              aria-label="Heading"
+              onClick={() => onFormatAction('heading2')}
+            >
+              <Heading2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+            </button>
+            <button
+              type="button"
+              className={`p-1.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
+              title="Bulleted list"
+              aria-label="Bulleted list"
+              onClick={() => onFormatAction('bulletList')}
+            >
+              <List className="w-3.5 h-3.5" strokeWidth={1.5} />
+            </button>
+            <button
+              type="button"
+              className={`p-1.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
+              title="Numbered list"
+              aria-label="Numbered list"
+              onClick={() => onFormatAction('numberedList')}
+            >
+              <ListOrdered className="w-3.5 h-3.5" strokeWidth={1.5} />
+            </button>
+            <button
+              type="button"
+              className={`p-1.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
+              title="Quote"
+              aria-label="Quote"
+              onClick={() => onFormatAction('blockquote')}
+            >
+              <Quote className="w-3.5 h-3.5" strokeWidth={1.5} />
+            </button>
+          </div>
+        )}
         {!isPresentationOrGallery && !isEditing && (
           <div className={`flex items-center mr-1 ${UI_THEME_TOKENS.badge.chip} p-0.5`}>
             <div className={`px-1 ${UI_THEME_TOKENS.text.tertiary}`}>

@@ -14,6 +14,15 @@ import { renderInlineTokens } from './MarkdownInlineRenderer'
 import { MediaWrapper, MediaIframe, MediaVideo } from './MarkdownMediaUi'
 import type { RenderOpts } from './MarkdownRendererTypes'
 import { MarkdownBlockContainer } from './MarkdownBlockContainer'
+import { useGraphStore } from '@/hooks/useGraphStore'
+import { getIconSizeClass } from '@/lib/ui'
+import {
+  MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS,
+  MARKDOWN_BLOCK_GUTTER_PADDING_RIGHT_CLASS,
+  MarkdownBlockDropMarkers,
+  MarkdownBlockGutterControls,
+  useMarkdownLineBlockDnD,
+} from './MarkdownBlockGutter'
 
 type MarkdownParagraphBlockProps = {
   token: TokenWithLines
@@ -51,6 +60,10 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
   fragmentClassNames,
   fragmentTags,
 }: MarkdownParagraphBlockProps) {
+  const uiIconScale = useGraphStore(s => s.uiIconScale)
+  const uiIconStrokeWidth = useGraphStore(s => s.uiIconStrokeWidth)
+  const iconSizeClass = getIconSizeClass(uiIconScale)
+
   const standaloneHref = isStandaloneLinkParagraph(t as unknown as Token)
   if (standaloneHref && isSafeHref(standaloneHref) && isAbsoluteWebUrl(standaloneHref)) {
     const renderStandaloneMedia = (type: string, children: React.ReactNode) => (
@@ -99,18 +112,52 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
   }
 
   const p = t as unknown as TokensParagraph
-  const baseClassName = ['mt-3 mb-3 leading-relaxed', baseTextClass, commonBlockClass]
+  const endLine = t.endLine || t.startLine
+  const blockControlsAllowed =
+    !opts.markdownPresentationMode &&
+    !!opts.viewerBlockEditingEnabled &&
+    opts.markdownBlockControlsEnabled !== false
+  const canInsertLine = blockControlsAllowed && !!opts.onInsertLineAfter && Number.isFinite(endLine)
+  const canReorder = blockControlsAllowed && !!opts.onReorderLineBlock && Number.isFinite(t.startLine)
+  const gutterEnabled = (canInsertLine || canReorder) && opts.markdownBlockGutterEnabled !== false
+
+  const dnd = useMarkdownLineBlockDnD({
+    enabled: canReorder,
+    targetStartLine: t.startLine,
+    targetEndLine: endLine,
+    onReorder: (source, target, position) => opts.onReorderLineBlock?.(source, target, position),
+  })
+  const baseClassName = ['mt-2 mb-2', baseTextClass, commonBlockClass]
     .filter(Boolean)
     .join(' ')
   return (
     <MarkdownBlockContainer
       as="p"
-      className={baseClassName}
+      className={`${baseClassName} relative group ${gutterEnabled ? `${MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS} ${MARKDOWN_BLOCK_GUTTER_PADDING_RIGHT_CLASS}` : ''} ${dnd.isDragging ? 'opacity-60' : ''}`}
       highlightClass={highlightClass}
       highlightStyle={highlightStyle}
       startLine={t.startLine}
       endLine={t.endLine}
+      onDragOver={dnd.handleDragOver}
+      onDragLeave={dnd.handleDragLeave}
+      onDrop={dnd.handleDrop}
     >
+      {gutterEnabled && (
+        <>
+          <MarkdownBlockDropMarkers dragState={dnd.dragState} />
+          <MarkdownBlockGutterControls
+            canInsertLine={canInsertLine}
+            onInsertLine={() => opts.onInsertLineAfter?.(endLine)}
+            canReorder={canReorder}
+            onDragStart={dnd.handleDragStart}
+            onDragEnd={dnd.handleDragEnd}
+            iconSizeClass={iconSizeClass}
+            iconStrokeWidth={uiIconStrokeWidth}
+            labelReorder="Reorder line"
+            labelInsert="Add line"
+          />
+        </>
+      )}
       {renderInlineTokens(p.tokens, {
         activeDocumentPath: opts.activeDocumentPath,
         uiPanelMonospaceTextClass: opts.uiPanelMonospaceTextClass,

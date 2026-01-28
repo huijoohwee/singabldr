@@ -54,5 +54,20 @@ export type RenderOpts = InlineRenderOpts & {
   previewOverlayPortalTarget?: HTMLElement | null
   collapsedIds?: Set<string>
   onToggleCollapse?: (id: string) => void
+  viewerBlockEditingEnabled?: boolean
+  onMoveHeadingSection?: (id: string, direction: 'up' | 'down') => void
+  onReorderHeadingSection?: (
+    sourceId: string,
+    targetId: string,
+    position: 'before' | 'after',
+  ) => void
+  onReorderLineBlock?: (
+    source: { startLine: number; endLine: number },
+    target: { startLine: number; endLine: number },
+    position: 'before' | 'after',
+  ) => void
+  onInsertLineAfter?: (afterLine: number) => void
   geoDatasetIntegration?: MarkdownGeoDatasetIntegration
+  markdownBlockControlsEnabled?: boolean
+  markdownBlockGutterEnabled?: boolean
 }

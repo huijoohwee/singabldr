@@ -5,6 +5,15 @@ import { addLineRangesToTokens } from '@/features/markdown/ui/markdownPreviewLex
 import MarkdownTokenRenderer from './MarkdownTokenRenderer'
 import type { RenderOpts } from './MarkdownRendererTypes'
 import { MarkdownBlockContainer } from './MarkdownBlockContainer'
+import { useGraphStore } from '@/hooks/useGraphStore'
+import { getIconSizeClass } from '@/lib/ui'
+import {
+  MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS,
+  MARKDOWN_BLOCK_GUTTER_PADDING_RIGHT_CLASS,
+  MarkdownBlockDropMarkers,
+  MarkdownBlockGutterControls,
+  useMarkdownLineBlockDnD,
+} from './MarkdownBlockGutter'
 
 type MarkdownBlockquoteBlockProps = {
   token: TokenWithLines
@@ -33,37 +42,120 @@ export const MarkdownBlockquoteBlock = React.memo(function MarkdownBlockquoteBlo
   fragmentClassNames,
   fragmentTags,
 }: MarkdownBlockquoteBlockProps) {
+  const uiIconScale = useGraphStore(s => s.uiIconScale)
+  const uiIconStrokeWidth = useGraphStore(s => s.uiIconStrokeWidth)
+  const iconSizeClass = getIconSizeClass(uiIconScale)
+
   const bq = t as unknown as TokensBlockquote
+  const endLine = t.endLine || t.startLine
+  const blockControlsAllowed =
+    !opts.markdownPresentationMode &&
+    !!opts.viewerBlockEditingEnabled &&
+    opts.markdownBlockControlsEnabled !== false
+  const canInsertLine = blockControlsAllowed && !!opts.onInsertLineAfter && Number.isFinite(endLine)
+  const canReorder = blockControlsAllowed && !!opts.onReorderLineBlock && Number.isFinite(t.startLine)
+  const gutterEnabled = (canInsertLine || canReorder) && opts.markdownBlockGutterEnabled !== false
+
+  const dnd = useMarkdownLineBlockDnD({
+    enabled: canReorder,
+    targetStartLine: t.startLine,
+    targetEndLine: endLine,
+    onReorder: (source, target, position) => opts.onReorderLineBlock?.(source, target, position),
+  })
+
+  const quoteClassName = [
+    'mt-4 mb-4',
+    `pl-4 py-2 border-l-4 border-blue-400 dark:border-blue-600 ${UI_THEME_TOKENS.table.rowRelated} rounded-r ${UI_THEME_TOKENS.text.secondary} italic`,
+    baseTextClass,
+    commonBlockClass,
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  if (!gutterEnabled) {
+    return (
+      <MarkdownBlockContainer
+        as="blockquote"
+        className={quoteClassName}
+        highlightClass={highlightClass}
+        highlightStyle={highlightStyle}
+        startLine={t.startLine}
+        endLine={t.endLine}
+      >
+        <MarkdownTokenRenderer
+          tokens={addLineRangesToTokens(bq.tokens as unknown as Token[], 0)}
+          blockNestingLevel={1}
+          activeDocumentPath={opts.activeDocumentPath}
+          highlightedLineRange={null}
+          markdownWordWrap={opts.markdownWordWrap}
+          markdownPresentationMode={opts.markdownPresentationMode}
+          uiPanelTextFontClass={opts.uiPanelTextFontClass}
+          uiPanelMonospaceTextClass={opts.uiPanelMonospaceTextClass}
+          mermaidFrontmatterConfig={opts.mermaidFrontmatterConfig}
+          rootThemeMode={opts.rootThemeMode}
+          previewOverlayScope={opts.previewOverlayScope}
+          previewOverlayPortalTarget={opts.previewOverlayPortalTarget}
+          fragmentsEnabled={fragmentsEnabled}
+          fragmentStep={fragmentStep}
+          fragmentClassNames={fragmentClassNames}
+          fragmentTags={fragmentTags}
+        />
+      </MarkdownBlockContainer>
+    )
+  }
+
+  const wrapperClassName = [
+    'mt-4 mb-4 relative group',
+    MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS,
+    MARKDOWN_BLOCK_GUTTER_PADDING_RIGHT_CLASS,
+    dnd.isDragging ? 'opacity-60' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
   return (
     <MarkdownBlockContainer
-      as="blockquote"
-      className={[
-        `mt-4 mb-4 pl-4 py-2 border-l-4 border-blue-400 dark:border-blue-600 ${UI_THEME_TOKENS.table.rowRelated} rounded-r ${UI_THEME_TOKENS.text.secondary} italic`,
-        baseTextClass,
-        commonBlockClass,
-      ].filter(Boolean).join(' ')}
+      as="section"
+      className={wrapperClassName}
       highlightClass={highlightClass}
       highlightStyle={highlightStyle}
       startLine={t.startLine}
       endLine={t.endLine}
+      onDragOver={dnd.handleDragOver}
+      onDragLeave={dnd.handleDragLeave}
+      onDrop={dnd.handleDrop}
     >
-      <MarkdownTokenRenderer
-        tokens={addLineRangesToTokens(bq.tokens as unknown as Token[], 0)}
-        activeDocumentPath={opts.activeDocumentPath}
-        highlightedLineRange={null}
-        markdownWordWrap={opts.markdownWordWrap}
-        markdownPresentationMode={opts.markdownPresentationMode}
-        uiPanelTextFontClass={opts.uiPanelTextFontClass}
-        uiPanelMonospaceTextClass={opts.uiPanelMonospaceTextClass}
-        mermaidFrontmatterConfig={opts.mermaidFrontmatterConfig}
-        rootThemeMode={opts.rootThemeMode}
-        previewOverlayScope={opts.previewOverlayScope}
-        previewOverlayPortalTarget={opts.previewOverlayPortalTarget}
-        fragmentsEnabled={fragmentsEnabled}
-        fragmentStep={fragmentStep}
-        fragmentClassNames={fragmentClassNames}
-        fragmentTags={fragmentTags}
+      <MarkdownBlockDropMarkers dragState={dnd.dragState} />
+      <MarkdownBlockGutterControls
+        canInsertLine={canInsertLine}
+        onInsertLine={() => opts.onInsertLineAfter?.(endLine)}
+        canReorder={canReorder}
+        onDragStart={dnd.handleDragStart}
+        onDragEnd={dnd.handleDragEnd}
+        iconSizeClass={iconSizeClass}
+        iconStrokeWidth={uiIconStrokeWidth}
+        labelReorder="Reorder line"
+        labelInsert="Add line"
       />
+      <blockquote className={quoteClassName.replace(/^mt-4 mb-4\s+/, '')}>
+        <MarkdownTokenRenderer
+          tokens={addLineRangesToTokens(bq.tokens as unknown as Token[], 0)}
+          blockNestingLevel={1}
+          activeDocumentPath={opts.activeDocumentPath}
+          highlightedLineRange={null}
+          markdownWordWrap={opts.markdownWordWrap}
+          markdownPresentationMode={opts.markdownPresentationMode}
+          uiPanelTextFontClass={opts.uiPanelTextFontClass}
+          uiPanelMonospaceTextClass={opts.uiPanelMonospaceTextClass}
+          mermaidFrontmatterConfig={opts.mermaidFrontmatterConfig}
+          rootThemeMode={opts.rootThemeMode}
+          previewOverlayScope={opts.previewOverlayScope}
+          previewOverlayPortalTarget={opts.previewOverlayPortalTarget}
+          fragmentsEnabled={fragmentsEnabled}
+          fragmentStep={fragmentStep}
+          fragmentClassNames={fragmentClassNames}
+          fragmentTags={fragmentTags}
+        />
+      </blockquote>
     </MarkdownBlockContainer>
   )
 })

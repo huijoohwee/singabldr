@@ -2,7 +2,10 @@ import React from 'react'
 import { ChevronRight, ChevronDown, GripVertical } from 'lucide-react'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import type { TokenWithLines } from './markdownPreviewLex'
-import { buildTocTree, findParent, type TocItem } from './markdownSectionUtils'
+import { buildTocTree, type TocItem } from './markdownSectionUtils'
+import { computeMarkdownTocReorder } from 'grph-shared/markdown/toc'
+import { useGraphStore } from '@/hooks/useGraphStore'
+import { getIconSizeClass } from '@/lib/ui'
 
 export type MarkdownTableOfContentsProps = {
   tokens: TokenWithLines[]
@@ -12,6 +15,9 @@ export type MarkdownTableOfContentsProps = {
   uiPanelTextFontClass: string
   uiPanelKeyValueTextSizeClass?: string
   className?: string
+  paddingClassName?: string
+  indentBasePx?: number
+  indentStepPx?: number
   allCollapsed?: boolean
   collapsedIds?: Set<string>
   onToggleCollapse?: (id: string) => void
@@ -25,6 +31,8 @@ type TocItemRendererProps = {
   uiPanelTextFontClass: string
   uiPanelKeyValueTextSizeClass?: string
   depth: number
+  indentBasePx: number
+  indentStepPx: number
   allCollapsed?: boolean
   collapsedIds?: Set<string>
   onToggleCollapse?: (id: string) => void
@@ -39,11 +47,17 @@ function TocItemRenderer({
   uiPanelTextFontClass,
   uiPanelKeyValueTextSizeClass,
   depth,
+  indentBasePx,
+  indentStepPx,
   allCollapsed,
   collapsedIds,
   onToggleCollapse,
   rootItems,
 }: TocItemRendererProps) {
+  const uiIconScale = useGraphStore(s => s.uiIconScale)
+  const uiIconStrokeWidth = useGraphStore(s => s.uiIconStrokeWidth)
+  const iconSizeClass = getIconSizeClass(uiIconScale)
+
   const [dragState, setDragState] = React.useState<'none' | 'top' | 'bottom'>('none')
   const [isDragging, setIsDragging] = React.useState(false)
   const isCollapsed = collapsedIds ? collapsedIds.has(item.id) : (allCollapsed && item.children.length > 0)
@@ -77,7 +91,8 @@ function TocItemRenderer({
     }
   }
 
-  const handleDragLeave = () => {
+  const handleDragLeave = (e: React.DragEvent) => {
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return
     setDragState('none')
   }
 
@@ -90,73 +105,77 @@ function TocItemRenderer({
     const sourceId = e.dataTransfer.getData('text/plain')
     if (sourceId === item.id) return
 
-    const sourceInfo = findParent(rootItems, sourceId)
-    const targetInfo = findParent(rootItems, item.id)
-
-    if (sourceInfo && targetInfo) {
-      const sameParent = sourceInfo.parent?.id === targetInfo.parent?.id
-      if (sameParent) {
-        let targetIndex = targetInfo.index
-        if (dragState === 'bottom') {
-          targetIndex += 1
-        }
-        if (sourceInfo.index < targetIndex) {
-          targetIndex -= 1
-        }
-        if (targetIndex < 0) targetIndex = 0
-        if (targetIndex >= targetInfo.siblings.length) targetIndex = targetInfo.siblings.length - 1
-
-        onReorder(sourceInfo.parent?.id ?? null, sourceInfo.index, targetIndex)
-      }
-    }
+    const move = computeMarkdownTocReorder({
+      root: rootItems,
+      sourceId,
+      targetId: item.id,
+      position: dragState === 'bottom' ? 'after' : 'before',
+    })
+    if (!move) return
+    onReorder(move.parentId, move.fromIndex, move.toIndex)
   }
 
   return (
     <li className="relative">
       {dragState === 'top' && (
-        <div
+        <span
           className={`absolute left-0 right-0 -top-1 h-2 ${UI_THEME_TOKENS.button.activeBg} border-t-2 ${UI_THEME_TOKENS.button.activeBorder} z-10 pointer-events-none`}
         >
-          <div
+          <span
             className={`absolute left-0 -top-1 w-0 h-0 border-l-4 border-r-4 border-b-4 ${UI_THEME_TOKENS.button.activeBorder} border-l-transparent border-r-transparent`}
           />
-        </div>
+        </span>
       )}
       {dragState === 'bottom' && (
-        <div
+        <span
           className={`absolute left-0 right-0 -bottom-1 h-2 ${UI_THEME_TOKENS.button.activeBg} border-b-2 ${UI_THEME_TOKENS.button.activeBorder} z-10 pointer-events-none`}
         >
-          <div
+          <span
             className={`absolute left-0 -bottom-1 w-0 h-0 border-l-4 border-r-4 border-t-4 ${UI_THEME_TOKENS.button.activeBorder} border-l-transparent border-r-transparent`}
           />
-        </div>
+        </span>
       )}
-      <div
+      <section
         className={[
-          'group flex items-center gap-1 py-1 pr-2 rounded cursor-pointer select-none transition-colors relative',
+          'group flex items-center gap-1 py-0.5 pr-1.5 rounded cursor-pointer select-none transition-colors relative',
           isDragging ? `${UI_THEME_TOKENS.button.activeBg} opacity-50` : `${UI_THEME_TOKENS.table.rowHoverAmber} ${UI_THEME_TOKENS.table.rowHover}`,
           uiPanelTextFontClass,
-          uiPanelKeyValueTextSizeClass || 'text-xs',
+          uiPanelKeyValueTextSizeClass || 'text-sm',
           'leading-5',
           dragState !== 'none' ? `${UI_THEME_TOKENS.button.activeBg}` : '',
         ].join(' ')}
-        style={{ paddingLeft: `${(depth - 1) * 12 + 4}px` }}
+        style={{ paddingLeft: `${(depth - 1) * indentStepPx + indentBasePx}px` }}
         onClick={() => onSelect?.(item.id)}
         onDoubleClick={(e) => {
             e.stopPropagation()
             onDoubleClick?.(item.id)
         }}
-        draggable={!!onReorder}
-        onDragStart={handleDragStart}
-        onDragEnd={handleDragEnd}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            onSelect?.(item.id)
+          }
+        }}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
         {onReorder && (
-          <div className={`opacity-0 group-hover:opacity-100 cursor-grab active:cursor-grabbing p-0.5 ${UI_THEME_TOKENS.text.tertiary} hover:text-gray-600 dark:hover:text-gray-400`}>
-            <GripVertical size={12} />
-          </div>
+          <button
+            type="button"
+            className={`opacity-0 group-hover:opacity-100 cursor-grab active:cursor-grabbing w-4 h-4 flex items-center justify-center ${UI_THEME_TOKENS.text.tertiary} hover:text-gray-600 dark:hover:text-gray-400`}
+            draggable
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+            onMouseDown={e => e.stopPropagation()}
+            onClick={e => e.stopPropagation()}
+            aria-label="Reorder section"
+            title="Reorder section"
+          >
+            <GripVertical className={iconSizeClass} strokeWidth={uiIconStrokeWidth} aria-hidden="true" />
+          </button>
         )}
 
         <span className={`truncate flex-1 ${UI_THEME_TOKENS.text.primary}`}>
@@ -172,12 +191,16 @@ function TocItemRenderer({
             }}
             className={`p-0.5 rounded shrink-0 ${UI_THEME_TOKENS.button.hoverBg} ${UI_THEME_TOKENS.text.tertiary}`}
           >
-            {isCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
+            {isCollapsed ? (
+              <ChevronRight className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
+            ) : (
+              <ChevronDown className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
+            )}
           </button>
         ) : (
-          <div className="w-4 shrink-0" aria-hidden="true" />
+          <span className="w-4 shrink-0" aria-hidden="true" />
         )}
-      </div>
+      </section>
       
       {hasChildren && !isCollapsed && (
         <ul>
@@ -191,6 +214,8 @@ function TocItemRenderer({
               uiPanelTextFontClass={uiPanelTextFontClass}
               uiPanelKeyValueTextSizeClass={uiPanelKeyValueTextSizeClass}
               depth={depth + 1}
+              indentBasePx={indentBasePx}
+              indentStepPx={indentStepPx}
               allCollapsed={allCollapsed}
               collapsedIds={collapsedIds}
               onToggleCollapse={onToggleCollapse}
@@ -211,6 +236,9 @@ export function MarkdownTableOfContents({
   uiPanelTextFontClass,
   uiPanelKeyValueTextSizeClass,
   className,
+  paddingClassName = 'p-2',
+  indentBasePx = 4,
+  indentStepPx = 10,
   allCollapsed,
   collapsedIds,
   onToggleCollapse,
@@ -220,7 +248,7 @@ export function MarkdownTableOfContents({
   if (rootItems.length === 0) return null
 
   return (
-    <nav className={`overflow-y-auto p-2 ${className || ''}`}>
+    <nav className={`overflow-y-auto ${paddingClassName} ${className || ''}`}>
       <ul className="space-y-0.5">
         {rootItems.map(item => (
           <TocItemRenderer
@@ -232,6 +260,8 @@ export function MarkdownTableOfContents({
             uiPanelTextFontClass={uiPanelTextFontClass}
             uiPanelKeyValueTextSizeClass={uiPanelKeyValueTextSizeClass}
             depth={1}
+            indentBasePx={indentBasePx}
+            indentStepPx={indentStepPx}
             allCollapsed={allCollapsed}
             collapsedIds={collapsedIds}
             onToggleCollapse={onToggleCollapse}

@@ -14,6 +14,15 @@ import {
 import { MediaWrapper, MediaIframe, MediaVideo, MediaImage } from './MarkdownMediaUi'
 import type { RenderOpts } from './MarkdownRendererTypes'
 import { MarkdownBlockContainer } from './MarkdownBlockContainer'
+import { useGraphStore } from '@/hooks/useGraphStore'
+import { getIconSizeClass } from '@/lib/ui'
+import {
+  MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS,
+  MARKDOWN_BLOCK_GUTTER_PADDING_RIGHT_CLASS,
+  MarkdownBlockDropMarkers,
+  MarkdownBlockGutterControls,
+  useMarkdownLineBlockDnD,
+} from './MarkdownBlockGutter'
 
 type MarkdownHtmlBlockProps = {
   token: TokenWithLines
@@ -36,7 +45,26 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
   fragmentClassNames,
   fragmentTags,
 }: MarkdownHtmlBlockProps) {
+  const uiIconScale = useGraphStore(s => s.uiIconScale)
+  const uiIconStrokeWidth = useGraphStore(s => s.uiIconStrokeWidth)
+  const iconSizeClass = getIconSizeClass(uiIconScale)
+
   const html = String((t as unknown as TokensHTML).text || '').trim()
+  const endLine = t.endLine || t.startLine
+  const blockControlsAllowed =
+    !opts.markdownPresentationMode &&
+    !!opts.viewerBlockEditingEnabled &&
+    opts.markdownBlockControlsEnabled !== false
+  const canInsertLine = blockControlsAllowed && !!opts.onInsertLineAfter && Number.isFinite(endLine)
+  const canReorder = blockControlsAllowed && !!opts.onReorderLineBlock && Number.isFinite(t.startLine)
+  const gutterEnabled = (canInsertLine || canReorder) && opts.markdownBlockGutterEnabled !== false
+
+  const dnd = useMarkdownLineBlockDnD({
+    enabled: canReorder,
+    targetStartLine: t.startLine,
+    targetEndLine: endLine,
+    onReorder: (source, target, position) => opts.onReorderLineBlock?.(source, target, position),
+  })
   
   // iframe
   if (looksLikeSingleTagBlock(html, 'iframe')) {
@@ -129,12 +157,40 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
     return (
       <MarkdownBlockContainer
         as="section"
-        className={['mt-3 mb-3'].filter(Boolean).join(' ')}
+        className={
+          [
+            'mt-3 mb-3 relative group',
+            gutterEnabled ? MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS : '',
+            gutterEnabled ? MARKDOWN_BLOCK_GUTTER_PADDING_RIGHT_CLASS : '',
+            dnd.isDragging ? 'opacity-60' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')
+        }
         highlightClass={highlightClass}
         highlightStyle={highlightStyle}
         startLine={t.startLine}
         endLine={t.endLine}
+        onDragOver={dnd.handleDragOver}
+        onDragLeave={dnd.handleDragLeave}
+        onDrop={dnd.handleDrop}
       >
+        {gutterEnabled && (
+          <>
+            <MarkdownBlockDropMarkers dragState={dnd.dragState} />
+            <MarkdownBlockGutterControls
+              canInsertLine={canInsertLine}
+              onInsertLine={() => opts.onInsertLineAfter?.(endLine)}
+              canReorder={canReorder}
+              onDragStart={dnd.handleDragStart}
+              onDragEnd={dnd.handleDragEnd}
+              iconSizeClass={iconSizeClass}
+              iconStrokeWidth={uiIconStrokeWidth}
+              labelReorder="Reorder line"
+              labelInsert="Add line"
+            />
+          </>
+        )}
         {safeHtml}
       </MarkdownBlockContainer>
     )
@@ -142,18 +198,44 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
 
   return (
     <MarkdownBlockContainer
-      as="pre"
-      className={[
-        'mt-3 mb-3 p-3 rounded border border-gray-200 bg-gray-50 overflow-auto',
-      ]
-        .filter(Boolean)
-        .join(' ')}
+      as="section"
+      className={
+        [
+          'mt-3 mb-3 relative group',
+          gutterEnabled ? MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS : '',
+          gutterEnabled ? MARKDOWN_BLOCK_GUTTER_PADDING_RIGHT_CLASS : '',
+          dnd.isDragging ? 'opacity-60' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')
+      }
       highlightClass={highlightClass}
       highlightStyle={highlightStyle}
       startLine={t.startLine}
       endLine={t.endLine}
+      onDragOver={dnd.handleDragOver}
+      onDragLeave={dnd.handleDragLeave}
+      onDrop={dnd.handleDrop}
     >
-      <code className={opts.uiPanelMonospaceTextClass}>{html}</code>
+      {gutterEnabled && (
+        <>
+          <MarkdownBlockDropMarkers dragState={dnd.dragState} />
+          <MarkdownBlockGutterControls
+            canInsertLine={canInsertLine}
+            onInsertLine={() => opts.onInsertLineAfter?.(endLine)}
+            canReorder={canReorder}
+            onDragStart={dnd.handleDragStart}
+            onDragEnd={dnd.handleDragEnd}
+            iconSizeClass={iconSizeClass}
+            iconStrokeWidth={uiIconStrokeWidth}
+            labelReorder="Reorder line"
+            labelInsert="Add line"
+          />
+        </>
+      )}
+      <pre className="p-3 rounded border border-gray-200 bg-gray-50 overflow-auto">
+        <code className={opts.uiPanelMonospaceTextClass}>{html}</code>
+      </pre>
     </MarkdownBlockContainer>
   )
 })

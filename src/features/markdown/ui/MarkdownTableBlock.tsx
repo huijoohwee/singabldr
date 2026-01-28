@@ -4,6 +4,15 @@ import type { TokenWithLines } from '@/features/markdown/ui/markdownPreviewLex'
 import { renderInlineTokens } from './MarkdownInlineRenderer'
 import type { RenderOpts } from './MarkdownRendererTypes'
 import { MarkdownBlockContainer } from './MarkdownBlockContainer'
+import { useGraphStore } from '@/hooks/useGraphStore'
+import { getIconSizeClass } from '@/lib/ui'
+import {
+  MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS,
+  MARKDOWN_BLOCK_GUTTER_PADDING_RIGHT_CLASS,
+  MarkdownBlockDropMarkers,
+  MarkdownBlockGutterControls,
+  useMarkdownLineBlockDnD,
+} from './MarkdownBlockGutter'
 
 type MarkdownTableBlockProps = {
   token: TokenWithLines
@@ -28,46 +37,46 @@ export const MarkdownTableBlock = React.memo(function MarkdownTableBlock({
   fragmentClassNames,
   fragmentTags,
 }: MarkdownTableBlockProps) {
+  const uiIconScale = useGraphStore(s => s.uiIconScale)
+  const uiIconStrokeWidth = useGraphStore(s => s.uiIconStrokeWidth)
+  const iconSizeClass = getIconSizeClass(uiIconScale)
+
   const tbl = t as unknown as TokensTable
-  const containerClassName = [`mt-4 mb-4 overflow-auto max-h-[80vh] rounded-lg border ${UI_THEME_TOKENS.table.cellBorder} shadow-sm`]
-    .filter(Boolean)
-    .join(' ')
-  return (
-    <MarkdownBlockContainer
-      as="figure"
-      className={containerClassName}
-      highlightClass={highlightClass}
-      highlightStyle={highlightStyle}
-      startLine={t.startLine}
-      endLine={t.endLine}
-    >
-      <table className={['min-w-full', opts.markdownPresentationMode ? 'text-lg' : 'text-sm'].join(' ')}>
-        <thead className={`${UI_THEME_TOKENS.table.headerBg} ${UI_THEME_TOKENS.table.text}`}>
-          <tr>
-            {tbl.header.map((cell, j) => (
-              <th key={j} className={`px-4 py-2 text-left font-semibold border-b ${UI_THEME_TOKENS.table.cellBorder} align-top sticky top-0 z-10 ${UI_THEME_TOKENS.table.headerBg}`}>
-                {renderInlineTokens(cell.tokens as unknown as Token[] | undefined, {
-                  activeDocumentPath: opts.activeDocumentPath,
-                  uiPanelMonospaceTextClass: opts.uiPanelMonospaceTextClass,
-                  fragmentOptions:
-                    opts.markdownPresentationMode && fragmentsEnabled
-                      ? {
-                          enabled: true,
-                          currentStep: fragmentStep,
-                          classNames: fragmentClassNames || [],
-                          tags: fragmentTags || [],
-                        }
-                      : null,
-                })}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className={UI_THEME_TOKENS.table.text}>
-          {tbl.rows.map((row, rIdx) => (
-            <tr key={rIdx} className={`odd:${UI_THEME_TOKENS.table.rowBg} even:${UI_THEME_TOKENS.table.rowBgAlt} ${UI_THEME_TOKENS.table.rowHoverAmber} transition-colors`}>
-              {row.map((cell, cIdx) => (
-                <td key={cIdx} className={`px-4 py-2 border-b ${UI_THEME_TOKENS.table.cellBorder} align-top`}>
+  const endLine = t.endLine || t.startLine
+  const blockControlsAllowed =
+    !opts.markdownPresentationMode &&
+    !!opts.viewerBlockEditingEnabled &&
+    opts.markdownBlockControlsEnabled !== false
+  const canInsertLine = blockControlsAllowed && !!opts.onInsertLineAfter && Number.isFinite(endLine)
+  const canReorder = blockControlsAllowed && !!opts.onReorderLineBlock && Number.isFinite(t.startLine)
+  const gutterEnabled = (canInsertLine || canReorder) && opts.markdownBlockGutterEnabled !== false
+
+  const dnd = useMarkdownLineBlockDnD({
+    enabled: canReorder,
+    targetStartLine: t.startLine,
+    targetEndLine: endLine,
+    onReorder: (source, target, position) => opts.onReorderLineBlock?.(source, target, position),
+  })
+  const figureClassName = `overflow-auto max-h-[80vh] rounded-lg border ${UI_THEME_TOKENS.table.cellBorder} shadow-sm`
+
+  if (!gutterEnabled) {
+    return (
+      <MarkdownBlockContainer
+        as="figure"
+        className={`mt-4 mb-4 ${figureClassName}`}
+        highlightClass={highlightClass}
+        highlightStyle={highlightStyle}
+        startLine={t.startLine}
+        endLine={t.endLine}
+      >
+        <table className={['min-w-full', opts.markdownPresentationMode ? 'text-lg' : 'text-sm'].join(' ')}>
+          <thead className={`${UI_THEME_TOKENS.table.headerBg} ${UI_THEME_TOKENS.table.text}`}>
+            <tr>
+              {tbl.header.map((cell, j) => (
+                <th
+                  key={j}
+                  className={`px-4 py-2 text-left font-semibold border-b ${UI_THEME_TOKENS.table.cellBorder} align-top sticky top-0 z-10 ${UI_THEME_TOKENS.table.headerBg}`}
+                >
                   {renderInlineTokens(cell.tokens as unknown as Token[] | undefined, {
                     activeDocumentPath: opts.activeDocumentPath,
                     uiPanelMonospaceTextClass: opts.uiPanelMonospaceTextClass,
@@ -81,12 +90,127 @@ export const MarkdownTableBlock = React.memo(function MarkdownTableBlock({
                           }
                         : null,
                   })}
-                </td>
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className={UI_THEME_TOKENS.table.text}>
+            {tbl.rows.map((row, rIdx) => (
+              <tr
+                key={rIdx}
+                className={`odd:${UI_THEME_TOKENS.table.rowBg} even:${UI_THEME_TOKENS.table.rowBgAlt} ${UI_THEME_TOKENS.table.rowHoverAmber} transition-colors`}
+              >
+                {row.map((cell, cIdx) => (
+                  <td key={cIdx} className={`px-4 py-2 border-b ${UI_THEME_TOKENS.table.cellBorder} align-top`}>
+                    {renderInlineTokens(cell.tokens as unknown as Token[] | undefined, {
+                      activeDocumentPath: opts.activeDocumentPath,
+                      uiPanelMonospaceTextClass: opts.uiPanelMonospaceTextClass,
+                      fragmentOptions:
+                        opts.markdownPresentationMode && fragmentsEnabled
+                          ? {
+                              enabled: true,
+                              currentStep: fragmentStep,
+                              classNames: fragmentClassNames || [],
+                              tags: fragmentTags || [],
+                            }
+                          : null,
+                    })}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </MarkdownBlockContainer>
+    )
+  }
+
+  const wrapperClassName = [
+    'mt-4 mb-4 relative group',
+    MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS,
+    MARKDOWN_BLOCK_GUTTER_PADDING_RIGHT_CLASS,
+    dnd.isDragging ? 'opacity-60' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  return (
+    <MarkdownBlockContainer
+      as="section"
+      className={wrapperClassName}
+      highlightClass={highlightClass}
+      highlightStyle={highlightStyle}
+      startLine={t.startLine}
+      endLine={t.endLine}
+      onDragOver={dnd.handleDragOver}
+      onDragLeave={dnd.handleDragLeave}
+      onDrop={dnd.handleDrop}
+    >
+      <MarkdownBlockDropMarkers dragState={dnd.dragState} />
+      <MarkdownBlockGutterControls
+        canInsertLine={canInsertLine}
+        onInsertLine={() => opts.onInsertLineAfter?.(endLine)}
+        canReorder={canReorder}
+        onDragStart={dnd.handleDragStart}
+        onDragEnd={dnd.handleDragEnd}
+        iconSizeClass={iconSizeClass}
+        iconStrokeWidth={uiIconStrokeWidth}
+        labelReorder="Reorder line"
+        labelInsert="Add line"
+      />
+      <figure className={figureClassName}>
+        <table className={['min-w-full', opts.markdownPresentationMode ? 'text-lg' : 'text-sm'].join(' ')}>
+          <thead className={`${UI_THEME_TOKENS.table.headerBg} ${UI_THEME_TOKENS.table.text}`}>
+            <tr>
+              {tbl.header.map((cell, j) => (
+                <th
+                  key={j}
+                  className={`px-4 py-2 text-left font-semibold border-b ${UI_THEME_TOKENS.table.cellBorder} align-top sticky top-0 z-10 ${UI_THEME_TOKENS.table.headerBg}`}
+                >
+                  {renderInlineTokens(cell.tokens as unknown as Token[] | undefined, {
+                    activeDocumentPath: opts.activeDocumentPath,
+                    uiPanelMonospaceTextClass: opts.uiPanelMonospaceTextClass,
+                    fragmentOptions:
+                      opts.markdownPresentationMode && fragmentsEnabled
+                        ? {
+                            enabled: true,
+                            currentStep: fragmentStep,
+                            classNames: fragmentClassNames || [],
+                            tags: fragmentTags || [],
+                          }
+                        : null,
+                  })}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className={UI_THEME_TOKENS.table.text}>
+            {tbl.rows.map((row, rIdx) => (
+              <tr
+                key={rIdx}
+                className={`odd:${UI_THEME_TOKENS.table.rowBg} even:${UI_THEME_TOKENS.table.rowBgAlt} ${UI_THEME_TOKENS.table.rowHoverAmber} transition-colors`}
+              >
+                {row.map((cell, cIdx) => (
+                  <td key={cIdx} className={`px-4 py-2 border-b ${UI_THEME_TOKENS.table.cellBorder} align-top`}>
+                    {renderInlineTokens(cell.tokens as unknown as Token[] | undefined, {
+                      activeDocumentPath: opts.activeDocumentPath,
+                      uiPanelMonospaceTextClass: opts.uiPanelMonospaceTextClass,
+                      fragmentOptions:
+                        opts.markdownPresentationMode && fragmentsEnabled
+                          ? {
+                              enabled: true,
+                              currentStep: fragmentStep,
+                              classNames: fragmentClassNames || [],
+                              tags: fragmentTags || [],
+                            }
+                          : null,
+                    })}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </figure>
     </MarkdownBlockContainer>
   )
 })
