@@ -272,6 +272,8 @@ function GeoJsonGeoPanelRenderer(props: {
       )
   const effectiveNode = mapNode ?? fallbackNode
 
+  const mapFrameClass = opts.markdownPresentationMode ? 'w-full h-[420px]' : 'w-full h-[320px]'
+
   return (
     <section className="w-full">
       {mapError ? (
@@ -297,6 +299,10 @@ function GeoJsonGeoPanelRenderer(props: {
             <figure
               className="m-0 p-0 w-full"
               onClick={() => {
+                if (opts.markdownPresentationMode) {
+                  setIsFullscreenOpen(true)
+                  return
+                }
                 if (opts.previewOverlayScope === 'container') {
                   setIsFullscreenOpen(true)
                   return
@@ -306,29 +312,27 @@ function GeoJsonGeoPanelRenderer(props: {
               role="figure"
               aria-label="GeoJSON map"
             >
-              {effectiveNode}
+              <div className={mapFrameClass}>{effectiveNode}</div>
               <figcaption className="sr-only">GeoJSON map preview</figcaption>
             </figure>
-            {opts.previewOverlayScope === 'container' && (
-              <PreviewOverlay
-                open={isFullscreenOpen}
-                onClose={() => setIsFullscreenOpen(false)}
-                scope={opts.previewOverlayScope}
-                portalTarget={opts.previewOverlayPortalTarget}
-              >
-                <div className="w-[min(1200px,calc(100vw-40px))] h-[min(720px,calc(100vh-80px))]">
-                  {(() => {
-                    try {
-                      const node = createMapNode()
-                      if (node) return node
-                      return <ErrorFeedback title="GeoJSON render failed" error="GeoJSON renderer returned no output" className="mt-0" />
-                    } catch (err) {
-                      return <ErrorFeedback title="GeoJSON render failed" error={err} className="mt-0" />
-                    }
-                  })()}
-                </div>
-              </PreviewOverlay>
-            )}
+            <PreviewOverlay
+              open={isFullscreenOpen}
+              onClose={() => setIsFullscreenOpen(false)}
+              scope={opts.previewOverlayScope}
+              portalTarget={opts.previewOverlayPortalTarget}
+            >
+              <div className="w-[min(1200px,calc(100vw-40px))] h-[min(720px,calc(100vh-80px))]">
+                {(() => {
+                  try {
+                    const node = createMapNode()
+                    if (node) return <div className="w-full h-full">{node}</div>
+                    return <ErrorFeedback title="GeoJSON render failed" error="GeoJSON renderer returned no output" className="mt-0" />
+                  } catch (err) {
+                    return <ErrorFeedback title="GeoJSON render failed" error={err} className="mt-0" />
+                  }
+                })()}
+              </div>
+            </PreviewOverlay>
           </>
         ) : (
           effectiveNode

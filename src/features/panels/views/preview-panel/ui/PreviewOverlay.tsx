@@ -52,6 +52,8 @@ export default function PreviewOverlay({
     </div>
   )
 
-  if (scope === 'container' && portalTarget) return createPortal(node, portalTarget)
-  return node
+  if (typeof document === 'undefined') return node
+  const target = portalTarget ?? document.body
+  if (scope === 'container' && !portalTarget) return node
+  return createPortal(node, target)
 }
