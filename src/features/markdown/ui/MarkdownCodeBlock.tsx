@@ -569,9 +569,7 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
     return lines
   }, [c.info])
   const defaultMode: AnnotateDisplayMode = annotateDisplayMode ?? 'inline'
-  const baseMode: AnnotateDisplayMode = isGeoJsonRenderable
-    ? (opts.markdownPresentationMode ? 'render' : defaultMode)
-    : defaultMode
+  const baseMode: AnnotateDisplayMode = isGeoJsonRenderable ? 'render' : defaultMode
   const [localMode, setLocalMode] = React.useState<AnnotateDisplayMode>(() => baseMode)
   const [localOverride, setLocalOverride] = React.useState(false)
 

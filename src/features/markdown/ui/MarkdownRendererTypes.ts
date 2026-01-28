@@ -30,6 +30,7 @@ export type MarkdownGeoDatasetRegistrationResult = {
 }
 
 export type MarkdownGeoDatasetIntegration = {
+  isGeospatialModeEnabled?: () => boolean
   isGeoJsonCodeBlock?: (req: MarkdownGeoDatasetRegistrationRequest) => boolean
   registerGeoJsonFeatureCollection?: (
     req: MarkdownGeoDatasetRegistrationRequest,
