@@ -19,6 +19,10 @@ import {
   splitTextIntoTextAndMath,
 } from './markdownPreviewLexUtils'
 import { slugify } from 'grph-shared/markdown/slugify'
+import {
+  buildMarkdownWikiHref,
+  parseWikiLinkInner,
+} from 'grph-shared/markdown/wikiLinks'
 
 const splitTextTokenIntoWikilinks = (raw: string): Token[] => {
   const text = String(raw || '')
@@ -36,31 +40,23 @@ const splitTextTokenIntoWikilinks = (raw: string): Token[] => {
       out.push({ type: 'text', raw: text.slice(last, start), text: text.slice(last, start) })
     }
     const inner = String(m[1] || '').trim()
-    if (inner.startsWith('#^')) {
-      const id = inner.slice(2).trim()
-      if (id) {
-        out.push({
-          type: 'link',
-          raw: m[0],
-          href: `#^${id}`,
-          tokens: [{ type: 'text', raw: `^${id}`, text: `^${id}` }],
-        })
-      } else {
-        out.push({ type: 'text', raw: m[0], text: m[0] })
-      }
-    } else if (inner.startsWith('#')) {
-      const heading = inner.slice(1).trim()
-      if (heading) {
-        const id = slugify(heading)
-        out.push({
-          type: 'link',
-          raw: m[0],
-          href: `#${id}`,
-          tokens: [{ type: 'text', raw: heading, text: heading }],
-        })
-      } else {
-        out.push({ type: 'text', raw: m[0], text: m[0] })
-      }
+    const parsed = parseWikiLinkInner(inner)
+    if (parsed.docKey) {
+      const href = buildMarkdownWikiHref(parsed.docKey, parsed.anchorId)
+      out.push({
+        type: 'link',
+        raw: m[0],
+        href,
+        tokens: [{ type: 'text', raw: parsed.label, text: parsed.label }],
+      })
+    } else if (parsed.anchorId) {
+      const href = parsed.anchorId.startsWith('^') ? `#${parsed.anchorId}` : `#${slugify(parsed.anchorId)}`
+      out.push({
+        type: 'link',
+        raw: m[0],
+        href,
+        tokens: [{ type: 'text', raw: parsed.label, text: parsed.label }],
+      })
     } else {
       out.push({ type: 'text', raw: m[0], text: m[0] })
     }

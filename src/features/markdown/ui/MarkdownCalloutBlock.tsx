@@ -6,6 +6,10 @@ import MarkdownTokenRenderer from './MarkdownTokenRenderer'
 import type { RenderOpts } from './MarkdownRendererTypes'
 import { MarkdownBlockContainer } from './MarkdownBlockContainer'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
+import {
+  MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS,
+  MARKDOWN_BLOCK_GUTTER_PADDING_RIGHT_CLASS,
+} from './MarkdownBlockGutter'
 
 type MarkdownCalloutBlockProps = {
   token: TokenWithLines
@@ -43,6 +47,15 @@ export const MarkdownCalloutBlock = React.memo(function MarkdownCalloutBlock({
   fragmentTags,
 }: MarkdownCalloutBlockProps) {
   const callout = t as unknown as TokensCallout
+  const endLine = t.endLine || t.startLine
+  const blockControlsAllowed =
+    !opts.markdownPresentationMode &&
+    !!opts.viewerBlockEditingEnabled &&
+    opts.markdownBlockControlsEnabled !== false
+  const canInsertLine = blockControlsAllowed && !!opts.onInsertLineAfter && Number.isFinite(endLine)
+  const canReorder = blockControlsAllowed && !!opts.onReorderLineBlock && Number.isFinite(t.startLine)
+  const gutterEnabled = (canInsertLine || canReorder) && opts.markdownBlockGutterEnabled !== false
+
   const borderClass = getCalloutBorderClass(callout.calloutType)
   const contentTokens = addLineRangesToTokens((callout.tokens || []) as unknown as Token[], 0)
   const wrapperClassName = [
@@ -50,6 +63,8 @@ export const MarkdownCalloutBlock = React.memo(function MarkdownCalloutBlock({
     `pl-4 py-2 border-l-4 ${borderClass} ${UI_THEME_TOKENS.table.rowRelated} rounded-r`,
     baseTextClass,
     commonBlockClass,
+    gutterEnabled ? MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS : '',
+    gutterEnabled ? MARKDOWN_BLOCK_GUTTER_PADDING_RIGHT_CLASS : '',
   ]
     .filter(Boolean)
     .join(' ')

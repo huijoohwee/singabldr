@@ -7,39 +7,35 @@ import { MonacoTextEditor } from '@/features/monaco/MonacoTextEditor'
 import { useRootThemeMode } from '@/features/panels/views/preview-panel/ui/mermaidConfig'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 
-type JsonEditorProps = {
+export type MarkdownStructuredTextEditorLanguage = 'json' | 'yaml' | 'text'
+
+type MarkdownStructuredTextEditorProps = {
   value: string
   onChange: (v: string) => void
-  placeholder?: string
   className?: string
+  onBlur?: () => void
   onValidityChange?: (ok: boolean, errors: string[]) => void
   validate?: (obj: unknown) => { ok: boolean; errors: string[] }
-  language?: 'json' | 'text' | 'yaml'
+  language?: MarkdownStructuredTextEditorLanguage
   uri?: string
 }
 
-export const JSON_EDITOR_LINE_HEIGHT_REM = 1
-
-export default function JsonEditor({
+export function MarkdownStructuredTextEditor({
   value,
   onChange,
-  placeholder,
-  className = '',
+  className,
+  onBlur,
   onValidityChange,
   validate,
   language = 'json',
   uri,
-}: JsonEditorProps) {
-  const uiPanelMonospaceTextClass = useGraphStore(
-    s => s.uiPanelMonospaceTextClass || 'font-mono text-xs',
-  )
-  const uiPanelMicroLabelTextSizeClass = useGraphStore(
-    s => s.uiPanelMicroLabelTextSizeClass || 'text-xs',
-  )
+}: MarkdownStructuredTextEditorProps) {
+  const uiPanelMonospaceTextClass = useGraphStore(s => s.uiPanelMonospaceTextClass || 'font-mono text-xs')
+  const uiPanelMicroLabelTextSizeClass = useGraphStore(s => s.uiPanelMicroLabelTextSizeClass || 'text-xs')
   const rootThemeMode = useRootThemeMode()
   const [errors, setErrors] = React.useState<string[]>([])
   const [ok, setOk] = React.useState<boolean>(true)
-  const onValidityChangeRef = React.useRef<JsonEditorProps['onValidityChange']>(onValidityChange)
+  const onValidityChangeRef = React.useRef<MarkdownStructuredTextEditorProps['onValidityChange']>(onValidityChange)
   const debouncedValue = useDebouncedValue(value, 300)
 
   React.useEffect(() => {
@@ -57,8 +53,8 @@ export default function JsonEditor({
         onValidityChangeRef.current?.(res.ok, res.errors || [])
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : String(err || '')
-        setOk(false)
         const errs = [`${UI_COPY.invalidJsonPrefix}${message}`]
+        setOk(false)
         setErrors(errs)
         onValidityChangeRef.current?.(false, errs)
       }
@@ -74,8 +70,8 @@ export default function JsonEditor({
         onValidityChangeRef.current?.(res.ok, res.errors || [])
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : String(err || '')
-        setOk(false)
         const errs = [`${UI_COPY.invalidYamlPrefix}${message}`]
+        setOk(false)
         setErrors(errs)
         onValidityChangeRef.current?.(false, errs)
       }
@@ -85,7 +81,7 @@ export default function JsonEditor({
     setOk(true)
     setErrors([])
     onValidityChangeRef.current?.(true, [])
-  }, [language, validate, debouncedValue])
+  }, [debouncedValue, language, validate])
 
   const editorUri = React.useMemo(() => {
     if (typeof uri === 'string' && uri.trim()) return uri.trim()
@@ -93,13 +89,14 @@ export default function JsonEditor({
       typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.randomUUID === 'function'
         ? globalThis.crypto.randomUUID()
         : String(Date.now())
-    return `inmemory://json-editor/${suffix}.${language === 'yaml' ? 'yml' : language === 'text' ? 'txt' : 'json'}`
+    const ext = language === 'yaml' ? 'yml' : language === 'text' ? 'txt' : 'json'
+    return `inmemory://markdown-structured/${suffix}.${ext}`
   }, [language, uri])
 
-  const monacoLanguage = language === 'json' ? 'json' : language === 'yaml' ? 'plaintext' : 'plaintext'
+  const monacoLanguage = language === 'json' ? 'json' : 'plaintext'
 
   return (
-    <section className={className}>
+    <section className={className || ''} aria-label="Structured Text Editor">
       <MonacoTextEditor
         value={value}
         onChange={onChange}
@@ -107,6 +104,7 @@ export default function JsonEditor({
         uri={editorUri}
         themeMode={rootThemeMode}
         wordWrap
+        onBlur={onBlur}
         className={[
           'w-full h-full border rounded',
           ok ? UI_THEME_TOKENS.input.border : 'border-red-400 dark:border-red-600',
@@ -120,11 +118,6 @@ export default function JsonEditor({
           {errors[0]}
         </footer>
       )}
-      {placeholder ? (
-        <section className="sr-only" aria-label="placeholder">
-          {placeholder}
-        </section>
-      ) : null}
     </section>
   )
 }

@@ -9,6 +9,9 @@ import {
   Eye,
   FileDown,
   FileText,
+  FilePlus,
+  FolderOpen,
+  FolderPlus,
   Heading2,
   Italic,
   Link,
@@ -19,6 +22,7 @@ import {
   Maximize2,
   MonitorPlay,
   Quote,
+  RefreshCw,
   Save,
   Strikethrough,
   Code,
@@ -31,6 +35,7 @@ import { useGraphStore } from '@/hooks/useGraphStore'
 
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import type { MarkdownFormatAction } from 'grph-shared/markdown/formatting'
+import type { MarkdownSourceFilesPanelIntegration } from '@/features/markdown/ui/MarkdownSourceFilesPanel'
 
 export type ViewerHeaderRowProps = {
   uiPanelKeyValueTextSizeClass: string
@@ -41,8 +46,6 @@ export type ViewerHeaderRowProps = {
   uiIconStrokeWidth: number
   markdownTextHighlight: boolean
   setMarkdownTextHighlight: (next: boolean) => void
-  markdownViewerWidthMode?: 'standard' | 'wide'
-  setMarkdownViewerWidthMode?: (next: 'standard' | 'wide') => void
   markdownLayoutMode: 'split' | 'editor' | 'viewer' | 'presentation' | 'slides-gallery'
   setMarkdownLayoutMode: (mode: 'split' | 'editor' | 'viewer' | 'presentation' | 'slides-gallery') => void
   setMarkdownPresentationMode?: (next: boolean) => void
@@ -75,6 +78,7 @@ export type ViewerHeaderRowProps = {
   allCollapsed?: boolean
   showSidebar?: boolean
   onToggleSidebar?: () => void
+  sourceFilesPanelIntegration?: MarkdownSourceFilesPanelIntegration
 }
 
 export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
@@ -85,8 +89,6 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
     uiIconStrokeWidth,
     markdownTextHighlight,
     setMarkdownTextHighlight,
-    markdownViewerWidthMode,
-    setMarkdownViewerWidthMode,
     markdownLayoutMode,
     setMarkdownLayoutMode,
     setMarkdownPresentationMode,
@@ -116,6 +118,7 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
     allCollapsed,
     showSidebar,
     onToggleSidebar,
+    sourceFilesPanelIntegration,
   } = props
 
   const frontmatterModeEnabled = useGraphStore(s => s.frontmatterModeEnabled || false)
@@ -129,10 +132,20 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
     return String(firstLine || '').trim() === '---'
   }, [markdownDocumentText])
 
-  const isPresentationOrGallery = markdownLayoutMode === 'presentation' || markdownLayoutMode === 'slides-gallery'
-  const viewerIconProps = ({ title: props.viewerTitle || 'Markdown Viewer' } as unknown) as Record<string, unknown>
+  React.useEffect(() => {
+    if (props.annotateDisplayMode !== 'render') return
+    if (frontmatterModeEnabled) return
+    if (!hasTopFrontmatter) return
+    setFrontmatterModeEnabled(true)
+  }, [frontmatterModeEnabled, hasTopFrontmatter, props.annotateDisplayMode, setFrontmatterModeEnabled])
+
   const editorIconProps = ({ title: props.editorTitle || 'Markdown Editor' } as unknown) as Record<string, unknown>
-  const presentationIconProps = ({ title: 'Presentation' } as unknown) as Record<string, unknown>
+
+  const formatButtonClassName = React.useMemo(() => {
+    const base = 'p-1.5 rounded-sm transition-colors'
+    if (isEditing) return `${base} ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`
+    return `${base} ${UI_THEME_TOKENS.button.disabledText} opacity-70 cursor-not-allowed`
+  }, [isEditing])
 
   return (
     <section className={['flex items-center justify-between gap-2', uiPanelKeyValueTextSizeClass, uiPanelTextFontClass].join(' ')}>
@@ -147,141 +160,59 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
               <LayoutPanelTop className="w-3.5 h-3.5 rotate-90" strokeWidth={1.5} />
             </IconButton>
           )}
-          {!isPresentationOrGallery && (
-            isEditing ? (
-              <>
-                <Edit3 className="w-4 h-4" strokeWidth={1.5} {...(editorIconProps as any)} />
-              </>
-            ) : (
-              <>
-                <Eye className="w-4 h-4" strokeWidth={1.5} {...(viewerIconProps as any)} />
-              </>
-            )
-          )}
-          {isPresentationOrGallery && (
-            <>
-              <MonitorPlay className="w-4 h-4" strokeWidth={1.5} {...(presentationIconProps as any)} />
-            </>
-          )}
+          <Edit3 className="w-4 h-4" strokeWidth={1.5} {...(editorIconProps as any)} />
         </div>
       </div>
       <nav className="flex items-center gap-1 flex-wrap justify-end" aria-label="Markdown Toolbar">
-        {isEditing && onFormatAction && (
-          <div className={`flex items-center mr-1 ${UI_THEME_TOKENS.badge.chip} p-0.5`}>
-            <button
-              type="button"
-              className={`p-1.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
-              title="Bold"
-              aria-label="Bold"
-              onClick={() => onFormatAction('bold')}
-            >
-              <Bold className="w-3.5 h-3.5" strokeWidth={1.5} />
-            </button>
-            <button
-              type="button"
-              className={`p-1.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
-              title="Italic"
-              aria-label="Italic"
-              onClick={() => onFormatAction('italic')}
-            >
-              <Italic className="w-3.5 h-3.5" strokeWidth={1.5} />
-            </button>
-            <button
-              type="button"
-              className={`p-1.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
-              title="Strike"
-              aria-label="Strikethrough"
-              onClick={() => onFormatAction('strike')}
-            >
-              <Strikethrough className="w-3.5 h-3.5" strokeWidth={1.5} />
-            </button>
-            <button
-              type="button"
-              className={`p-1.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
-              title="Inline code"
-              aria-label="Inline code"
-              onClick={() => onFormatAction('inlineCode')}
-            >
-              <Code className="w-3.5 h-3.5" strokeWidth={1.5} />
-            </button>
-            <button
-              type="button"
-              className={`p-1.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
-              title="Link"
-              aria-label="Link"
-              onClick={() => onFormatAction('link')}
-            >
-              <Link className="w-3.5 h-3.5" strokeWidth={1.5} />
-            </button>
-            <button
-              type="button"
-              className={`p-1.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
-              title="Heading"
-              aria-label="Heading"
-              onClick={() => onFormatAction('heading2')}
-            >
-              <Heading2 className="w-3.5 h-3.5" strokeWidth={1.5} />
-            </button>
-            <button
-              type="button"
-              className={`p-1.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
-              title="Bulleted list"
-              aria-label="Bulleted list"
-              onClick={() => onFormatAction('bulletList')}
-            >
-              <List className="w-3.5 h-3.5" strokeWidth={1.5} />
-            </button>
-            <button
-              type="button"
-              className={`p-1.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
-              title="Numbered list"
-              aria-label="Numbered list"
-              onClick={() => onFormatAction('numberedList')}
-            >
-              <ListOrdered className="w-3.5 h-3.5" strokeWidth={1.5} />
-            </button>
-            <button
-              type="button"
-              className={`p-1.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
-              title="Quote"
-              aria-label="Quote"
-              onClick={() => onFormatAction('blockquote')}
-            >
-              <Quote className="w-3.5 h-3.5" strokeWidth={1.5} />
-            </button>
-          </div>
-        )}
-        {!isPresentationOrGallery && !isEditing && (
-          <div className={`flex items-center mr-1 ${UI_THEME_TOKENS.badge.chip} p-0.5`}>
-            <div className={`px-1 ${UI_THEME_TOKENS.text.tertiary}`}>
-               <ArrowLeftRight className="w-3 h-3" strokeWidth={1.5} />
-            </div>
-            <button
-              type="button"
-              className={[
-                'px-2 py-0.5 text-[10px] rounded-sm transition-colors',
-                markdownViewerWidthMode === 'standard'
-                  ? `${UI_THEME_TOKENS.panel.bg} shadow-sm ${UI_THEME_TOKENS.button.activeText}`
-                  : `${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`,
-              ].join(' ')}
-              onClick={() => setMarkdownViewerWidthMode?.('standard')}
-            >
-              Standard
-            </button>
-            <button
-              type="button"
-              className={[
-                'px-2 py-0.5 text-[10px] rounded-sm transition-colors',
-                markdownViewerWidthMode === 'wide'
-                  ? `${UI_THEME_TOKENS.panel.bg} shadow-sm ${UI_THEME_TOKENS.button.activeText}`
-                  : `${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`,
-              ].join(' ')}
-              onClick={() => setMarkdownViewerWidthMode?.('wide')}
-            >
-              Wide
-            </button>
-          </div>
-        )}
+        {onFormatAction ? (
+          <menu className={`flex items-center mr-1 ${UI_THEME_TOKENS.badge.chip} p-0.5 list-none m-0`} aria-label="Formatting">
+            <li className="list-none">
+              <button type="button" className={formatButtonClassName} title="Bold" aria-label="Bold" aria-disabled={!isEditing} disabled={!isEditing} onClick={() => isEditing && onFormatAction('bold')}>
+                <Bold className="w-3.5 h-3.5" strokeWidth={1.5} />
+              </button>
+            </li>
+            <li className="list-none">
+              <button type="button" className={formatButtonClassName} title="Italic" aria-label="Italic" aria-disabled={!isEditing} disabled={!isEditing} onClick={() => isEditing && onFormatAction('italic')}>
+                <Italic className="w-3.5 h-3.5" strokeWidth={1.5} />
+              </button>
+            </li>
+            <li className="list-none">
+              <button type="button" className={formatButtonClassName} title="Strike" aria-label="Strikethrough" aria-disabled={!isEditing} disabled={!isEditing} onClick={() => isEditing && onFormatAction('strike')}>
+                <Strikethrough className="w-3.5 h-3.5" strokeWidth={1.5} />
+              </button>
+            </li>
+            <li className="list-none">
+              <button type="button" className={formatButtonClassName} title="Inline code" aria-label="Inline code" aria-disabled={!isEditing} disabled={!isEditing} onClick={() => isEditing && onFormatAction('inlineCode')}>
+                <Code className="w-3.5 h-3.5" strokeWidth={1.5} />
+              </button>
+            </li>
+            <li className="list-none">
+              <button type="button" className={formatButtonClassName} title="Link" aria-label="Link" aria-disabled={!isEditing} disabled={!isEditing} onClick={() => isEditing && onFormatAction('link')}>
+                <Link className="w-3.5 h-3.5" strokeWidth={1.5} />
+              </button>
+            </li>
+            <li className="list-none">
+              <button type="button" className={formatButtonClassName} title="Heading" aria-label="Heading" aria-disabled={!isEditing} disabled={!isEditing} onClick={() => isEditing && onFormatAction('heading2')}>
+                <Heading2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+              </button>
+            </li>
+            <li className="list-none">
+              <button type="button" className={formatButtonClassName} title="Bulleted list" aria-label="Bulleted list" aria-disabled={!isEditing} disabled={!isEditing} onClick={() => isEditing && onFormatAction('bulletList')}>
+                <List className="w-3.5 h-3.5" strokeWidth={1.5} />
+              </button>
+            </li>
+            <li className="list-none">
+              <button type="button" className={formatButtonClassName} title="Numbered list" aria-label="Numbered list" aria-disabled={!isEditing} disabled={!isEditing} onClick={() => isEditing && onFormatAction('numberedList')}>
+                <ListOrdered className="w-3.5 h-3.5" strokeWidth={1.5} />
+              </button>
+            </li>
+            <li className="list-none">
+              <button type="button" className={formatButtonClassName} title="Quote" aria-label="Quote" aria-disabled={!isEditing} disabled={!isEditing} onClick={() => isEditing && onFormatAction('blockquote')}>
+                <Quote className="w-3.5 h-3.5" strokeWidth={1.5} />
+              </button>
+            </li>
+          </menu>
+        ) : null}
         <div className={`flex items-center mr-1 ${UI_THEME_TOKENS.badge.chip} p-0.5`}>
           <button
             type="button"
@@ -332,35 +263,117 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
             title="Render"
             onClick={() => {
               setAnnotateDisplayMode('render')
-              if (!frontmatterModeEnabled && hasTopFrontmatter) {
-                setFrontmatterModeEnabled(true)
+              try {
+                if (useGraphStore.getState().frontmatterModeEnabled) return
+                const raw = String(useGraphStore.getState().markdownDocumentText || '')
+                const firstLine = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n')[0]
+                if (String(firstLine || '').trim() === '---') {
+                  setFrontmatterModeEnabled(true)
+                }
+              } catch {
+                void 0
               }
             }}
           >
             <Eye className="w-3.5 h-3.5" strokeWidth={1.5} />
           </button>
         </div>
-        {isEditing && (
-          <IconButton
-            className={`App-toolbar__btn flex items-center justify-center ${UI_THEME_TOKENS.text.secondary}`}
-            title={applyButtonTitle}
-            tooltipContent={applyButtonTitle}
-            onClick={() => {
-              void onApplyMarkdown()
-            }}
-            showTooltip
-          >
-            <Check className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
-          </IconButton>
-        )}
-        {isEditing && (onSaveRequested || onSaveAsRequested) && (
+        {sourceFilesPanelIntegration ? (
+          <menu className="flex items-center mr-1 rounded px-1.5 py-0.5 bg-black/5 dark:bg-white/5 p-0.5 list-none m-0" aria-label="Source Files actions">
+            <li className="list-none">
+              <button
+                type="button"
+                className={`p-0.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
+                aria-label="Open folder"
+                title={
+                  sourceFilesPanelIntegration.folderName
+                    ? `Open folder (current: ${sourceFilesPanelIntegration.folderName})`
+                    : 'Open folder'
+                }
+                onClick={() => void sourceFilesPanelIntegration.onOpenFolder()}
+              >
+                <FolderOpen className={sourceFilesPanelIntegration.iconClassName} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            </li>
+            {sourceFilesPanelIntegration.onRefreshFiles ? (
+              <li className="list-none">
+                <button
+                  type="button"
+                  className={`p-0.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
+                  aria-label="Refresh files"
+                  title="Refresh files"
+                  onClick={() => void sourceFilesPanelIntegration.onRefreshFiles?.()}
+                >
+                  <RefreshCw className={sourceFilesPanelIntegration.iconClassName} strokeWidth={1.5} aria-hidden="true" />
+                </button>
+              </li>
+            ) : null}
+            <li className="list-none">
+              <button
+                type="button"
+                className={`p-0.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
+                aria-label="New folder"
+                title={
+                  sourceFilesPanelIntegration.canWrite
+                    ? 'New folder'
+                    : sourceFilesPanelIntegration.accessMode
+                      ? 'New folder (requires write support)'
+                      : 'New folder'
+                }
+                disabled={!sourceFilesPanelIntegration.canWrite}
+                aria-disabled={!sourceFilesPanelIntegration.canWrite}
+                onClick={() => {
+                  if (!sourceFilesPanelIntegration.canWrite || !sourceFilesPanelIntegration.onCreateFolder) return
+                  void Promise.resolve(sourceFilesPanelIntegration.onCreateFolder(null))
+                }}
+              >
+                <FolderPlus className={sourceFilesPanelIntegration.iconClassName} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            </li>
+            <li className="list-none">
+              <button
+                type="button"
+                className={`p-0.5 rounded-sm transition-colors ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`}
+                aria-label="New source file"
+                title={
+                  sourceFilesPanelIntegration.canWrite
+                    ? 'New source file'
+                    : sourceFilesPanelIntegration.accessMode
+                      ? 'New source file (requires write support)'
+                      : 'New source file'
+                }
+                disabled={!sourceFilesPanelIntegration.canWrite}
+                aria-disabled={!sourceFilesPanelIntegration.canWrite}
+                onClick={() => {
+                  if (!sourceFilesPanelIntegration.canWrite || !sourceFilesPanelIntegration.onCreateFile) return
+                  sourceFilesPanelIntegration.onCreateFile(null)
+                }}
+              >
+                <FilePlus className={sourceFilesPanelIntegration.iconClassName} strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            </li>
+          </menu>
+        ) : null}
+        <IconButton
+          className={`App-toolbar__btn flex items-center justify-center ${UI_THEME_TOKENS.text.secondary}`}
+          title={applyButtonTitle}
+          tooltipContent={applyButtonTitle}
+          disabled={!isEditing}
+          onClick={() => {
+            void onApplyMarkdown()
+          }}
+          showTooltip
+        >
+          <Check className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
+        </IconButton>
+        {onSaveRequested || onSaveAsRequested ? (
           <>
             <IconButton
               className={`App-toolbar__btn flex items-center justify-center ${UI_THEME_TOKENS.text.secondary}`}
               title="Save"
               tooltipContent="Save"
               onClick={() => onSaveRequested?.()}
-              disabled={!onSaveRequested}
+              disabled={!isEditing || !onSaveRequested}
               showTooltip
             >
               <Save className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
@@ -370,13 +383,13 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
               title="Save As..."
               tooltipContent="Save As..."
               onClick={() => onSaveAsRequested?.()}
-              disabled={!onSaveAsRequested}
+              disabled={!isEditing || !onSaveAsRequested}
               showTooltip
             >
               <FileDown className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
             </IconButton>
           </>
-        )}
+        ) : null}
         <IconButton
           className={`App-toolbar__btn flex items-center justify-center ${
             markdownTextHighlight ? uiPrimaryIconActiveClassName : uiPrimaryIconInactiveClassName
@@ -392,7 +405,7 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
           }}
           showTooltip
         >
-          <LayoutPanelTop className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
+          <MonitorPlay className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
         </IconButton>
         <IconButton
           className={`App-toolbar__btn flex items-center justify-center ${
@@ -416,7 +429,7 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
         >
           <FileText className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
         </IconButton>
-        {!isPresentationOrGallery && (onExpandAll || onCollapseAll) && typeof allCollapsed === 'boolean' && (
+        {markdownLayoutMode !== 'presentation' && markdownLayoutMode !== 'slides-gallery' && (onExpandAll || onCollapseAll) && typeof allCollapsed === 'boolean' && (
           <IconButton
             className={`App-toolbar__btn flex items-center justify-center ${uiPrimaryIconInactiveClassName}`}
             title={allCollapsed ? 'Expand all sections' : 'Collapse all sections'}
@@ -441,7 +454,7 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
             isEditing ? uiPrimaryIconActiveClassName : uiPrimaryIconInactiveClassName
           }`}
           title={editToggleTitle}
-          tooltipContent={isEditing ? props.editorTitle || 'Markdown Editor' : props.viewerTitle || 'Markdown Viewer'}
+          tooltipContent={props.editorTitle || 'Markdown Editor'}
           onClick={onToggleEdit}
           showTooltip
         >
@@ -459,7 +472,7 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
           }}
           showTooltip
         >
-          <MonitorPlay className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
+          <LayoutPanelTop className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
         </IconButton>
         <IconButton
           className={`App-toolbar__btn flex items-center justify-center ${

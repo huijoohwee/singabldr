@@ -18,6 +18,7 @@ import { useMarkdownSectionLogic } from './hooks/useMarkdownSectionLogic'
 import type { TokenWithLines } from '@/features/markdown/ui/markdownPreviewLex'
 import type { MarkdownGeoDatasetIntegration } from '@/features/markdown/ui/MarkdownRendererTypes'
 import { applyMarkdownFormatAction, type MarkdownFormatAction } from 'grph-shared/markdown/formatting'
+import type { MarkdownSourceFilesPanelIntegration } from '@/features/markdown/ui/MarkdownSourceFilesPanel'
 
 type JsonMarkdownMode = JsonToMarkdownMode
 
@@ -86,6 +87,7 @@ type BottomPanelMarkdownSectionViewProps = {
   tokens: TokenWithLines[]
   sourceFiles?: Array<{ id: string; name: string; active?: boolean }>
   onSourceFileSelect?: (id: string) => void
+  sourceFilesPanelIntegration?: MarkdownSourceFilesPanelIntegration
   geoDatasetIntegration?: MarkdownGeoDatasetIntegration
 }
 
@@ -152,6 +154,7 @@ export function BottomPanelMarkdownSectionView(
     onSaveAsRequested,
     sourceFiles,
     onSourceFileSelect,
+    sourceFilesPanelIntegration,
     geoDatasetIntegration,
   } = props
 
@@ -379,6 +382,7 @@ export function BottomPanelMarkdownSectionView(
         >
           <HeaderStatusRow
             uiPanelKeyValueTextSizeClass={uiPanelKeyValueTextSizeClass}
+            documentLabel={markdownDocumentName}
             jsonBackedBadgeTooltip={UI_COPY.bottomPanelMarkdownJsonBackedPreviewBadgeTooltip}
             jsonBackedBadgeLabel={UI_COPY.bottomPanelMarkdownJsonBackedPreviewBadgeLabel}
             isJsonBacked={isJsonBacked}
@@ -407,8 +411,6 @@ export function BottomPanelMarkdownSectionView(
             uiIconStrokeWidth={uiIconStrokeWidth}
             markdownTextHighlight={markdownTextHighlight}
             setMarkdownTextHighlight={setMarkdownTextHighlight}
-            markdownViewerWidthMode={markdownViewerWidthMode}
-            setMarkdownViewerWidthMode={setMarkdownViewerWidthMode}
             markdownWordWrap={markdownWordWrap}
             setMarkdownWordWrap={setMarkdownWordWrap}
             wordWrapToggleTitle={UI_COPY.bottomPanelMarkdownWordWrapToggleTitle}
@@ -430,7 +432,7 @@ export function BottomPanelMarkdownSectionView(
             onSaveAsRequested={onSaveAsRequested}
             editToggleTitle={UI_COPY.bottomPanelMarkdownEditToggleTitle}
             isEditing={isEditing}
-            onFormatAction={isEditing ? handleFormatAction : undefined}
+            onFormatAction={handleFormatAction}
             onFullscreenToggleRequested={onFullscreenToggleRequested}
             onExpandAll={handleExpandAll}
             onCollapseAll={handleCollapseAll}
@@ -438,6 +440,7 @@ export function BottomPanelMarkdownSectionView(
             showSidebar={showSidebar}
             onToggleSidebar={() => handleToggleSidebar(!showSidebar)}
             onToggleEdit={handleToggleEdit}
+            sourceFilesPanelIntegration={sourceFilesPanelIntegration}
           />
         </header>
 
@@ -447,7 +450,6 @@ export function BottomPanelMarkdownSectionView(
           uiPanelKeyValueTextSizeClass={uiPanelKeyValueTextSizeClass}
           uiPanelMicroLabelTextSizeClass={uiPanelMicroLabelTextSizeClass}
           showSidebar={showSidebar}
-          setShowSidebar={handleToggleSidebar}
           onTocSelect={handleTocSelect}
           sidebarPosition="left"
           className={`flex-1 ${isEditing ? '' : 'hidden'}`}
@@ -458,10 +460,11 @@ export function BottomPanelMarkdownSectionView(
           onTocReorder={handleTocReorder}
           sourceFiles={sourceFiles}
           onSourceFileSelect={onSourceFileSelect}
+          sourceFilesPanelIntegration={sourceFilesPanelIntegration}
         >
           <MarkdownEditorPane
             editorTextAreaRef={editorTextAreaRef}
-            markdownText={markdownText}
+            markdownText={resolvedMarkdownTextForEditor}
             markdownDocumentName={markdownDocumentName}
             markdownWordWrap={markdownWordWrap}
             editorPaddingTopPx={editorPaddingTopPx}
@@ -558,6 +561,7 @@ export function BottomPanelMarkdownSectionView(
               onReorderLineBlock={handleReorderLineBlock}
               sourceFiles={sourceFiles}
               onSourceFileSelect={onSourceFileSelect}
+              sourceFilesPanelIntegration={sourceFilesPanelIntegration}
               geoDatasetIntegration={geoDatasetIntegration}
             />
           </div>

@@ -1,6 +1,8 @@
 import React from 'react'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import type { GraphData } from '@/lib/graph/types'
+import { LS_KEYS } from '@/lib/config'
+import { lsBool } from '@/lib/persistence'
 import {
   parseMermaidConfigFromFrontmatter,
   useRootThemeMode,
@@ -18,6 +20,7 @@ import { useMarkdownPreviewLexedMarkdown } from '@/features/markdown/ui/useMarkd
 import { useSelectionFlash } from '@/features/markdown/ui/useSelectionFlash'
 import { useMarkdownPreviewEvents } from '@/features/markdown/ui/useMarkdownPreviewEvents'
 import type { TokenWithLines } from '@/features/markdown/ui/markdownPreviewLex'
+import type { MarkdownSourceFilesPanelIntegration } from '@/features/markdown/ui/MarkdownSourceFilesPanel'
 
 export type MarkdownPreviewPresentationApi = {
   prev: () => void
@@ -82,8 +85,9 @@ type MarkdownPreviewProps = {
   flashLine?: number | null
   markdownViewerWidthMode?: 'standard' | 'wide'
   viewMode?: 'viewer' | 'presentation' | 'gallery'
-  sourceFiles?: Array<{ id: string; name: string; active?: boolean }>
+  sourceFiles?: Array<{ id: string; name: string; text?: string | null; active?: boolean }>
   onSourceFileSelect?: (id: string) => void
+  sourceFilesPanelIntegration?: MarkdownSourceFilesPanelIntegration
   geoDatasetIntegration?: MarkdownGeoDatasetIntegration
 }
 
@@ -136,6 +140,7 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
     viewMode = 'viewer',
     sourceFiles,
     onSourceFileSelect,
+    sourceFilesPanelIntegration,
     geoDatasetIntegration,
   },
   ref,
@@ -213,6 +218,10 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
   const frontmatterMermaidCode = frontmatterMermaidCodeProp ?? computedFrontmatterMermaidCode
   const isPresentationMode = markdownPresentationMode || viewMode === 'presentation'
 
+  const [showSlidesSidebar, setShowSlidesSidebar] = React.useState<boolean>(() =>
+    lsBool(LS_KEYS.previewSlidesShowThumbnails, false),
+  )
+
   const {
     setActiveSlideIndex,
     slideOrder,
@@ -233,7 +242,7 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
     presentationApiRef,
     onPresentationSlideStateChange,
     onSlidesReordered,
-    setShowSlideThumbnails: onToggleSidebar,
+    setShowSlideThumbnails: setShowSlidesSidebar,
   })
 
   React.useEffect(() => {
@@ -242,10 +251,10 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
         prev: goPrev,
         next: goNext,
         enterFullscreen,
-        setShowSlideThumbnails: onToggleSidebar,
+        setShowSlideThumbnails: setShowSlidesSidebar,
       }
     }
-  }, [presentationApiRef, goPrev, goNext, enterFullscreen, onToggleSidebar])
+  }, [presentationApiRef, goPrev, goNext, enterFullscreen, setShowSlidesSidebar])
 
   const graphData = useGraphStore(s => s.graphData)
   const setSelectionSource = useGraphStore(s => s.setSelectionSource)
@@ -444,8 +453,20 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
           selectionToolbar={selectionToolbarNode}
           onSlideContextMenu={handleSlideContextMenu}
           fullDocTokens={tokens}
-          setShowSidebar={onToggleSidebar || (() => {})}
           showSidebar={showSidebar || false}
+          showSlidesSidebar={showSlidesSidebar}
+          setShowSlidesSidebar={setShowSlidesSidebar}
+          sidebarPosition={sidebarPosition}
+          onTocSelect={onTocSelect}
+          onTocDoubleClick={onTocDoubleClick}
+          onTocReorder={onTocReorder}
+          collapsedIds={collapsedIds}
+          onToggleCollapse={onToggleCollapse}
+          onExpandAll={onExpandAll}
+          onCollapseAll={onCollapseAll}
+          sourceFiles={sourceFiles}
+          onSourceFileSelect={onSourceFileSelect}
+          sourceFilesPanelIntegration={sourceFilesPanelIntegration}
           geoDatasetIntegration={geoDatasetIntegration}
         />
       </>
@@ -499,6 +520,7 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
       markdownViewerWidthMode={markdownViewerWidthMode}
       sourceFiles={sourceFiles}
       onSourceFileSelect={onSourceFileSelect}
+      sourceFilesPanelIntegration={sourceFilesPanelIntegration}
     />
   )
 })

@@ -26,7 +26,6 @@ type BottomPanelHeaderProps = {
   collapsed: boolean
   bottomPanelHeightRatio?: number
   tab: BottomTab
-  isGraphJsonView: boolean
   startTransition: (fn: () => void) => void
   setTabStore: (tab: BottomTab) => void
   setBottomPanelHeightRatio: (v: number) => void
@@ -35,10 +34,8 @@ type BottomPanelHeaderProps = {
   searchQuery: string
   setSearchQuery: (value: string) => void
   onToggleSearch: () => void
-  onApply: () => void
   onApplyParser: () => void
   onApplySchema: () => void
-  onRevert: () => void
   onResetParser: () => void
   onResetSchema: () => void
 }
@@ -47,7 +44,6 @@ export default function BottomPanelHeader({
   collapsed,
   bottomPanelHeightRatio,
   tab,
-  isGraphJsonView,
   startTransition,
   setTabStore,
   setBottomPanelHeightRatio,
@@ -56,10 +52,8 @@ export default function BottomPanelHeader({
   searchQuery,
   setSearchQuery,
   onToggleSearch,
-  onApply,
   onApplyParser,
   onApplySchema,
-  onRevert,
   onResetParser,
   onResetSchema,
 }: BottomPanelHeaderProps) {
@@ -68,9 +62,7 @@ export default function BottomPanelHeader({
     (tab === 'curation' || tab === 'nodes' || tab === 'edges' || tab === 'history')
   const applyAction =
     !collapsed
-      ? tab === 'curation' && isGraphJsonView
-        ? onApply
-        : tab === 'parser'
+      ? tab === 'parser'
         ? onApplyParser
         : tab === 'schema'
         ? onApplySchema
@@ -78,9 +70,7 @@ export default function BottomPanelHeader({
       : undefined
   const resetAction =
     !collapsed
-      ? tab === 'curation' && isGraphJsonView
-        ? onRevert
-        : tab === 'parser'
+      ? tab === 'parser'
         ? onResetParser
         : tab === 'schema'
         ? onResetSchema
@@ -130,7 +120,7 @@ export default function BottomPanelHeader({
         render: MonitorPlay,
         history: History,
       }}
-      activeTab={tab === 'code' || tab === 'curation' || tab === 'nodes' || tab === 'edges' ? 'curation' : tab}
+      activeTab={tab === 'curation' || tab === 'nodes' || tab === 'edges' ? 'curation' : tab}
       onTabChange={(key) => {
         const nextTab = toBottomTabFromHeaderKey(key)
         if (!nextTab) return

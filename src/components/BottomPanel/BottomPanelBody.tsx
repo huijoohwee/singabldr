@@ -1,7 +1,4 @@
 import React from 'react'
-import type { RefObject } from 'react'
-import BottomPanelCodeTab from '@/components/BottomPanel/BottomPanelCodeTab'
-import BottomPanelCurationJsonMultiPane from '@/components/BottomPanel/BottomPanelCurationJsonMultiPane'
 import BottomPanelParserTab from '@/components/BottomPanel/BottomPanelParserTab'
 import BottomPanelSchemaTab from '@/components/BottomPanel/BottomPanelSchemaTab'
 import BottomPanelStatsTab from '@/components/BottomPanel/BottomPanelStatsTab'
@@ -20,26 +17,15 @@ import BottomPanelSchemaToolbar from '@/components/BottomPanel/BottomPanelSchema
 import BottomPanelOrchestratorToolbar from '@/components/BottomPanel/BottomPanelOrchestratorToolbar'
 import BottomPanelParserToolbar from '@/components/BottomPanel/BottomPanelParserToolbar'
 import type { GraphNode, GraphEdge } from '@/lib/graph/types'
-import type { CodeAction } from '@/features/code-editor/actions'
 import type { BottomTab } from '@/features/bottom-panel/open'
 import type { GraphSchema } from '@/lib/graph/schema'
 import { SCHEMA_SECTION_IDS, UI_COPY, type SchemaSectionId } from '@/lib/config'
 import { useOrchestratorBottomPanelState } from '@/features/panels/hooks/useOrchestratorBottomPanelState'
 
-import type { MonacoTextEditorHandle } from '@/features/monaco/MonacoTextEditor'
-
-type CodeEditorHandlers = {
-  onChange: (value: string) => void
-  onSelectionChange: (start: number, end: number) => void
-  onDoubleClick: (start: number, end: number) => void
-  onBlur: () => void
-}
-
 type BottomPanelBodyProps = {
   tab: BottomTab
   startTransition: (fn: () => void) => void
   setTabStore: (tab: BottomTab) => void
-  codeActions: CodeAction[]
   schemaUiEditorOpen: boolean
   setSchemaUiEditorOpen: (next: boolean) => void
   schema: GraphSchema | null
@@ -54,12 +40,6 @@ type BottomPanelBodyProps = {
   setSchemaUiStep32Collapsed: (next: boolean) => void
   setSchemaUiStep33Collapsed: (next: boolean) => void
   setSchemaUiStep332Collapsed: (next: boolean) => void
-  codeText: string
-  codeError: string
-  codeRef: RefObject<MonacoTextEditorHandle | null>
-  handlers: CodeEditorHandlers
-  graphJsonText: string
-  jsonSourceDocumentText: string | null
   sortedNodes: GraphNode[]
   selectedNodeId: string | null
   sortedEdges: GraphEdge[]
@@ -81,7 +61,6 @@ export default function BottomPanelBody({
   tab,
   startTransition,
   setTabStore,
-  codeActions,
   schemaUiEditorOpen,
   setSchemaUiEditorOpen,
   schema,
@@ -96,12 +75,6 @@ export default function BottomPanelBody({
   setSchemaUiStep32Collapsed,
   setSchemaUiStep33Collapsed,
   setSchemaUiStep332Collapsed,
-  codeText,
-  codeError,
-  codeRef,
-  handlers,
-  graphJsonText,
-  jsonSourceDocumentText,
   sortedNodes,
   selectedNodeId,
   sortedEdges,
@@ -151,9 +124,6 @@ export default function BottomPanelBody({
   const setOrchestratorContextCollapsed = orchestratorSectionSetters.context
   const setOrchestratorWorkflowIndexingCollapsed = orchestratorSectionSetters.workflowIndexing
   const setOrchestratorWorkflowTracingCollapsed = orchestratorSectionSetters.workflowTracing
-  const uiPanelKeyValueTextSizeClass = useGraphStore(
-    s => s.uiPanelKeyValueTextSizeClass || 'text-xs',
-  )
   const schemaSectionCollapsedById: Record<SchemaSectionId, boolean> = {
     schemaApplyPresets: schemaUiStep31Collapsed,
     schemaTuneRules: schemaUiStep32Collapsed,
@@ -179,9 +149,6 @@ export default function BottomPanelBody({
     },
     [setTabStore, startTransition],
   )
-  const isGraphJsonView = tab === 'curation' && bottomPanelCurationView === 'json'
-
-
   const validateGraph = React.useCallback(() => {
     parserDataProps.onValidateGraph()
   }, [parserDataProps])
@@ -202,30 +169,12 @@ export default function BottomPanelBody({
   )
   const warningText = firstWarningText(parserSelectionProps.detection.warnings)
 
-  const hasMermaidFrontmatterInCode = React.useMemo(() => {
-    if (!codeText) return false
-    // Simple check for markdown frontmatter mermaid block or JSON mermaid field
-    if (codeText.includes('mermaid:') && codeText.includes('graph ')) return true
-    if (codeText.includes('"mermaid":')) return true
-    return false
-  }, [codeText])
-
-  const mermaidHint = hasMermaidFrontmatterInCode ? (
-    <div className="flex items-center gap-2 mb-1">
-      <div className={`text-[10px] ${UI_THEME_TOKENS.button.activeText} ${UI_THEME_TOKENS.button.activeBg} px-2 py-0.5 rounded border ${UI_THEME_TOKENS.button.activeBorder}`}>
-        Info: Frontmatter Mermaid diagram is available.
-      </div>
-    </div>
-  ) : null
-
   return (
     <>
-      {(tab === 'curation' || tab === 'nodes' || tab === 'edges' || tab === 'code') && (
+      {(tab === 'curation' || tab === 'nodes' || tab === 'edges') && (
         <BottomPanelCurationToolbar
           tab={tab}
           bottomPanelCurationView={bottomPanelCurationView}
-          isGraphJsonView={isGraphJsonView}
-          codeActions={codeActions}
           toggleButtonClassName={toggleButtonClassName}
           openPanelTab={openPanelTab}
           setBottomPanelCurationView={setBottomPanelCurationView}
@@ -268,34 +217,8 @@ export default function BottomPanelBody({
       )}
 
       <section className="flex-1 min-h-0 overflow-hidden px-3 pb-1" aria-label="Panel Content">
-        {tab === 'code' ? (
-          <BottomPanelCodeTab
-            codeText={codeText}
-            codeError={codeError}
-            codeRef={codeRef}
-            handlers={handlers}
-            readOnly={false}
-            header={
-              <div className="flex flex-col gap-1">
-                <div className={`${uiPanelKeyValueTextSizeClass} ${UI_THEME_TOKENS.text.secondary}`}>
-                  {UI_COPY.bottomPanelViewingGraphJsonLabel}
-                </div>
-                {mermaidHint}
-              </div>
-            }
-          />
-        ) : tab === 'curation' || tab === 'nodes' || tab === 'edges' ? (
-          bottomPanelCurationView === 'json' ? (
-            <BottomPanelCurationJsonMultiPane
-              codeText={codeText}
-              codeError={codeError}
-              codeRef={codeRef}
-              handlers={handlers}
-              header={mermaidHint}
-              graphJsonText={graphJsonText}
-              jsonSourceDocumentText={jsonSourceDocumentText}
-            />
-          ) : bottomPanelCurationView === 'markdown' ? (
+        {tab === 'curation' || tab === 'nodes' || tab === 'edges' ? (
+          bottomPanelCurationView === 'markdown' ? (
             <BottomPanelMarkdownSection />
           ) : (
             <BottomPanelCuratorTab
@@ -336,8 +259,6 @@ export default function BottomPanelBody({
               <OrchestratorTextEditorSection />
             )}
           </section>
-        ) : tab === 'render' ? (
-          <BottomPanelCodeTab codeText={codeText} codeError={codeError} codeRef={codeRef} handlers={handlers} />
         ) : tab === 'history' ? (
           <section className="h-full min-h-0 flex flex-col overflow-auto" aria-label="History Panel">
             <header className={`px-3 py-2 border-b ${UI_THEME_TOKENS.panel.divider}`}>

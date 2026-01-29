@@ -1,5 +1,6 @@
 import React from 'react'
 import { MarkdownPanelLayout } from '@/features/markdown/ui/MarkdownPanelLayout'
+import { useGraphStore } from '@/hooks/useGraphStore'
 import { LS_KEYS } from '@/lib/config'
 import PreviewOverlay from '@/features/panels/views/preview-panel/ui/PreviewOverlay'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
@@ -20,6 +21,7 @@ import {
 import { findLineRangeFromTarget } from '@/features/markdown/ui/markdownPreviewContextMenuUtils'
 import { MarkdownPresentationViewport } from './MarkdownPresentationViewport'
 import { SlidesSidebar } from './SlidesSidebar'
+import type { MarkdownSourceFilesPanelIntegration } from './MarkdownSourceFilesPanel'
 
 import { usePresentationEffects } from './usePresentationEffects'
 
@@ -66,11 +68,25 @@ type MarkdownPreviewPresentationProps = {
   onSlideContextMenu?: (slideIdx: number, e: React.MouseEvent) => void
   fullDocTokens?: TokenWithLines[]
   showSidebar: boolean
-  setShowSidebar: (show: boolean) => void
+  showSlidesSidebar: boolean
+  setShowSlidesSidebar: (show: boolean) => void
+  sidebarPosition?: 'left' | 'right'
+  onTocSelect?: (id: string) => void
+  onTocDoubleClick?: (id: string) => void
+  onTocReorder?: (parentId: string | null, fromIndex: number, toIndex: number) => void
+  collapsedIds?: Set<string>
+  onToggleCollapse?: (id: string) => void
+  onExpandAll?: () => void
+  onCollapseAll?: () => void
+  allCollapsed?: boolean
+  sourceFiles?: Array<{ id: string; name: string; text?: string | null; active?: boolean }>
+  onSourceFileSelect?: (id: string) => void
+  sourceFilesPanelIntegration?: MarkdownSourceFilesPanelIntegration
   geoDatasetIntegration?: MarkdownGeoDatasetIntegration
 }
 
 export function MarkdownPreviewPresentation(props: MarkdownPreviewPresentationProps) {
+  const uiPanelMicroLabelTextSizeClass = useGraphStore(s => s.uiPanelMicroLabelTextSizeClass || 'text-[10px]')
   const {
     rootRef,
     onClick,
@@ -104,7 +120,20 @@ export function MarkdownPreviewPresentation(props: MarkdownPreviewPresentationPr
     selectionToolbar,
     onSlideContextMenu,
     showSidebar,
-    setShowSidebar,
+    showSlidesSidebar,
+    setShowSlidesSidebar,
+    sidebarPosition,
+    onTocSelect,
+    onTocDoubleClick,
+    onTocReorder,
+    collapsedIds,
+    onToggleCollapse,
+    onExpandAll,
+    onCollapseAll,
+    allCollapsed,
+    sourceFiles,
+    onSourceFileSelect,
+    sourceFilesPanelIntegration,
     geoDatasetIntegration,
   } = props
 
@@ -123,8 +152,8 @@ export function MarkdownPreviewPresentation(props: MarkdownPreviewPresentationPr
     activeSlideId,
     headMeta,
     onRegisterFullscreenHandler,
-    setShowSidebar,
-    showSidebar,
+    setShowSlidesSidebar,
+    showSlidesSidebar,
   })
 
   const baseSlideSize = React.useMemo(() => {
@@ -405,33 +434,21 @@ export function MarkdownPreviewPresentation(props: MarkdownPreviewPresentationPr
     <>
       <MarkdownPanelLayout
         showSidebar={showSidebar}
-        setShowSidebar={setShowSidebar}
         uiPanelTextFontClass={uiPanelTextFontClass}
-        hideSidebarHeader={true}
-        sidebarContent={
-          <SlidesSidebar
-            embedded
-            orderedSlideIndices={orderedSlideIndices}
-            activeSlideId={activeSlideId}
-            slideOrder={slideOrder}
-            slideCount={slideCount}
-            activeSlideHeading={activeSlideHeading}
-            showSlideThumbnails={true} // Always show in sidebar content
-            onToggleShowSlideThumbnails={() => setShowSidebar(!showSidebar)} // Controlled by Layout
-            onSidebarFocusSlideIdChange={setSidebarFocusSlideId}
-            onActiveSlideIndexChange={setActiveSlideIndex}
-            onSlideOrderChange={setSlideOrder}
-            renderSlidePreview={renderSlidePreview}
-            onSlideDoubleClick={(idx) => {
-              const pos = orderedSlideIndices.indexOf(idx)
-              if (pos >= 0) setActiveSlideIndex(pos)
-              setIsSlidesFullscreenOpen(true)
-            }}
-            onSlideContextMenu={onSlideContextMenu}
-            width="w-full"
-            layout="list"
-          />
-        }
+        uiPanelMicroLabelTextSizeClass={uiPanelMicroLabelTextSizeClass}
+        tokens={props.fullDocTokens}
+        sidebarPosition={sidebarPosition}
+        onTocSelect={onTocSelect}
+        onTocDoubleClick={onTocDoubleClick}
+        onTocReorder={onTocReorder}
+        collapsedIds={collapsedIds}
+        onToggleCollapse={onToggleCollapse}
+        onExpandAll={onExpandAll}
+        onCollapseAll={onCollapseAll}
+        allCollapsed={allCollapsed}
+        sourceFiles={sourceFiles}
+        onSourceFileSelect={onSourceFileSelect}
+        sourceFilesPanelIntegration={sourceFilesPanelIntegration}
       >
         <section
           ref={rootRef}
@@ -482,20 +499,21 @@ export function MarkdownPreviewPresentation(props: MarkdownPreviewPresentationPr
           <section className="w-full h-full flex" onContextMenu={onContextMenu}>
             <aside
               className={`absolute left-0 top-0 h-full z-[50] transition-transform duration-300 ease-in-out bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 shadow-xl ${
-                showSidebar || isSidebarHovered ? 'translate-x-0' : '-translate-x-full'
+                showSlidesSidebar || isSidebarHovered ? 'translate-x-0' : '-translate-x-full'
               }`}
               onMouseEnter={handleSidebarMouseEnter}
               onMouseLeave={handleSidebarMouseLeave}
             >
               <div className="w-64 h-full flex flex-col overflow-hidden">
                 <SlidesSidebar
+                  embedded={true}
                   orderedSlideIndices={orderedSlideIndices}
                   activeSlideId={activeSlideId}
                   slideOrder={slideOrder}
                   slideCount={slideCount}
                   activeSlideHeading={activeSlideHeading}
                   showSlideThumbnails={true}
-                  onToggleShowSlideThumbnails={() => setShowSidebar(!showSidebar)}
+                  onToggleShowSlideThumbnails={() => setShowSlidesSidebar(!showSlidesSidebar)}
                   onSidebarFocusSlideIdChange={setSidebarFocusSlideId}
                   onActiveSlideIndexChange={setActiveSlideIndex}
                   onSlideOrderChange={setSlideOrder}

@@ -191,6 +191,16 @@ function GeoJsonGeoPanelRenderer(props: {
 
   const shouldTreatAsGeoJson = isRenderableGeoJsonCodeBlock({ lang, req, isGeoJsonCodeBlock })
 
+  if (typeof window === 'undefined') {
+    return (
+      <div className="relative overflow-auto p-4 bg-white dark:bg-[#0d1117]">
+        <pre className={`m-0 p-0 bg-transparent whitespace-pre ${monospaceCodeClass}`}>
+          <HighlightedCode code={text} lang={lang} highlightLines={null} />
+        </pre>
+      </div>
+    )
+  }
+
   const canAttemptRegister = shouldTreatAsGeoJson && !!trimmed && typeof register === 'function'
   const canOpenPanel = typeof requestOpen === 'function'
 
@@ -674,8 +684,9 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
               overlayScope={opts.previewOverlayScope}
               overlayPortalTarget={opts.previewOverlayPortalTarget}
               variant="codeblock"
+              enablePanZoom
             />
-          ) : isGeoJsonRenderable ? (
+          ) : isGeoJsonRenderable && (opts.markdownPresentationMode || defaultMode === 'render' || lang === 'json') ? (
             <GeoJsonGeoPanelRenderer
               lang={lang === 'geojson' ? 'geojson' : 'json'}
               text={codeText}
@@ -684,6 +695,12 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
               opts={opts}
               monospaceCodeClass={monospaceCodeClass}
             />
+          ) : isGeoJsonRenderable ? (
+            <div className="relative overflow-auto p-4">
+              <pre className={`m-0 p-0 bg-transparent ${wrapClass} ${monospaceCodeClass}`}>
+                <HighlightedCode code={codeText} lang={lang} highlightLines={highlightLines} />
+              </pre>
+            </div>
           ) : (
             <div className="relative overflow-auto p-4">
               <pre className={`m-0 p-0 bg-transparent ${wrapClass} ${monospaceCodeClass}`}>

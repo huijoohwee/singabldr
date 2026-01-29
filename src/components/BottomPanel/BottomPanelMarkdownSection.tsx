@@ -24,6 +24,7 @@ import { useMarkdownApply } from './hooks/useMarkdownApply'
 import { useJsonMarkdown } from './hooks/useJsonMarkdown'
 import { useMarkdownPreviewTokens } from '@/features/markdown/ui/useMarkdownPreviewTokens'
 import type { MarkdownGeoDatasetIntegration } from '@/features/markdown/ui/MarkdownRendererTypes'
+import type { MarkdownSourceFilesPanelIntegration } from '@/features/markdown/ui/MarkdownSourceFilesPanel'
 import {
   createLocalMarkdownFileFromText,
   readLocalMarkdownFileText,
@@ -34,13 +35,14 @@ import {
 export type MarkdownLayoutMode = 'split' | 'editor' | 'viewer' | 'presentation' | 'slides-gallery'
 
 type BottomPanelMarkdownSectionProps = {
-  setBottomPanelCurationView?: (view: 'table' | 'json' | 'markdown') => void
+  setBottomPanelCurationView?: (view: 'grid' | 'markdown') => void
   setTabStore?: (tab: BottomTab) => void
   geoDatasetIntegration?: MarkdownGeoDatasetIntegration
+  sourceFilesPanelIntegration?: MarkdownSourceFilesPanelIntegration
 }
 
 export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProps) {
-  const { setBottomPanelCurationView, geoDatasetIntegration } = props
+  const { setBottomPanelCurationView, geoDatasetIntegration, sourceFilesPanelIntegration } = props
   
   // Store selectors
   const graphData = useGraphStore(s => s.graphData)
@@ -113,7 +115,11 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
     const applyTextToView = (resolvedText: string) => {
       if (isJsonish) {
         setJsonSourceDocument(file.name, resolvedText)
-        setBottomPanelCurationView?.('json')
+        setMarkdownDocument(file.name, '')
+        setMarkdownText('')
+        setActiveDocumentPath(file.name)
+        setMarkdownDocumentSourceUrl(file.source?.kind === 'url' ? String(file.source?.url || '').trim() || null : null)
+        setBottomPanelCurationView?.('markdown')
         return
       }
       setMarkdownDocument(file.name, resolvedText)
@@ -358,7 +364,7 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
   })
 
   const resolvedMarkdownTextForEditor = React.useMemo(() => {
-    return String(deferredMarkdownText || markdownText || '')
+    return String(markdownText || deferredMarkdownText || '')
   }, [deferredMarkdownText, markdownText])
 
   // Token Sharing
@@ -560,7 +566,7 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
   }, [graphData])
 
   const isMarkdownLargeSummary = markdownIngestionKind === 'markdown-large'
-  const hasMarkdown = !!(markdownText && markdownText.trim())
+  const hasMarkdown = !!(resolvedMarkdownTextForEditor && resolvedMarkdownTextForEditor.trim())
 
   const status = React.useMemo((): { ok: boolean | null; msg: string; details?: string } => {
     if (isLoading) return { ok: null, msg: UI_COPY.bottomPanelMarkdownStatusLoading }
@@ -570,7 +576,7 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
   }, [hasMarkdown, isLoading, loadError, markdownDocumentName])
 
   const markdownPreviewText = React.useMemo(() => {
-    const raw = deferredMarkdownText || ''
+    const raw = deferredMarkdownText || markdownText || ''
     const previewMaxChars = 180000
     if (raw.length <= previewMaxChars) return raw
     const slice = raw.slice(0, previewMaxChars)
@@ -579,15 +585,15 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
       return slice.slice(0, lastNewline)
     }
     return slice
-  }, [deferredMarkdownText])
+  }, [deferredMarkdownText, markdownText])
 
   const isMarkdownPreviewTruncated = React.useMemo(() => {
-    const raw = deferredMarkdownText || ''
+    const raw = deferredMarkdownText || markdownText || ''
     const previewMaxChars = 180000
     if (!raw) return false
     if (raw.length <= previewMaxChars) return false
     return markdownPreviewText.length < raw.length
-  }, [deferredMarkdownText, markdownPreviewText])
+  }, [deferredMarkdownText, markdownPreviewText, markdownText])
 
   return (
     <BottomPanelMarkdownSectionView
@@ -645,7 +651,7 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
       handleApplyMarkdown={handleApplyMarkdown}
       onFullscreenToggleRequested={handleFullscreenToggleRequested}
       onShowInGraphDataTable={() => {
-        if (setBottomPanelCurationView) setBottomPanelCurationView('table')
+        if (setBottomPanelCurationView) setBottomPanelCurationView('grid')
       }}
       selectNode={selectNode}
       selectEdge={selectEdge}
@@ -655,6 +661,7 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
       tokens={tokens}
       sourceFiles={mappedSourceFiles}
       onSourceFileSelect={onSourceFileSelect}
+      sourceFilesPanelIntegration={sourceFilesPanelIntegration}
       onSaveRequested={handleSaveActiveLocalMarkdown}
       onSaveAsRequested={handleSaveAsMarkdown}
       geoDatasetIntegration={geoDatasetIntegration}

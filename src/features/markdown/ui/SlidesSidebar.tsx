@@ -4,6 +4,7 @@ import PreviewGallery from '@/features/panels/views/preview-panel/ui/PreviewGall
 import { UI_COPY } from '@/lib/config'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import IconButton from '@/components/IconButton'
+import { MarkdownSidebarFrame } from './MarkdownSidebarFrame'
 
 type SlidesSidebarProps = {
   as?: 'aside' | 'section'
@@ -78,99 +79,98 @@ export function SlidesSidebar(props: SlidesSidebarProps) {
   // If embedded, we assume the parent provides the outer structure (aside),
   // but we still render our header because it has specific controls (thumbnails toggle, selection clear).
   
+  const headerRight = (
+    <section className="flex items-center gap-1">
+      {selectedSlideIds.length > 0 ? (
+        <button
+          type="button"
+          className={`text-[10px] mr-1 ${UI_THEME_TOKENS.text.tertiary} hover:text-gray-900 dark:hover:text-gray-100`}
+          onClick={() => setSelectedSlideIds([])}
+        >
+          {UI_COPY.markdownSlidesSidebarClearSelectionLabel}
+        </button>
+      ) : null}
+      <IconButton
+        className="App-toolbar__btn flex items-center justify-center"
+        onClick={onToggleShowSlideThumbnails}
+        title={showSlideThumbnails ? 'Hide Thumbnails' : 'Show Thumbnails'}
+        showTooltip
+      >
+        {showSlideThumbnails ? (
+          <LayoutPanelTop className="w-4 h-4" strokeWidth={1.5} aria-hidden={true} />
+        ) : (
+          <LayoutList className="w-4 h-4" strokeWidth={1.5} aria-hidden={true} />
+        )}
+      </IconButton>
+    </section>
+  )
+
+  const title = (
+    <section className="min-w-0">
+      <span className={['text-xs font-semibold uppercase truncate', UI_THEME_TOKENS.text.tertiary].join(' ')}>
+        {UI_COPY.markdownSlidesSidebarViewTitle}
+      </span>
+      <span className={`mt-0.5 block text-[10px] ${UI_THEME_TOKENS.text.secondary} truncate`}>
+        {slideCount} {UI_COPY.markdownSlidesSidebarSlidesSuffix}
+        {activeSlideHeading ? ` · ${activeSlideHeading}` : ''}
+      </span>
+    </section>
+  )
+
   const content = (
     <>
-      <header
-        className={`flex items-center justify-between p-2 border-b ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.headerBg}`}
+      <MarkdownSidebarFrame
+        as={embedded ? 'section' : Tag}
+        ariaLabel={UI_COPY.markdownSlidesSidebarViewTitle}
+        className={embedded ? undefined : containerClassName}
+        title={title}
+        headerRight={headerRight}
       >
-        <div className="min-w-0">
-          <h2
-            className={[
-              'text-xs font-semibold uppercase truncate',
-              UI_THEME_TOKENS.text.tertiary,
-            ].join(' ')}
-          >
-            {UI_COPY.markdownSlidesSidebarViewTitle}
-          </h2>
-          <div className={`mt-0.5 text-[10px] ${UI_THEME_TOKENS.text.secondary} truncate`}>
-            {slideCount} {UI_COPY.markdownSlidesSidebarSlidesSuffix}
-            {activeSlideHeading ? ` · ${activeSlideHeading}` : ''}
-          </div>
-        </div>
-        <div className="flex items-center gap-1">
-          {selectedSlideIds.length > 0 ? (
-            <button
-              type="button"
-              className={`text-[10px] mr-1 ${UI_THEME_TOKENS.text.tertiary} hover:text-gray-900 dark:hover:text-gray-100`}
-              onClick={() => setSelectedSlideIds([])}
-            >
-              {UI_COPY.markdownSlidesSidebarClearSelectionLabel}
-            </button>
-          ) : null}
-          <IconButton
-            className="App-toolbar__btn flex items-center justify-center"
-            onClick={onToggleShowSlideThumbnails}
-            title={showSlideThumbnails ? 'Hide Thumbnails' : 'Show Thumbnails'}
-            showTooltip
-          >
-            {showSlideThumbnails ? (
-              <LayoutPanelTop className="w-4 h-4" strokeWidth={1.5} aria-hidden={true} />
-            ) : (
-              <LayoutList className="w-4 h-4" strokeWidth={1.5} aria-hidden={true} />
-            )}
-          </IconButton>
-        </div>
-      </header>
-      <nav className="flex-1 min-h-0 overflow-auto" aria-label="Slides Gallery">
-        <PreviewGallery
-          items={items}
-          activeId={String(activeSlideId)}
-          selectedIds={selectedSlideIds}
-          onSelectedIdsChange={setSelectedSlideIds}
-          showPreview={showSlideThumbnails}
-          onHighlightChange={(id) => {
-            if (id === null) {
-              onSidebarFocusSlideIdChange(null)
-              return
-            }
-            const idx = Number.parseInt(id, 10)
-            if (!Number.isFinite(idx)) return
-            onSidebarFocusSlideIdChange(idx)
-          }}
-          onSelect={(id) => {
-            const idx = Number.parseInt(id, 10)
-            if (!Number.isFinite(idx)) return
-            const pos = orderedSlideIndices.indexOf(idx)
-            if (pos < 0) return
-            onActiveSlideIndexChange(pos)
-          }}
-          onReorder={(nextIds) => {
-            const next = nextIds.map(x => Number.parseInt(x, 10)).filter(n => Number.isFinite(n))
-            const nextOrder = next.length ? next : slideOrder
-            onSlideOrderChange(nextOrder)
-            const nextPos = nextOrder.indexOf(activeSlideId)
-            if (nextPos >= 0) onActiveSlideIndexChange(nextPos)
-          }}
-          onDoubleClick={(id) => {
-            const idx = Number.parseInt(id, 10)
-            if (!Number.isFinite(idx)) return
-            if (onSlideDoubleClick) onSlideDoubleClick(idx)
-          }}
-          onContextMenu={(id, e) => {
-            const idx = Number.parseInt(id, 10)
-            if (!Number.isFinite(idx)) return
-            if (onSlideContextMenu) onSlideContextMenu(idx, e)
-          }}
-        />
-      </nav>
+        <nav className="flex-1 min-h-0 overflow-auto" aria-label="Slides Gallery">
+          <PreviewGallery
+            items={items}
+            activeId={String(activeSlideId)}
+            selectedIds={selectedSlideIds}
+            onSelectedIdsChange={setSelectedSlideIds}
+            showPreview={showSlideThumbnails}
+            onHighlightChange={(id) => {
+              if (id === null) {
+                onSidebarFocusSlideIdChange(null)
+                return
+              }
+              const idx = Number.parseInt(id, 10)
+              if (!Number.isFinite(idx)) return
+              onSidebarFocusSlideIdChange(idx)
+            }}
+            onSelect={(id) => {
+              const idx = Number.parseInt(id, 10)
+              if (!Number.isFinite(idx)) return
+              const pos = orderedSlideIndices.indexOf(idx)
+              if (pos < 0) return
+              onActiveSlideIndexChange(pos)
+            }}
+            onReorder={(nextIds) => {
+              const next = nextIds.map(x => Number.parseInt(x, 10)).filter(n => Number.isFinite(n))
+              const nextOrder = next.length ? next : slideOrder
+              onSlideOrderChange(nextOrder)
+              const nextPos = nextOrder.indexOf(activeSlideId)
+              if (nextPos >= 0) onActiveSlideIndexChange(nextPos)
+            }}
+            onDoubleClick={(id) => {
+              const idx = Number.parseInt(id, 10)
+              if (!Number.isFinite(idx)) return
+              if (onSlideDoubleClick) onSlideDoubleClick(idx)
+            }}
+            onContextMenu={(id, e) => {
+              const idx = Number.parseInt(id, 10)
+              if (!Number.isFinite(idx)) return
+              if (onSlideContextMenu) onSlideContextMenu(idx, e)
+            }}
+          />
+        </nav>
+      </MarkdownSidebarFrame>
     </>
   )
 
-  if (embedded) {
-    // When embedded, we return just the content (header + nav)
-    // The parent MarkdownPanelLayout provides the container.
-    return content
-  }
-
-  return <Tag className={containerClassName}>{content}</Tag>
+  return content
 }

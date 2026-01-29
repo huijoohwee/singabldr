@@ -8,6 +8,7 @@ import { UI_COPY } from '@/lib/config'
 import type { MarkdownSelectionInfo } from './BottomPanelMarkdownSectionModel'
 import type { TokenWithLines } from '@/features/markdown/ui/markdownPreviewLex'
 import type { MarkdownGeoDatasetIntegration } from '@/features/markdown/ui/MarkdownRendererTypes'
+import type { MarkdownSourceFilesPanelIntegration } from '@/features/markdown/ui/MarkdownSourceFilesPanel'
 
 type MarkdownViewerPaneProps = {
   viewerRef: React.RefObject<HTMLDivElement>
@@ -53,6 +54,7 @@ type MarkdownViewerPaneProps = {
   ) => void
   sourceFiles?: Array<{ id: string; name: string; active?: boolean }>
   onSourceFileSelect?: (id: string) => void
+  sourceFilesPanelIntegration?: MarkdownSourceFilesPanelIntegration
   geoDatasetIntegration?: MarkdownGeoDatasetIntegration
 }
 
@@ -97,6 +99,7 @@ export function MarkdownViewerPane(props: MarkdownViewerPaneProps) {
     onReorderLineBlock,
     sourceFiles,
     onSourceFileSelect,
+    sourceFilesPanelIntegration,
     geoDatasetIntegration,
   } = props
 
@@ -153,6 +156,7 @@ export function MarkdownViewerPane(props: MarkdownViewerPaneProps) {
         onReorderLineBlock={onReorderLineBlock}
         sourceFiles={sourceFiles}
         onSourceFileSelect={onSourceFileSelect}
+        sourceFilesPanelIntegration={sourceFilesPanelIntegration}
         geoDatasetIntegration={geoDatasetIntegration}
       />
     </article>

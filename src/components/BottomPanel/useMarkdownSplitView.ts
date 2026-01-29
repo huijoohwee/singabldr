@@ -4,6 +4,7 @@ import { computeHighlightedLineRange } from './markdownUtils'
 import { useMarkdownScrollSync } from './useMarkdownScrollSync'
 import type { MonacoTextEditorHandle } from '@/features/monaco/MonacoTextEditor'
 import { UI_LAYOUT } from '@/lib/config'
+import { startPointerDrag } from 'grph-shared/dom/pointerDrag'
 
 export function useBottomPanelMarkdownSplitView(args: {
   markdownText: string
@@ -217,15 +218,13 @@ export function useBottomPanelMarkdownSplitView(args: {
 
   const handleDividerPointerDown = React.useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
-    e.preventDefault()
     const container = e.currentTarget.parentElement as HTMLElement | null
     const width = container ? container.offsetWidth : window.innerWidth
-    dragStateRef.current = {
-      active: true,
-      startX: e.clientX,
-      startRatio: splitRatio,
-      containerWidth: width,
-    }
+    const startX = e.clientX
+    const startRatio = splitRatio
+    const containerWidth = width
+    let raf = 0
+    let pendingRatio = splitRatio
     const rafFn = (cb: FrameRequestCallback) => {
       if (typeof window !== 'undefined' && window.requestAnimationFrame) {
         return window.requestAnimationFrame(cb)
@@ -239,31 +238,48 @@ export function useBottomPanelMarkdownSplitView(args: {
       }
       clearTimeout(id as unknown as NodeJS.Timeout)
     }
-    let raf = 0
-    let pendingRatio = splitRatio
-    const handleMove = (ev: PointerEvent) => {
-      const st = dragStateRef.current
-      if (!st || !st.active) return
-      const dx = ev.clientX - st.startX
-      const delta = st.containerWidth > 0 ? dx / st.containerWidth : 0
-      pendingRatio = Math.max(0.2, Math.min(0.8, st.startRatio + delta))
-      if (raf) return
-      raf = rafFn(() => {
-        raf = 0
-        setSplitRatio(prev => (prev === pendingRatio ? prev : pendingRatio))
-      })
+
+    dragStateRef.current = {
+      active: true,
+      startX,
+      startRatio,
+      containerWidth,
     }
-    const handleUp = () => {
-      dragStateRef.current = null
-      if (raf) {
-        cancelRafFn(raf)
-        raf = 0
-      }
-      window.removeEventListener('pointermove', handleMove)
-      window.removeEventListener('pointerup', handleUp)
-    }
-    window.addEventListener('pointermove', handleMove, { passive: true })
-    window.addEventListener('pointerup', handleUp)
+
+    startPointerDrag({
+      ev: e.nativeEvent,
+      cursor: 'col-resize',
+      shouldStart: ev => {
+        if (ev.button !== undefined && ev.button !== 0) return false
+        return true
+      },
+      onMove: mv => {
+        const st = dragStateRef.current
+        if (!st || !st.active) return
+        const dx = mv.clientX - st.startX
+        const delta = st.containerWidth > 0 ? dx / st.containerWidth : 0
+        pendingRatio = Math.max(0.2, Math.min(0.8, st.startRatio + delta))
+        if (raf) return
+        raf = rafFn(() => {
+          raf = 0
+          setSplitRatio(prev => (prev === pendingRatio ? prev : pendingRatio))
+        })
+      },
+      onEnd: () => {
+        dragStateRef.current = null
+        if (raf) {
+          cancelRafFn(raf)
+          raf = 0
+        }
+      },
+      onCancel: () => {
+        dragStateRef.current = null
+        if (raf) {
+          cancelRafFn(raf)
+          raf = 0
+        }
+      },
+    })
   }, [splitRatio])
 
   return {

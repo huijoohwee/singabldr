@@ -1,16 +1,12 @@
 import React from 'react'
-import ActionsRow from '@/features/panels/ui/ActionsRow'
-import type { CodeAction } from '@/features/code-editor/actions'
 import type { BottomTab } from '@/features/bottom-panel/open'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 
-type BottomPanelCurationView = 'grid' | 'json' | 'markdown'
+type BottomPanelCurationView = 'grid' | 'markdown'
 
 type BottomPanelCurationToolbarProps = {
   tab: BottomTab
   bottomPanelCurationView: BottomPanelCurationView
-  isGraphJsonView: boolean
-  codeActions: CodeAction[]
   toggleButtonClassName: (isActive: boolean) => string
   openPanelTab: (tab: BottomTab) => void
   setBottomPanelCurationView: (view: BottomPanelCurationView) => void
@@ -20,14 +16,11 @@ type BottomPanelCurationToolbarProps = {
 export default function BottomPanelCurationToolbar({
   tab,
   bottomPanelCurationView,
-  isGraphJsonView,
-  codeActions,
   toggleButtonClassName,
   openPanelTab,
   setBottomPanelCurationView,
   onValidateGraph,
 }: BottomPanelCurationToolbarProps) {
-  const isTextEditorActive = isGraphJsonView
   const isMarkdownActive = tab === 'curation' && bottomPanelCurationView === 'markdown'
 
   return (
@@ -54,22 +47,6 @@ export default function BottomPanelCurationToolbar({
           >
             Markdown Section
           </button>
-          <button
-            type="button"
-            className={toggleButtonClassName(isTextEditorActive)}
-            onClick={() => {
-              setBottomPanelCurationView('json')
-              openPanelTab('curation')
-            }}
-          >
-            JSON Editor
-          </button>
-          {isGraphJsonView && (
-            <ActionsRow
-              actions={codeActions.filter(a => a.label === 'Format' || a.label === 'Apply')}
-              className="flex items-center gap-2 mb-0"
-            />
-          )}
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2 mb-0">
           <button

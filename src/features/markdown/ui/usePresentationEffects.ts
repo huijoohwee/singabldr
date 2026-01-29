@@ -7,8 +7,8 @@ type UsePresentationEffectsProps = {
   activeSlideId: number
   headMeta: Record<string, unknown>
   onRegisterFullscreenHandler?: (fn: (() => void) | null) => void
-  setShowSidebar: (show: boolean) => void
-  showSidebar: boolean
+  setShowSlidesSidebar: (show: boolean) => void
+  showSlidesSidebar: boolean
 }
 
 export function usePresentationEffects(props: UsePresentationEffectsProps) {
@@ -17,8 +17,8 @@ export function usePresentationEffects(props: UsePresentationEffectsProps) {
     activeSlideId,
     headMeta,
     onRegisterFullscreenHandler,
-    setShowSidebar,
-    showSidebar,
+    setShowSlidesSidebar,
+    showSlidesSidebar,
   } = props
 
   const [isSlidesFullscreenOpen, setIsSlidesFullscreenOpen] = React.useState(false)
@@ -63,9 +63,9 @@ export function usePresentationEffects(props: UsePresentationEffectsProps) {
 
   React.useEffect(() => {
     if (isSlidesFullscreenOpen) {
-      setShowSidebar(false)
+      setShowSlidesSidebar(false)
     }
-  }, [isSlidesFullscreenOpen, setShowSidebar])
+  }, [isSlidesFullscreenOpen, setShowSlidesSidebar])
 
   React.useEffect(() => {
     if (!isSlidesFullscreenOpen) return
@@ -133,8 +133,8 @@ export function usePresentationEffects(props: UsePresentationEffectsProps) {
   }, [isSlidesFullscreenOpen])
 
   React.useEffect(() => {
-    lsSetBool(LS_KEYS.previewSlidesShowThumbnails, showSidebar)
-  }, [showSidebar])
+    lsSetBool(LS_KEYS.previewSlidesShowThumbnails, showSlidesSidebar)
+  }, [showSlidesSidebar])
 
   React.useEffect(() => {
     lsSetBool(LS_KEYS.previewSlidesShowNotes, showSpeakerNotes)
@@ -147,12 +147,12 @@ export function usePresentationEffects(props: UsePresentationEffectsProps) {
         setShowSpeakerNotes(prev => !prev)
       } else if (e.key === 'o' || e.key === 'O') {
         e.preventDefault()
-        setShowSidebar(!showSidebar)
+        setShowSlidesSidebar(!showSlidesSidebar)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [showSidebar, setShowSidebar])
+  }, [showSlidesSidebar, setShowSlidesSidebar])
 
   return {
     isSlidesFullscreenOpen,

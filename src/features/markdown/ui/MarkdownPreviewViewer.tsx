@@ -13,10 +13,15 @@ import { MarkdownCodeBlock } from './MarkdownCodeBlock'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import { lsBool, lsSetBool, lsJson, lsSetJson } from '@/lib/persistence'
-import { LS_KEYS } from '@/lib/config'
+import { LS_KEYS, UI_COPY } from '@/lib/config'
 import { parseStringArray } from '@/lib/persistence.parsers'
 import { computeMarkdownTocMove } from 'grph-shared/markdown/toc'
 import { computeMarkdownTocReorder } from 'grph-shared/markdown/toc'
+import {
+  normalizeLooseKey,
+  parseMarkdownWikiHref,
+} from 'grph-shared/markdown/wikiLinks'
+import type { MarkdownSourceFilesPanelIntegration } from './MarkdownSourceFilesPanel'
 
 export type MarkdownPreviewViewerProps = {
   rootRef: (el: HTMLDivElement | null) => void
@@ -67,12 +72,14 @@ export type MarkdownPreviewViewerProps = {
   flashLine?: number | null
   contentClassName?: string
   markdownViewerWidthMode?: 'standard' | 'wide'
-  sourceFiles?: Array<{ id: string; name: string; active?: boolean }>
+  sourceFiles?: Array<{ id: string; name: string; text?: string | null; active?: boolean }>
   onSourceFileSelect?: (id: string) => void
+  sourceFilesPanelIntegration?: MarkdownSourceFilesPanelIntegration
 }
 
 export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
   const uiPanelKeyValueTextSizeClass = useGraphStore(s => s.uiPanelKeyValueTextSizeClass || 'text-xs')
+  const uiPanelMicroLabelTextSizeClass = useGraphStore(s => s.uiPanelMicroLabelTextSizeClass || 'text-[10px]')
   const {
     rootRef,
     tokens,
@@ -120,6 +127,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
     markdownViewerWidthMode,
     sourceFiles,
     onSourceFileSelect,
+    sourceFilesPanelIntegration,
   } = props
 
   const isRenderMode = annotateDisplayMode === 'render'
@@ -257,6 +265,77 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
   }, [onTocSelect])
+
+  const handleWikiLinkNavigate = React.useCallback(
+    (href: string): boolean => {
+      const parsed = parseMarkdownWikiHref(href)
+      if (!parsed) return false
+      const list = Array.isArray(sourceFiles) ? sourceFiles : []
+      if (!list.length || typeof onSourceFileSelect !== 'function') return false
+
+      const docKeyNorm = normalizeLooseKey(parsed.docKey)
+      if (!docKeyNorm) return false
+
+      const findMatch = (): { id: string; name: string } | null => {
+        for (const f of list) {
+          const name = String(f?.name || '')
+          const base = name.replace(/\\/g, '/').split('/').pop() || name
+          const baseNoExt = base.replace(/\.(md|markdown)$/i, '')
+          const candidates = [
+            normalizeLooseKey(baseNoExt),
+            normalizeLooseKey(base),
+            normalizeLooseKey(name.replace(/\.(md|markdown)$/i, '')),
+          ]
+          if (candidates.some(c => c && c === docKeyNorm)) {
+            const id = String(f?.id || '')
+            if (!id) continue
+            return { id, name }
+          }
+        }
+        return null
+      }
+
+      const match = findMatch()
+      if (!match) return false
+
+      try {
+        onSourceFileSelect(match.id)
+      } catch {
+        return false
+      }
+
+      const anchorId = parsed.anchorId
+      if (anchorId && typeof window !== 'undefined') {
+        try {
+          window.location.hash = `#${encodeURIComponent(anchorId)}`
+        } catch {
+          void 0
+        }
+      }
+
+      return true
+    },
+    [onSourceFileSelect, sourceFiles],
+  )
+
+  const handleClickWithWikiLinks = React.useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      try {
+        const target = event.target as Element | null
+        const anchor = target ? target.closest('a') : null
+        const href = anchor?.getAttribute('href') || ''
+        if (href && href.startsWith('#') && handleWikiLinkNavigate(href)) {
+          event.preventDefault()
+          event.stopPropagation()
+          return
+        }
+      } catch {
+        void 0
+      }
+      onClick(event)
+    },
+    [handleWikiLinkNavigate, onClick],
+  )
 
   const visibleTokens = React.useMemo(() => {
     if (!effectiveCollapsedIds || effectiveCollapsedIds.size === 0) {
@@ -474,8 +553,8 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
       tokens={tokens}
       uiPanelTextFontClass={uiPanelTextFontClass}
       uiPanelKeyValueTextSizeClass={uiPanelKeyValueTextSizeClass}
+      uiPanelMicroLabelTextSizeClass={uiPanelMicroLabelTextSizeClass}
       showSidebar={effectiveShowSidebar}
-      setShowSidebar={handleToggleSidebar}
       onTocSelect={handleTocSelect}
       onTocDoubleClick={onTocDoubleClick}
       onTocReorder={onTocReorder}
@@ -485,13 +564,14 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
       onCollapseAll={onCollapseAll ?? handleCollapseAll}
       sourceFiles={sourceFiles}
       onSourceFileSelect={onSourceFileSelect}
+      sourceFilesPanelIntegration={sourceFilesPanelIntegration}
       sidebarPosition={sidebarPosition}
     >
       <section
         ref={handleScrollRootRef}
         onScroll={onScroll}
         onContextMenu={onContextMenu}
-        onClick={onClick}
+        onClick={handleClickWithWikiLinks}
         onDoubleClick={onDoubleClick}
         onMouseUp={onMouseUp}
         className={[

@@ -14,8 +14,7 @@ import {
 import type { GraphFieldSettingsResolved } from '@/features/graph-fields/graphFields'
 import { FrozenAreaResizeHandle, FROZEN_DATA_COLUMN_LEFT } from './GraphDataTableHeader'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
-import { MonacoTextEditor } from '@/features/monaco/MonacoTextEditor'
-import { useRootThemeMode } from '@/features/panels/views/preview-panel/ui/mermaidConfig'
+import { MarkdownStructuredTextEditor } from '@/features/markdown/ui/MarkdownStructuredTextEditor'
 
 interface BodyCellProps {
   columnKey: GraphDataTableColumnKey
@@ -62,17 +61,17 @@ function CellJsonEditor({
   onSave: (val: Record<string, JSONValue>) => void
 }) {
   const [text, setText] = React.useState(() => JSON.stringify(initialValue ?? {}, null, 2))
-  const themeMode = useRootThemeMode()
   
   return (
-    <div className={`h-32 min-w-[300px] border ${UI_THEME_TOKENS.panel.border} rounded overflow-hidden ${UI_THEME_TOKENS.panel.bg} shadow-lg relative z-10`}>
-      <MonacoTextEditor
+    <section
+      className={`h-32 min-w-[300px] border ${UI_THEME_TOKENS.panel.border} rounded overflow-hidden ${UI_THEME_TOKENS.panel.bg} shadow-lg relative z-10`}
+      aria-label="Cell JSON Editor"
+    >
+      <MarkdownStructuredTextEditor
         value={text}
         onChange={setText}
         language="json"
         uri={`inmemory://cell/editor/${Math.random().toString(36).slice(2)}`}
-        themeMode={themeMode}
-        wordWrap={false}
         className="w-full h-full"
         onBlur={() => {
           const next = parseJsonRecord(text)
@@ -80,7 +79,7 @@ function CellJsonEditor({
           onSave(next)
         }}
       />
-    </div>
+    </section>
   )
 }
 

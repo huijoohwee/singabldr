@@ -8,6 +8,7 @@ type JsonMarkdownMode = JsonToMarkdownMode
 
 type HeaderStatusRowProps = {
   uiPanelKeyValueTextSizeClass: string
+  documentLabel?: string | null
   jsonBackedBadgeTooltip: string
   jsonBackedBadgeLabel: string
   isJsonBacked: boolean
@@ -27,7 +28,7 @@ type HeaderStatusRowProps = {
 
 export function HeaderStatusRow(props: HeaderStatusRowProps) {
   const {
-    uiPanelKeyValueTextSizeClass,
+    documentLabel,
     jsonBackedBadgeTooltip,
     jsonBackedBadgeLabel,
     isJsonBacked,
@@ -45,10 +46,15 @@ export function HeaderStatusRow(props: HeaderStatusRowProps) {
     onClickFrontmatterHint,
   } = props
 
+  const showJsonMode = isJsonBacked && jsonModeEnabled
+
   return (
     <section className="flex items-center gap-3 min-w-0">
       <BookOpen className={`w-4 h-4 shrink-0 ${UI_THEME_TOKENS.text.tertiary}`} strokeWidth={1.5} />
       <div className="min-w-0 truncate flex items-center gap-2">
+        {documentLabel ? (
+          <span className={`min-w-0 truncate ${UI_THEME_TOKENS.text.secondary}`}>{documentLabel}</span>
+        ) : null}
         {isJsonBacked && (
           <Tooltip
             content={jsonBackedBadgeTooltip}
@@ -61,48 +67,44 @@ export function HeaderStatusRow(props: HeaderStatusRowProps) {
           </Tooltip>
         )}
       </div>
-      <div className="flex items-center gap-1">
-        <span className={`text-xs ${UI_THEME_TOKENS.text.tertiary}`}>
-          {jsonModeLabel}
-        </span>
-        <select
-          className={[
-            `border ${UI_THEME_TOKENS.input.border} rounded px-1 py-0.5 text-xs ${UI_THEME_TOKENS.input.bg} ${UI_THEME_TOKENS.input.text}`,
-            'focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500',
-            jsonModeEnabled ? '' : 'opacity-50 cursor-not-allowed',
-          ].join(' ')}
-          disabled={!jsonModeEnabled}
-          value={jsonMarkdownMode}
-          onChange={e => {
-            const next = e.target.value as JsonMarkdownMode
-            const valid =
-              next === 'table' ||
-              next === 'key-value' ||
-              next === 'hierarchical' ||
-              next === 'auto'
-            setJsonMarkdownMode(valid ? next : 'auto')
-          }}
-        >
-          <option value="auto">{jsonModeAutoLabel}</option>
-          <option value="table">{jsonModeTableLabel}</option>
-          <option value="key-value">
-            {jsonModeKeyValueLabel}
-          </option>
-          <option value="hierarchical">
-            {jsonModeHierarchicalLabel}
-          </option>
-        </select>
-        {jsonMarkdownSuggestedMode !== 'auto' && (
-          <span className="text-[10px] text-gray-400 whitespace-nowrap truncate max-w-[180px]">
-            {jsonModeSuggestedPrefix}{' '}
-            {jsonMarkdownSuggestedMode === 'table'
-              ? jsonModeTableLabel
-              : jsonMarkdownSuggestedMode === 'key-value'
-              ? jsonModeKeyValueLabel
-              : jsonModeHierarchicalLabel}
+      {showJsonMode ? (
+        <div className="flex items-center gap-1">
+          <span className={`text-xs ${UI_THEME_TOKENS.text.tertiary}`}>
+            {jsonModeLabel}
           </span>
-        )}
-      </div>
+          <select
+            className={[
+              `border ${UI_THEME_TOKENS.input.border} rounded px-1 py-0.5 text-xs ${UI_THEME_TOKENS.input.bg} ${UI_THEME_TOKENS.input.text}`,
+              'focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500',
+            ].join(' ')}
+            value={jsonMarkdownMode}
+            onChange={e => {
+              const next = e.target.value as JsonMarkdownMode
+              const valid =
+                next === 'table' ||
+                next === 'key-value' ||
+                next === 'hierarchical' ||
+                next === 'auto'
+              setJsonMarkdownMode(valid ? next : 'auto')
+            }}
+          >
+            <option value="auto">{jsonModeAutoLabel}</option>
+            <option value="table">{jsonModeTableLabel}</option>
+            <option value="key-value">{jsonModeKeyValueLabel}</option>
+            <option value="hierarchical">{jsonModeHierarchicalLabel}</option>
+          </select>
+          {jsonMarkdownSuggestedMode !== 'auto' && (
+            <span className="text-[10px] text-gray-400 whitespace-nowrap truncate max-w-[180px]">
+              {jsonModeSuggestedPrefix}{' '}
+              {jsonMarkdownSuggestedMode === 'table'
+                ? jsonModeTableLabel
+                : jsonMarkdownSuggestedMode === 'key-value'
+                ? jsonModeKeyValueLabel
+                : jsonModeHierarchicalLabel}
+            </span>
+          )}
+        </div>
+      ) : null}
       {hasFrontmatterMermaid && onClickFrontmatterHint && (
         <button
           type="button"
