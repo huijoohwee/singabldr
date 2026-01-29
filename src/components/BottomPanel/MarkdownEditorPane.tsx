@@ -13,6 +13,7 @@ type MarkdownEditorPaneProps = {
   setMarkdownDocument: (name: string | null, text: string) => void
   onShowOnCanvas: (startLine: number, endLine: number) => void
   onShowInViewer: (line: number) => void
+  onScrollViewerToLine?: (line: number) => void
   onShowInPresentation: (line: number) => void
   onShowInSlidesGallery: (line: number) => void
   onShowInGraphDataTable: (line: number) => void
@@ -32,6 +33,7 @@ export function MarkdownEditorPane(props: MarkdownEditorPaneProps) {
     setMarkdownDocument,
     onShowOnCanvas,
     onShowInViewer,
+    onScrollViewerToLine,
     onShowInPresentation,
     onShowInSlidesGallery,
     onShowInGraphDataTable,
@@ -56,6 +58,22 @@ export function MarkdownEditorPane(props: MarkdownEditorPaneProps) {
     }
     return line
   }, [])
+
+  const handleEditorDoubleClickLine = React.useCallback(
+    (line: number) => {
+      if (line <= 0) return
+      const lines = String(markdownText || '').split('\n')
+      let idx = Math.min(Math.max(line - 1, 0), Math.max(lines.length - 1, 0))
+      while (idx > 0 && String(lines[idx - 1] || '').trim() !== '') idx -= 1
+      const blockStartLine = idx + 1
+      if (onScrollViewerToLine) {
+        onScrollViewerToLine(blockStartLine)
+        return
+      }
+      onShowInViewer(blockStartLine)
+    },
+    [markdownText, onScrollViewerToLine, onShowInViewer],
+  )
 
   React.useEffect(() => {
     if (!selectionToolbar) return
@@ -127,6 +145,7 @@ export function MarkdownEditorPane(props: MarkdownEditorPaneProps) {
         }}
         onContextMenuSelection={handleEditorSelection}
         onContextMenu={handleEditorContextMenu}
+        onDoubleClickLine={handleEditorDoubleClickLine}
         flashLine={flashLine}
       />
       {selectionToolbar && (

@@ -51,6 +51,7 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
   const markdownDocumentSourceUrl = useGraphStore(s => s.markdownDocumentSourceUrl)
   const jsonSourceDocumentText = useGraphStore(s => s.jsonSourceDocumentText)
   const setMarkdownDocument = useGraphStore(s => s.setMarkdownDocument)
+  const applyMarkdownDocumentToGraph = useGraphStore(s => s.applyMarkdownDocumentToGraph)
   const setMarkdownDocumentSourceUrl = useGraphStore(s => s.setMarkdownDocumentSourceUrl)
   const selectNode = useGraphStore(s => s.selectNode)
   const selectEdge = useGraphStore(s => s.selectEdge)
@@ -84,6 +85,7 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
     isLoading,
     loadError,
     previewBasePath,
+    setActiveDocumentPath,
   } = useBottomPanelMarkdownModel({
     graphData,
     schema,
@@ -116,8 +118,10 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
       }
       setMarkdownDocument(file.name, resolvedText)
       setMarkdownText(resolvedText)
+      setActiveDocumentPath(file.name)
       setMarkdownDocumentSourceUrl(file.source?.kind === 'url' ? String(file.source?.url || '').trim() || null : null)
       setBottomPanelCurationView?.('markdown')
+      void applyMarkdownDocumentToGraph(file.name, resolvedText, { force: true })
     }
 
     if (file.source?.kind === 'local') {
@@ -135,7 +139,7 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
     }
 
     applyTextToView(file.text)
-  }, [pushUiToast, setBottomPanelCurationView, setJsonSourceDocument, setMarkdownDocument, setMarkdownDocumentSourceUrl, setMarkdownText, sourceFiles, updateSourceFile])
+  }, [applyMarkdownDocumentToGraph, pushUiToast, setActiveDocumentPath, setBottomPanelCurationView, setJsonSourceDocument, setMarkdownDocument, setMarkdownDocumentSourceUrl, setMarkdownText, sourceFiles, updateSourceFile])
 
   const mappedSourceFiles = React.useMemo(() => {
     return (sourceFiles || [])

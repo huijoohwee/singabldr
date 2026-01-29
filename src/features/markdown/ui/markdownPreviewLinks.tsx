@@ -149,6 +149,16 @@ const sanitizeHtmlClassName = (raw: string): string => {
   return safe
 }
 
+const SAFE_HTML_ID_RE = /^[A-Za-z0-9^][A-Za-z0-9^:._-]*$/
+
+const sanitizeHtmlId = (raw: string): string => {
+  const value = String(raw || '').trim()
+  if (!value) return ''
+  const clipped = value.length > 256 ? value.slice(0, 256) : value
+  if (!SAFE_HTML_ID_RE.test(clipped)) return ''
+  return clipped
+}
+
 export const renderSafeHtmlBlock = (
   html: string,
   opts: {
@@ -172,9 +182,8 @@ export const renderSafeHtmlBlock = (
   if (!raw.includes('<')) return null
   try {
     const parser = new DOMParser()
-    const doc = parser.parseFromString(`<div>${raw}</div>`, 'text/html')
-    const root = doc.body.firstElementChild
-    if (!root) return null
+    const doc = parser.parseFromString(`<body>${raw}</body>`, 'text/html')
+    const root = doc.body
 
     const fragmentOpts = opts.fragmentOptions
     const fragmentEnabled = !!fragmentOpts && !!fragmentOpts.enabled
@@ -290,28 +299,41 @@ export const renderSafeHtmlBlock = (
         const ListTag = (ordered ? 'ol' : 'ul') as 'ol' | 'ul'
         const listClass = ordered ? 'list-decimal' : 'list-disc'
         return (
-          <div key={key} className={['mt-2 mb-2', opts.uiPanelTextFontClass].filter(Boolean).join(' ')}>
+          <section key={key} className={['mt-2 mb-2', opts.uiPanelTextFontClass].filter(Boolean).join(' ')}>
             <ListTag className={[listClass, 'pl-5'].join(' ')}>
               {items.slice(0, visibleCount).map((text, idx) => (
                 <li key={idx}>{text}</li>
               ))}
             </ListTag>
-          </div>
+          </section>
         )
       }
 
       if (tag === 'a') {
         const hrefRaw = el.getAttribute('href') || ''
-        if (!hrefRaw || !isSafeHref(hrefRaw)) return <React.Fragment key={key}>{children}</React.Fragment>
-        const href = resolveHref(hrefRaw, opts.activeDocumentPath)
-        const anchor = buildAnchorAttrs(href)
+        if (hrefRaw && isSafeHref(hrefRaw)) {
+          const href = resolveHref(hrefRaw, opts.activeDocumentPath)
+          const anchor = buildAnchorAttrs(href)
+          return (
+            <a
+              key={key}
+              href={href || undefined}
+              target={anchor.target}
+              rel={anchor.rel}
+              className={anchor.className}
+            >
+              {children}
+            </a>
+          )
+        }
+        const id = sanitizeHtmlId(el.getAttribute('id') || '')
+        if (!id) return <React.Fragment key={key}>{children}</React.Fragment>
         return (
           <a
             key={key}
-            href={href || undefined}
-            target={anchor.target}
-            rel={anchor.rel}
-            className={anchor.className}
+            id={id}
+            className="block h-0 scroll-mt-16"
+            aria-hidden={children.length ? undefined : true}
           >
             {children}
           </a>
@@ -360,7 +382,7 @@ export const renderSafeHtmlBlock = (
         if (!srcRaw || !isSafeHref(srcRaw) || !isSafeMediaSrc(srcRaw)) return <React.Fragment key={key}>{''}</React.Fragment>
         const src = resolveHref(srcRaw, opts.activeDocumentPath)
         return (
-          <div key={key} className={opts.markdownPresentationMode ? 'aspect-video w-full' : 'aspect-video w-full max-w-xl'}>
+          <section key={key} className={opts.markdownPresentationMode ? 'aspect-video w-full' : 'aspect-video w-full max-w-xl'}>
             <iframe
               src={src}
               title={el.getAttribute('title') || 'Embedded content'}
@@ -369,7 +391,7 @@ export const renderSafeHtmlBlock = (
               sandbox="allow-scripts allow-same-origin allow-presentation"
               className="w-full h-full rounded border border-gray-200"
             />
-          </div>
+          </section>
         )
       }
 
@@ -388,9 +410,9 @@ export const renderSafeHtmlBlock = (
 
       if (tag === 'center') {
         return (
-          <div key={key} className="text-center">
+          <section key={key} className="text-center">
             {children}
-          </div>
+          </section>
         )
       }
 
@@ -420,7 +442,7 @@ export const renderSafeHtmlBlock = (
         const safeClass = sanitizeHtmlClassName(el.getAttribute('class') || '')
         if (safeClass) cls.push(safeClass)
         const className = cls.filter(Boolean).join(' ')
-        return <div key={key} className={className || undefined}>{children}</div>
+        return <section key={key} className={className || undefined}>{children}</section>
       }
       if (tag === 'br') {
         return <br key={key} />
@@ -451,9 +473,9 @@ export const renderSafeHtmlBlock = (
     }
 
     return (
-      <div className="space-y-1">
+      <section className="space-y-1">
         {Array.from(root.childNodes).map((n, i) => renderNode(n, i))}
-      </div>
+      </section>
     )
   } catch {
     return null

@@ -18,6 +18,59 @@ import {
   getAttr,
   splitTextIntoTextAndMath,
 } from './markdownPreviewLexUtils'
+import { slugify } from 'grph-shared/markdown/slugify'
+
+const splitTextTokenIntoWikilinks = (raw: string): Token[] => {
+  const text = String(raw || '')
+  if (!text) return []
+  const out: Token[] = []
+  const re = /\[\[([^\]\r\n]+)\]\]/g
+  re.lastIndex = 0
+  let last = 0
+  for (;;) {
+    const m = re.exec(text)
+    if (!m) break
+    const start = m.index
+    const end = start + m[0].length
+    if (start > last) {
+      out.push({ type: 'text', raw: text.slice(last, start), text: text.slice(last, start) })
+    }
+    const inner = String(m[1] || '').trim()
+    if (inner.startsWith('#^')) {
+      const id = inner.slice(2).trim()
+      if (id) {
+        out.push({
+          type: 'link',
+          raw: m[0],
+          href: `#^${id}`,
+          tokens: [{ type: 'text', raw: `^${id}`, text: `^${id}` }],
+        })
+      } else {
+        out.push({ type: 'text', raw: m[0], text: m[0] })
+      }
+    } else if (inner.startsWith('#')) {
+      const heading = inner.slice(1).trim()
+      if (heading) {
+        const id = slugify(heading)
+        out.push({
+          type: 'link',
+          raw: m[0],
+          href: `#${id}`,
+          tokens: [{ type: 'text', raw: heading, text: heading }],
+        })
+      } else {
+        out.push({ type: 'text', raw: m[0], text: m[0] })
+      }
+    } else {
+      out.push({ type: 'text', raw: m[0], text: m[0] })
+    }
+    last = end
+  }
+  if (last < text.length) {
+    out.push({ type: 'text', raw: text.slice(last), text: text.slice(last) })
+  }
+  return out.length ? out : [{ type: 'text', raw: text, text }]
+}
 
 export const buildInlineTokens = (inlineChildren: MdToken[] | undefined): Token[] => {
   const children = Array.isArray(inlineChildren) ? inlineChildren : []
@@ -91,7 +144,13 @@ export const buildInlineTokens = (inlineChildren: MdToken[] | undefined): Token[
     if (t.type === 'text') {
       const pieces = splitTextIntoTextAndMath(t.content)
       for (const piece of pieces) {
-        pushNode(piece)
+        const anyPiece = piece as unknown as { type?: unknown; text?: unknown }
+        if (anyPiece.type === 'text') {
+          const split = splitTextTokenIntoWikilinks(String(anyPiece.text || ''))
+          for (const sub of split) pushNode(sub)
+        } else {
+          pushNode(piece)
+        }
       }
       continue
     }

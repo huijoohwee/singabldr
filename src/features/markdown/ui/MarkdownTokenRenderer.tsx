@@ -6,6 +6,7 @@ import { MarkdownHeadingBlock } from './MarkdownHeadingBlock'
 import { MarkdownTableBlock } from './MarkdownTableBlock'
 import { MarkdownCodeBlock } from './MarkdownCodeBlock'
 import { MarkdownBlockquoteBlock } from './MarkdownBlockquoteBlock'
+import { MarkdownCalloutBlock } from './MarkdownCalloutBlock'
 import { MarkdownListBlock } from './MarkdownListBlock'
 import { MarkdownHtmlBlock } from './MarkdownHtmlBlock'
 import { MarkdownParagraphBlock } from './MarkdownParagraphBlock'
@@ -200,6 +201,22 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
         case 'blockquote':
           return (
             <MarkdownBlockquoteBlock
+              key={key}
+              token={t}
+              highlightClass={highlightClass}
+              highlightStyle={highlightStyle}
+              opts={opts}
+              baseTextClass={baseTextClass}
+              commonBlockClass={commonBlockClass}
+              fragmentsEnabled={!!fragmentsEnabled}
+              fragmentStep={fragmentStep || 0}
+              fragmentClassNames={fragmentClassNames}
+              fragmentTags={fragmentTags}
+            />
+          )
+        case 'callout':
+          return (
+            <MarkdownCalloutBlock
               key={key}
               token={t}
               highlightClass={highlightClass}

@@ -56,6 +56,12 @@ export function useBottomPanelMarkdownModel(args: {
     setActiveDocumentPath(prev => (prev === selectionDocumentPath ? prev : selectionDocumentPath))
   }, [selectionDocumentPath])
 
+  React.useEffect(() => {
+    const name = String(markdownDocumentName || '').trim()
+    if (!name) return
+    setActiveDocumentPath(prev => (prev === name ? prev : name))
+  }, [markdownDocumentName])
+
   const { markdownText, setMarkdownText, isLoading, loadError } = useMarkdownLoader(
     activeDocumentPath,
     importedMarkdownText,

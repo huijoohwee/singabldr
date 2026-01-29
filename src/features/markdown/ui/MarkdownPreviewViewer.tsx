@@ -8,7 +8,7 @@ import {
   getDefaultStickyHeadingTopPx,
   getMarkdownViewerWidthWrapperClassName,
 } from './markdownSectionUtils'
-import { slugify } from '@/features/parsers/markdownJsonLd'
+import { slugify } from 'grph-shared/markdown/slugify'
 import { MarkdownCodeBlock } from './MarkdownCodeBlock'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
@@ -133,6 +133,53 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
     },
     [rootRef],
   )
+
+  React.useEffect(() => {
+    const tryScrollToHash = () => {
+      const hash = typeof window !== 'undefined' ? String(window.location.hash || '') : ''
+      if (!hash || !hash.startsWith('#')) return
+      const id = (() => {
+        const raw = hash.slice(1)
+        try {
+          return decodeURIComponent(raw)
+        } catch {
+          return raw
+        }
+      })()
+      if (!id) return
+      const el = document.getElementById(id)
+      const root = scrollRootRef.current
+      if (!el || !root) return
+      if (!root.contains(el)) return
+      try {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      } catch {
+        try {
+          el.scrollIntoView()
+        } catch {
+          void 0
+        }
+      }
+    }
+
+    tryScrollToHash()
+
+    const onHashChange = () => tryScrollToHash()
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [tokens])
+
+  React.useEffect(() => {
+    const root = scrollRootRef.current
+    if (!root) return
+    const hash = typeof window !== 'undefined' ? String(window.location.hash || '') : ''
+    if (hash && hash.startsWith('#')) return
+    try {
+      root.scrollTop = 0
+    } catch {
+      void 0
+    }
+  }, [activeDocumentPath])
 
   const [localShowSidebar, setLocalShowSidebar] = React.useState<boolean>(() =>
     lsBool(LS_KEYS.markdownSidebarOpen, true),
@@ -399,7 +446,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
       )
     }
 
-    return <div className="mb-8">{blocks}</div>
+    return <section className="mb-8">{blocks}</section>
   }, [
     activeDocumentPath,
     annotateDisplayMode,

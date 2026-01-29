@@ -91,7 +91,7 @@ export function MermaidDiagram({
   overlayPortalTarget?: HTMLElement | null
   variant?: 'default' | 'codeblock'
 }) {
-  const containerRef = React.useRef<HTMLDivElement | null>(null)
+  const containerRef = React.useRef<HTMLElement | null>(null)
   const id = React.useId().replace(/[^a-zA-Z0-9_-]/g, '_')
   const [error, setError] = React.useState<string | null>(null)
   const [svg, setSvg] = React.useState('')
@@ -185,7 +185,17 @@ export function MermaidDiagram({
             : 'mt-3 mb-3 p-3 rounded border border-gray-200 bg-white overflow-auto',
           highlightClass,
         ].filter(Boolean).join(' ')}
-        onClick={() => {
+        onClick={event => {
+          try {
+            const target = event.target as Element | null
+            if (target) {
+              const anchor = target.closest('a')
+              const href = anchor?.getAttribute('href') || anchor?.getAttribute('xlink:href') || ''
+              if (href.trim().startsWith('#')) return
+            }
+          } catch {
+            void 0
+          }
           if (!svg) return
           if (overlayScope === 'container') {
             setIsFullscreenOpen(true)
@@ -212,7 +222,7 @@ export function MermaidDiagram({
         role="figure"
         aria-label="Mermaid diagram"
       >
-        <div ref={containerRef} className="mermaid-container w-full h-full flex items-center justify-center" />
+        <section ref={containerRef} className="mermaid-container w-full h-full flex items-center justify-center" />
         <figcaption className="sr-only">Mermaid diagram visualization</figcaption>
       </figure>
       {overlayScope === 'container' && (
@@ -228,7 +238,7 @@ export function MermaidDiagram({
             getContentSize={() => getSvgSize(svg)}
             fitOnOpen
           >
-            <div dangerouslySetInnerHTML={{ __html: svg }} />
+            <section dangerouslySetInnerHTML={{ __html: svg }} />
           </ZoomPanViewport>
         </PreviewOverlay>
       )}

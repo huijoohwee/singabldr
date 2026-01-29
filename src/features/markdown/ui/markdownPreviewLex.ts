@@ -6,6 +6,7 @@ import markdownItMark from 'markdown-it-mark'
 import markdownItAnchor from 'markdown-it-anchor'
 import { parseMarkdownFrontmatter, splitMarkdownLines, type MarkdownFrontmatter } from '@/lib/markdown'
 import { hashText } from '@/features/parsers/hash'
+import { slugify } from 'grph-shared/markdown/slugify'
 import {
   MdToken,
   TokenWithLines,
@@ -29,6 +30,7 @@ const md = new MarkdownIt({
   .use(markdownItMark)
   .use(markdownItAnchor, {
     permalink: false,
+    slugify: (s: string) => slugify(s),
   })
 
 export const lexMarkdown = (

@@ -8,6 +8,8 @@ type MarkdownBlockContainerProps = {
   startLine: number
   endLine?: number
   id?: string
+  defaultOpen?: boolean
+  open?: boolean
   children: React.ReactNode
 }
 

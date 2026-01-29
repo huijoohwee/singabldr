@@ -484,6 +484,11 @@ export function BottomPanelMarkdownSectionView(
                 })
               })
             }}
+            onScrollViewerToLine={(line) => {
+              const viewer = viewerRef.current
+              if (!viewer) return
+              scrollToLineInViewer(viewer, line)
+            }}
             onShowInPresentation={(line) => {
               setMarkdownLayoutMode('presentation')
               setMarkdownPresentationMode(false)

@@ -1,4 +1,4 @@
-import { slugify } from '@/features/parsers/markdownJsonLd'
+import { slugify } from 'grph-shared/markdown/slugify'
 import { splitMarkdownLines } from '@/lib/markdown'
 import type { TokenWithLines } from './markdownPreviewLex'
 import {

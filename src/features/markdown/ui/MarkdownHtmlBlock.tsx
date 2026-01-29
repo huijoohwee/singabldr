@@ -136,6 +136,28 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
   }
 
   // Safe HTML or Raw Code
+  if (/^<a\b[^>]*>\s*<\/a>$/i.test(html) && !extractAttr(html, 'href')) {
+    const idRaw = extractAttr(html, 'id')
+    const id = String(idRaw || '').trim()
+    const safe = id && /^[A-Za-z0-9^][A-Za-z0-9^:._-]{0,255}$/.test(id) ? id : ''
+    if (safe) {
+      return (
+        <MarkdownBlockContainer
+          as="a"
+          className="block h-0 scroll-mt-16"
+          highlightClass={highlightClass}
+          highlightStyle={highlightStyle}
+          startLine={t.startLine}
+          endLine={t.endLine}
+          id={safe}
+          aria-hidden
+        >
+          {''}
+        </MarkdownBlockContainer>
+      )
+    }
+  }
+
   const safeHtml = renderSafeHtmlBlock(html, {
     activeDocumentPath: opts.activeDocumentPath,
     uiPanelTextFontClass: opts.uiPanelTextFontClass,

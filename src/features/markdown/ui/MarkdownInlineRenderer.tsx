@@ -21,6 +21,8 @@ import { applyMediaProxySrc, isAbsoluteWebUrl, isSafeHref, resolveHref, buildAnc
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import type { InlineRenderOpts } from './MarkdownRendererTypes'
 
+const SAFE_HTML_ID_RE = /^[A-Za-z0-9^][A-Za-z0-9^:._-]{0,255}$/
+
 const splitPlainUrls = (text: string): Array<{ kind: 'text' | 'url'; value: string }> => {
   const raw = String(text || '')
   if (!raw) return [{ kind: 'text', value: '' }]
@@ -288,6 +290,30 @@ export const renderInlineTokens = (tokens: Token[] | undefined, opts: InlineRend
                 {text}
               </span>
             )
+          }
+          if (tag === 'a') {
+            const hrefRaw = String(el.getAttribute('href') || el.getAttribute('xlink:href') || '').trim()
+            if (hrefRaw && isSafeHref(hrefRaw)) {
+              const href = resolveHref(hrefRaw, activeDocumentPath)
+              const anchor = buildAnchorAttrs(href)
+              const text = el.textContent || href
+              return (
+                <a
+                  key={key}
+                  href={href || undefined}
+                  target={anchor.target}
+                  rel={anchor.rel}
+                  className={anchor.className}
+                >
+                  {text}
+                </a>
+              )
+            }
+            const idRaw = String(el.getAttribute('id') || '').trim()
+            if (idRaw && SAFE_HTML_ID_RE.test(idRaw)) {
+              return <a key={key} id={idRaw} className="block h-0 scroll-mt-16" aria-hidden />
+            }
+            return <React.Fragment key={key}>{raw}</React.Fragment>
           }
           if (tag === 'br') {
             return <br key={key} />

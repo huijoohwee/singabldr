@@ -3,7 +3,7 @@ import { MarkdownTableOfContents } from '@/features/markdown/ui/MarkdownTableOfC
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import { UI_COPY } from '@/lib/config'
 import type { TokenWithLines } from './markdownPreviewLex'
-import { slugify } from '@/features/parsers/markdownJsonLd'
+import { slugify } from 'grph-shared/markdown/slugify'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { getIconSizeClass } from '@/lib/ui'
 import { applyComposedGraphFromSourceFiles } from '@/features/source-files/applyComposedGraphFromSourceFiles'

@@ -131,6 +131,15 @@ export type BlockquoteToken = GenericToken & {
   tokens?: Token[]
 }
 
+export type CalloutToken = GenericToken & {
+  type: 'callout'
+  calloutType: string
+  title: string
+  foldable: boolean
+  collapsed: boolean
+  tokens?: Token[]
+}
+
 export type HtmlToken = GenericToken & {
   type: 'html'
   text: string
@@ -171,6 +180,7 @@ export type Token =
   | TableToken
   | ListToken
   | BlockquoteToken
+  | CalloutToken
   | HtmlToken
   | HrToken
   | SpaceToken
@@ -195,5 +205,6 @@ export type TokensHeading = HeadingToken
 export type TokensTable = TableToken
 export type TokensList = ListToken
 export type TokensBlockquote = BlockquoteToken
+export type TokensCallout = CalloutToken
 export type TokensHTML = HtmlToken
 export type TokensHr = HrToken

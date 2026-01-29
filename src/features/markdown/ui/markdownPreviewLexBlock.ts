@@ -11,6 +11,7 @@ import type {
   TokensList,
   TokensTable,
   TokensFootnoteBlock,
+  TokensCallout,
 } from './MarkdownTokens'
 import {
   MdToken,
@@ -21,6 +22,94 @@ import {
 import {
   buildInlineTokensWithText,
 } from './markdownPreviewLexInline'
+
+const maybeExtractTrailingBlockId = (tokens: Token[], paragraphText: string): { tokens: Token[]; text: string } => {
+  if (!tokens.length) return { tokens, text: paragraphText }
+  const last = tokens[tokens.length - 1] as unknown as { type?: unknown; text?: unknown; raw?: unknown }
+  if (last.type !== 'text') return { tokens, text: paragraphText }
+  const rawText = String(last.text || '')
+  const m = rawText.match(/^(.*?)(?:\s+)?\^([A-Za-z0-9][A-Za-z0-9_-]{0,127})\s*$/)
+  if (!m) return { tokens, text: paragraphText }
+  const before = String(m[1] || '').replace(/\s+$/g, '')
+  const blockId = String(m[2] || '').trim()
+  if (!blockId) return { tokens, text: paragraphText }
+  const anchorId = `^${blockId}`
+
+  const nextTokens = tokens.slice(0, -1)
+  if (before) {
+    const nextText: TokensText = { type: 'text', raw: before, text: before }
+    nextTokens.push(nextText)
+  }
+  const html: TokensHTML = {
+    type: 'html',
+    raw: `<a id="${anchorId}"></a>`,
+    text: `<a id="${anchorId}"></a>`,
+  }
+  nextTokens.push(html)
+  const text = nextTokens
+    .map(tt => (tt as unknown as { text?: unknown }).text)
+    .filter(v => typeof v === 'string')
+    .join('')
+  return { tokens: nextTokens, text }
+}
+
+const maybeConvertBlockquoteToCallout = (args: {
+  raw: string
+  startLine: number
+  endLine: number
+  tokens: TokenWithLines[]
+}): TokenWithLines | null => {
+  const first = args.tokens[0] as unknown as { type?: unknown; text?: unknown; tokens?: Token[] }
+  if (first?.type !== 'paragraph') return null
+  const firstTokens = Array.isArray(first.tokens) ? first.tokens : []
+  let brIndex = -1
+  let firstLineText = ''
+  for (let i = 0; i < firstTokens.length; i += 1) {
+    const tok = firstTokens[i] as unknown as { type?: unknown; text?: unknown }
+    if (tok.type === 'br') {
+      brIndex = i
+      break
+    }
+    if (typeof tok.text === 'string') {
+      firstLineText += tok.text
+    }
+  }
+  const m = firstLineText.match(/^\s*\[!([A-Za-z0-9_-]+)([+-])?\]\s*(.*)$/)
+  if (!m) return null
+  const calloutType = String(m[1] || '').trim().toLowerCase()
+  if (!calloutType) return null
+  const foldMarker = String(m[2] || '').trim()
+  const foldable = foldMarker === '+' || foldMarker === '-'
+  const collapsed = foldMarker === '-'
+  const titleRaw = String(m[3] || '').trim()
+  const title = titleRaw || calloutType.slice(0, 1).toUpperCase() + calloutType.slice(1)
+
+  const remainderTokens = brIndex >= 0 ? firstTokens.slice(brIndex + 1) : []
+  const remainderText = remainderTokens
+    .map(t => (t as unknown as { text?: unknown }).text)
+    .filter(v => typeof v === 'string')
+    .join('')
+  const remainderParagraph: Token | null = remainderTokens.length
+    ? ({ type: 'paragraph', raw: remainderText, text: remainderText, tokens: remainderTokens } as unknown as Token)
+    : null
+
+  const content = args.tokens.slice(1).map(t => {
+    const { startLine, endLine, ...rest } = t as unknown as { startLine?: number; endLine?: number }
+    return rest as unknown as Token
+  })
+  const contentWithRemainder = remainderParagraph ? [remainderParagraph, ...content] : content
+
+  const callout: TokensCallout = {
+    type: 'callout',
+    raw: args.raw,
+    calloutType,
+    title,
+    foldable,
+    collapsed,
+    tokens: contentWithRemainder,
+  }
+  return Object.assign({}, callout, { startLine: args.startLine, endLine: args.endLine }) as TokenWithLines
+}
 
 export const buildBlockTokens = (mdTokens: MdToken[], lineOffset: number, srcLines: string[]): TokenWithLines[] => {
   const out: TokenWithLines[] = []
@@ -52,7 +141,8 @@ export const buildBlockTokens = (mdTokens: MdToken[], lineOffset: number, srcLin
       const inlineTok = mdTokens[i + 1]
       const closeTok = mdTokens[i + 2]
       const inlineChildren = inlineTok && inlineTok.type === 'inline' ? inlineTok.children : undefined
-      const { tokens: inlineTokens, text } = buildInlineTokensWithText(inlineChildren)
+      const { tokens: inlineTokensRaw, text: textRaw } = buildInlineTokensWithText(inlineChildren)
+      const { tokens: inlineTokens, text } = maybeExtractTrailingBlockId(inlineTokensRaw, textRaw)
       const { startLine, endLine } = mapLines(t, lineOffset)
       const map = t.map || [0, 0]
       const raw = srcLines.slice(map[0], map[1]).join('\n')
@@ -123,12 +213,17 @@ export const buildBlockTokens = (mdTokens: MdToken[], lineOffset: number, srcLin
       }
       const innerTokens = mdTokens.slice(i + 1, j)
       const tokens = buildBlockTokens(innerTokens, lineOffset, srcLines)
-      const bq: TokensBlockquote = {
-        type: 'blockquote',
-        raw,
-        tokens,
+      const callout = maybeConvertBlockquoteToCallout({ raw, startLine, endLine, tokens })
+      if (callout) {
+        out.push(callout)
+      } else {
+        const bq: TokensBlockquote = {
+          type: 'blockquote',
+          raw,
+          tokens,
+        }
+        out.push(Object.assign({}, bq, { startLine, endLine }) as TokenWithLines)
       }
-      out.push(Object.assign({}, bq, { startLine, endLine }) as TokenWithLines)
       i = j + 1
       continue
     }
