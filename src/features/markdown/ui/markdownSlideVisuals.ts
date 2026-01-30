@@ -20,6 +20,7 @@ export type SlideVisualMeta = {
 export const normalizeThemeStyle = (raw: string): 'default' | 'academic' => {
   const t = raw.trim().toLowerCase()
   if (t === 'academic') return 'academic'
+  if (t === 'neversink') return 'academic'
   return 'default'
 }
 

@@ -8,6 +8,7 @@ import { MermaidDiagram } from '@/features/panels/views/preview-panel/ui/Mermaid
 import { parseAnnotatedCode, type AnnotatedCodeRow } from './markdownAnnotatedCode'
 import { mergeMermaidInitConfig, splitMermaidBlockFrontmatter } from './mermaidBlockFrontmatter'
 import { splitMermaidIntoDiagrams } from 'grph-shared/markdown/mermaidBlocks'
+import { isMermaidCodeFenceLang } from 'grph-shared/markdown/mermaidInput'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { getIconSizeClass } from '@/lib/ui'
@@ -77,7 +78,7 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
   const codeText = String((c as { text?: unknown }).text ?? '')
   const meta = parseCodeInfoMeta(c)
   const lang = String(meta.lang || '').trim().toLowerCase()
-  const isMermaidLang = lang === 'mermaid' || lang === 'mmd'
+  const isMermaidLang = isMermaidCodeFenceLang(lang)
   const isHtmlLang = lang === 'html' || lang === 'htm' || lang === 'svg'
 
   const highlightLines = React.useMemo(() => {
@@ -138,7 +139,7 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
   }, [codeText, isMermaidLang])
 
   const defaultMode: AnnotateDisplayMode = annotateDisplayMode ?? 'inline'
-  const baseMode: AnnotateDisplayMode = isGeoJsonRenderable ? 'render' : defaultMode
+  const baseMode: AnnotateDisplayMode = isGeoJsonRenderable || isMermaidLang ? 'render' : defaultMode
   const [localMode, setLocalMode] = React.useState<AnnotateDisplayMode>(() => baseMode)
   const [localOverride, setLocalOverride] = React.useState(false)
 

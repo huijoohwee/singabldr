@@ -7,6 +7,7 @@ import markdownItAnchor from 'markdown-it-anchor'
 import { parseMarkdownFrontmatter, splitMarkdownLines, type MarkdownFrontmatter } from '@/lib/markdown'
 import { hashText } from '@/features/parsers/hash'
 import { slugify } from 'grph-shared/markdown/slugify'
+import { normalizeMarkdownWikiLinksAndBlockIds } from 'grph-shared/markdown/wikiLinks'
 import {
   MdToken,
   TokenWithLines,
@@ -52,7 +53,8 @@ export const lexMarkdownContent = (
   markdownText: string,
   lineOffset: number,
 ): { tokens: TokenWithLines[] } => {
-  const content = normalizeVClicksHtmlBlocks(String(markdownText || ''))
+  const base = normalizeVClicksHtmlBlocks(String(markdownText || ''))
+  const content = normalizeMarkdownWikiLinksAndBlockIds(base)
   const srcLines = splitMarkdownLines(content)
   const mdTokens = md.parse(content, {}) as unknown as MdToken[]
   const tokens = buildBlockTokens(mdTokens, lineOffset, srcLines)

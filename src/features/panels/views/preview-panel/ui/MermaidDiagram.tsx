@@ -23,11 +23,19 @@ const isMermaidApi = (val: unknown): val is MermaidApi => {
   return typeof v.initialize === 'function' && typeof v.render === 'function'
 }
 
+const getTestMermaidApi = (): MermaidApi | null => {
+  const anyGlobal = globalThis as unknown as { __KG_TEST_MERMAID_API__?: unknown }
+  const candidate = anyGlobal.__KG_TEST_MERMAID_API__
+  return isMermaidApi(candidate) ? candidate : null
+}
+
 
 let mermaidModulePromise: Promise<typeof import('mermaid')> | null = null
 let lastMermaidInitKey = ''
 
 const loadMermaidModule = async (): Promise<MermaidApi> => {
+  const stub = getTestMermaidApi()
+  if (stub) return stub
   if (!mermaidModulePromise) mermaidModulePromise = import('mermaid')
   const mod = await mermaidModulePromise
   const candidate: unknown = (mod as unknown as { default?: unknown }).default ?? mod

@@ -130,6 +130,19 @@ export const renderInlineTokens = (tokens: Token[] | undefined, opts: InlineRend
       const link = t as unknown as TokensLink
       const href = isSafeHref(link.href) ? resolveHref(link.href, activeDocumentPath) : ''
       const anchor = buildAnchorAttrs(href)
+      const rawHashHref = (() => {
+        if (!href.startsWith('#')) return href
+        const raw = href.slice(1)
+        const decoded = (() => {
+          try {
+            return decodeURIComponent(raw)
+          } catch {
+            return raw
+          }
+        })()
+        return decoded.startsWith('^') ? `#${decoded}` : href
+      })()
+      const enforceRawHashCaretHref = rawHashHref.startsWith('#^')
       return (
         <a
           key={key}
@@ -137,6 +150,18 @@ export const renderInlineTokens = (tokens: Token[] | undefined, opts: InlineRend
           target={anchor.target}
           rel={anchor.rel}
           className={anchor.className}
+          ref={
+            enforceRawHashCaretHref
+              ? (el) => {
+                  if (!el) return
+                  try {
+                    el.setAttribute('href', rawHashHref)
+                  } catch {
+                    void 0
+                  }
+                }
+              : undefined
+          }
         >
           {renderTokens(link.tokens, true)}
         </a>
