@@ -16,6 +16,7 @@ import type { RenderOpts } from './MarkdownRendererTypes'
 import { MarkdownBlockContainer } from './MarkdownBlockContainer'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { getIconSizeClass } from '@/lib/ui'
+import { UI_COPY } from '@/lib/config'
 import {
   MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS,
   MARKDOWN_BLOCK_GUTTER_PADDING_RIGHT_CLASS,
@@ -153,8 +154,8 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
             onDragEnd={dnd.handleDragEnd}
             iconSizeClass={iconSizeClass}
             iconStrokeWidth={uiIconStrokeWidth}
-            labelReorder="Reorder line"
-            labelInsert="Add line"
+            labelReorder={UI_COPY.markdownBlockReorderLineLabel}
+            labelInsert={UI_COPY.markdownBlockInsertLineLabel}
           />
         </>
       )}

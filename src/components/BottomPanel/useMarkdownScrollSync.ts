@@ -318,6 +318,7 @@ export function useMarkdownScrollSync(config: MarkdownScrollSyncConfig) {
     let readyRafId: number | null = null
     let scrollSub: { dispose: () => void } | null = null
     let layoutSub: { dispose: () => void } | null = null
+    let attachAttempts = 0
 
     const onWindowResize = () => syncViewerFromEditor()
     window.addEventListener('resize', onWindowResize)
@@ -325,6 +326,8 @@ export function useMarkdownScrollSync(config: MarkdownScrollSyncConfig) {
     const attach = () => {
       const handle = editorTextAreaRef.current
       if (!handle) {
+        attachAttempts += 1
+        if (attachAttempts > 240) return
         readyRafId = rafFn(() => attach())
         return
       }

@@ -9,6 +9,7 @@ import { ChevronDown, Link2 } from 'lucide-react'
 import { slugify } from 'grph-shared/markdown/slugify'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { getIconSizeClass } from '@/lib/ui'
+import { UI_COPY } from '@/lib/config'
 import { getStickyHeadingCascadeOffsets } from './markdownSectionUtils'
 import { getMarkdownHeadingTextSizeClass } from '@/features/markdown/ui/markdownTypography'
 import {
@@ -205,7 +206,7 @@ export const MarkdownHeadingBlock = React.memo(function MarkdownHeadingBlock({
               iconSizeClass={iconSizeClass}
               iconStrokeWidth={uiIconStrokeWidth}
               labelReorder="Reorder section"
-              labelInsert="Add line"
+              labelInsert={UI_COPY.markdownBlockInsertLineLabel}
             />
           </>
         )}

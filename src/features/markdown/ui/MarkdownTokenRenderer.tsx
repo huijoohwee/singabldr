@@ -241,6 +241,9 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
               opts={opts}
               wrapClass={markdownWordWrap ? 'whitespace-pre-wrap break-words' : ''}
               fragmentStep={fragmentStep}
+              fragmentsEnabled={!!fragmentsEnabled}
+              fragmentClassNames={fragmentClassNames}
+              fragmentTags={fragmentTags}
             />
           )
         case 'table':

@@ -268,6 +268,23 @@ export function MermaidDiagram({
   }
 
   const handleClick = (event: React.MouseEvent) => {
+    try {
+      const target = event.target as Element | null
+      if (target) {
+        const anchor = target.closest('a')
+        const href = anchor?.getAttribute('href') || anchor?.getAttribute('xlink:href') || ''
+        if (href.trim().startsWith('#')) {
+          event.preventDefault()
+          event.stopPropagation()
+          return
+        }
+      }
+    } catch {
+      void 0
+    }
+  }
+
+  const handleDoubleClick = (event: React.MouseEvent) => {
     if (didDragRef.current) {
       didDragRef.current = false
       return
@@ -286,8 +303,8 @@ export function MermaidDiagram({
     } catch {
       void 0
     }
-    if (!svg) return
     if (overlayScope === 'container') {
+      if (!svg) return
       setIsFullscreenOpen(true)
       return
     }
@@ -337,6 +354,7 @@ export function MermaidDiagram({
           highlightClass,
         ].filter(Boolean).join(' ')}
         onClick={handleClick}
+        onDoubleClick={handleDoubleClick}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}

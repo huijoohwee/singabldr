@@ -206,7 +206,7 @@ export const renderSafeHtmlBlock = (
       let isFragmentClass = false
       let shouldUnwrapAfterFragmentGate = false
       if (fragmentEnabled) {
-        const tagMatch = fragmentTags.some(name => name.toLowerCase() === tag)
+        const tagMatch = tag !== 'v-clicks' && fragmentTags.some(name => name.toLowerCase() === tag)
         const classMatch =
           fragmentClassNames.length > 0 && (el.classList?.length || 0) > 0
             ? fragmentClassNames.some(name => el.classList.contains(name))
@@ -379,16 +379,58 @@ export const renderSafeHtmlBlock = (
 
       if (tag === 'iframe') {
         const srcRaw = el.getAttribute('src') || ''
-        if (!srcRaw || !isSafeHref(srcRaw) || !isSafeMediaSrc(srcRaw)) return <React.Fragment key={key}>{''}</React.Fragment>
-        const src = resolveHref(srcRaw, opts.activeDocumentPath)
+        if (srcRaw && isSafeHref(srcRaw) && isSafeMediaSrc(srcRaw)) {
+          const src = resolveHref(srcRaw, opts.activeDocumentPath)
+          return (
+            <section key={key} className={opts.markdownPresentationMode ? 'aspect-video w-full' : 'aspect-video w-full max-w-xl'}>
+              <iframe
+                src={src}
+                title={el.getAttribute('title') || 'Embedded content'}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                sandbox="allow-scripts allow-same-origin allow-presentation"
+                className="w-full h-full rounded border border-gray-200"
+              />
+            </section>
+          )
+        }
+
+        const srcDocRaw = el.getAttribute('srcdoc') || ''
+        const srcDoc = String(srcDocRaw || '').trim()
+        if (!srcDoc) return <React.Fragment key={key}>{''}</React.Fragment>
+
+        const sanitizedSrcDoc = (() => {
+          const clipped = srcDoc.length > 50_000 ? srcDoc.slice(0, 50_000) : srcDoc
+          try {
+            const parser = new DOMParser()
+            const d = parser.parseFromString(String(clipped || ''), 'text/html')
+            const root = d.documentElement
+            const all = root ? root.querySelectorAll('*') : []
+            for (const node of Array.from(all)) {
+              const tagName = node.tagName.toLowerCase()
+              if (tagName === 'script') {
+                node.remove()
+                continue
+              }
+              for (const name of node.getAttributeNames()) {
+                if (name.toLowerCase().startsWith('on')) node.removeAttribute(name)
+              }
+            }
+            const out = d.documentElement?.outerHTML || clipped
+            return out.length > 50_000 ? out.slice(0, 50_000) : out
+          } catch {
+            return clipped
+          }
+        })()
+
+        const heightClass = opts.markdownPresentationMode ? 'h-[220px]' : 'h-[140px]'
         return (
-          <section key={key} className={opts.markdownPresentationMode ? 'aspect-video w-full' : 'aspect-video w-full max-w-xl'}>
+          <section key={key} className={`w-full ${heightClass}`}>
             <iframe
-              src={src}
               title={el.getAttribute('title') || 'Embedded content'}
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-              sandbox="allow-scripts allow-same-origin allow-presentation"
+              sandbox=""
+              referrerPolicy="no-referrer"
+              srcDoc={sanitizedSrcDoc}
               className="w-full h-full rounded border border-gray-200"
             />
           </section>

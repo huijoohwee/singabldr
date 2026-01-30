@@ -7,6 +7,7 @@ import type { RenderOpts } from './MarkdownRendererTypes'
 import { MarkdownBlockContainer } from './MarkdownBlockContainer'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { getIconSizeClass } from '@/lib/ui'
+import { UI_COPY } from '@/lib/config'
 import {
   MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS,
   MARKDOWN_BLOCK_GUTTER_PADDING_RIGHT_CLASS,
@@ -66,6 +67,7 @@ export const MarkdownBlockquoteBlock = React.memo(function MarkdownBlockquoteBlo
   const quoteClassName = [
     'mt-4 mb-4',
     `pl-4 py-2 border-l-4 border-blue-400 dark:border-blue-600 ${UI_THEME_TOKENS.table.rowRelated} rounded-r ${UI_THEME_TOKENS.text.secondary} italic`,
+    'text-left',
     baseTextClass,
     commonBlockClass,
   ]
@@ -133,8 +135,8 @@ export const MarkdownBlockquoteBlock = React.memo(function MarkdownBlockquoteBlo
         onDragEnd={dnd.handleDragEnd}
         iconSizeClass={iconSizeClass}
         iconStrokeWidth={uiIconStrokeWidth}
-        labelReorder="Reorder line"
-        labelInsert="Add line"
+        labelReorder={UI_COPY.markdownBlockReorderLineLabel}
+        labelInsert={UI_COPY.markdownBlockInsertLineLabel}
       />
       <blockquote className={quoteClassName.replace(/^mt-4 mb-4\s+/, '')}>
         <MarkdownTokenRenderer

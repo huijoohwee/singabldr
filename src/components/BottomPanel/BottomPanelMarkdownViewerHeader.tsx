@@ -139,8 +139,6 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
     setFrontmatterModeEnabled(true)
   }, [frontmatterModeEnabled, hasTopFrontmatter, props.annotateDisplayMode, setFrontmatterModeEnabled])
 
-  const editorIconProps = ({ title: props.editorTitle || 'Markdown Editor' } as unknown) as Record<string, unknown>
-
   const formatButtonClassName = React.useMemo(() => {
     const base = 'p-1.5 rounded-sm transition-colors'
     if (isEditing) return `${base} ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`
@@ -148,7 +146,10 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
   }, [isEditing])
 
   return (
-    <section className={['flex items-center justify-between gap-2', uiPanelKeyValueTextSizeClass, uiPanelTextFontClass].join(' ')}>
+    <section
+      className={['flex items-center justify-between gap-2', uiPanelKeyValueTextSizeClass, uiPanelTextFontClass].join(' ')}
+      title={isEditing ? (props.editorTitle || 'Markdown Editor') : props.viewerTitle}
+    >
       <div className="flex items-center gap-2 min-w-0">
         <div className={`flex items-center gap-1.5 ${UI_THEME_TOKENS.text.secondary} select-none`}>
           {onToggleSidebar && (
@@ -160,7 +161,7 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
               <LayoutPanelTop className="w-3.5 h-3.5 rotate-90" strokeWidth={1.5} />
             </IconButton>
           )}
-          <Edit3 className="w-4 h-4" strokeWidth={1.5} {...(editorIconProps as any)} />
+          <Edit3 className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
         </div>
       </div>
       <nav className="flex items-center gap-1 flex-wrap justify-end" aria-label="Markdown Toolbar">

@@ -30,7 +30,7 @@ export const MediaWrapper = ({
 }: MediaWrapperProps) => {
   const setMarkdownPreviewActiveMediaKey = useGraphStore(s => s.setMarkdownPreviewActiveMediaKey)
 
-  const handleClick = () => {
+  const handleDoubleClick = () => {
     if (opts.previewOverlayScope === 'container') return
     try {
       const key = buildMarkdownPreviewMediaKey(type, startLine, srcRaw)
@@ -54,7 +54,7 @@ export const MediaWrapper = ({
       className={['mt-4 mb-4', highlightClass, className].filter(Boolean).join(' ')}
       data-start-line={startLine}
       data-end-line={endLine || startLine}
-      onClick={handleClick}
+      onDoubleClick={handleDoubleClick}
       style={highlightStyle}
     >
       {children}

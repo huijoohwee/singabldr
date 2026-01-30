@@ -61,6 +61,7 @@ export const MarkdownCalloutBlock = React.memo(function MarkdownCalloutBlock({
   const wrapperClassName = [
     'mt-4 mb-4',
     `pl-4 py-2 border-l-4 ${borderClass} ${UI_THEME_TOKENS.table.rowRelated} rounded-r`,
+    'text-left',
     baseTextClass,
     commonBlockClass,
     gutterEnabled ? MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS : '',

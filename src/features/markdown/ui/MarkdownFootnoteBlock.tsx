@@ -6,6 +6,7 @@ import type { RenderOpts } from './MarkdownRendererTypes'
 import { MarkdownBlockContainer } from './MarkdownBlockContainer'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { getIconSizeClass } from '@/lib/ui'
+import { UI_COPY } from '@/lib/config'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import {
   MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS,
@@ -78,8 +79,8 @@ export const MarkdownFootnoteBlock = React.memo(function MarkdownFootnoteBlock({
             onDragEnd={dnd.handleDragEnd}
             iconSizeClass={iconSizeClass}
             iconStrokeWidth={uiIconStrokeWidth}
-            labelReorder="Reorder line"
-            labelInsert="Add line"
+            labelReorder={UI_COPY.markdownBlockReorderLineLabel}
+            labelInsert={UI_COPY.markdownBlockInsertLineLabel}
           />
         </>
       )}
