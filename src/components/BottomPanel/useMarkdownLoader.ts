@@ -2,6 +2,7 @@ import React from 'react'
 import { buildFsUrlForRelPath } from '@/features/panels/hooks/markdownPipelineActions'
 import { UI_COPY, looksLikeViteDevIndexHtml } from '@/lib/config'
 import { useGraphStore } from '@/hooks/useGraphStore'
+import { shouldPreferImportedMarkdown } from './markdownLoaderUtils'
 
 export function useMarkdownLoader(
   activeDocumentPath: string,
@@ -27,12 +28,11 @@ export function useMarkdownLoader(
     [activeDocumentPath],
   )
   const preferImported = React.useMemo(() => {
-    return (
-      importedText.trim()
-      && importedName.trim()
-      && basePath.trim()
-      && basePath.trim() === importedName.trim()
-    )
+    return shouldPreferImportedMarkdown({
+      activeDocumentPath: basePath,
+      importedMarkdownText: importedText,
+      markdownDocumentName: importedName,
+    })
   }, [basePath, importedName, importedText])
   const allowImportedWhenNoPath = React.useMemo(() => {
     return !activeDocumentPath.trim() && importedText.trim()
@@ -91,7 +91,14 @@ export function useMarkdownLoader(
       } catch (err: unknown) {
         if (cancelled) return
         const message = err instanceof Error ? err.message : ''
-        if (!importedText.trim()) {
+        const canFallbackToImported = shouldPreferImportedMarkdown({
+          activeDocumentPath: basePath,
+          importedMarkdownText: importedText,
+          markdownDocumentName: importedName,
+        })
+        if (canFallbackToImported) {
+          setLocalMarkdownText(importedText)
+        } else if (!importedText.trim()) {
           setLocalMarkdownText('')
         }
         setLoadError(message || UI_COPY.bottomPanelMarkdownLoadFailedError)
