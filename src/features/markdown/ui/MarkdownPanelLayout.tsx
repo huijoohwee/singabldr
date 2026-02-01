@@ -7,6 +7,7 @@ import { slugify } from 'grph-shared/markdown/slugify'
 import { LS_KEYS } from '@/lib/config'
 import { lsInt, lsSetInt } from '@/lib/persistence'
 import { startPointerDrag } from 'grph-shared/dom/pointerDrag'
+import usePersistedBoolean from '@/features/hooks/usePersistedBoolean'
 import {
   MarkdownSourceFilesPanel,
   type MarkdownSourceFilesPanelIntegration,
@@ -15,6 +16,9 @@ import {
 import { MarkdownSidebarFrame } from './MarkdownSidebarFrame'
 import { buildMarkdownSidebarTitleClassName } from './markdownSidebarText'
 import { MarkdownBacklinksPanel } from './MarkdownBacklinksPanel'
+import IconButton from '@/components/IconButton'
+import { FilePlus, FolderOpen, FolderPlus, RefreshCw } from 'lucide-react'
+import { MarkdownSidebarSection } from './MarkdownSidebarSection'
 
 export type MarkdownPanelLayoutProps = {
   children: React.ReactNode
@@ -188,6 +192,19 @@ export function MarkdownPanelLayout(props: MarkdownPanelLayoutProps) {
     textColorClassName: UI_THEME_TOKENS.text.tertiary,
   })
 
+  const [sourceFilesSectionCollapsed, setSourceFilesSectionCollapsed] = usePersistedBoolean(
+    LS_KEYS.markdownExplorerSourceFilesCollapsed,
+    false,
+  )
+  const [outlineSectionCollapsed, setOutlineSectionCollapsed] = usePersistedBoolean(
+    LS_KEYS.markdownExplorerOutlineCollapsed,
+    false,
+  )
+  const [backlinksSectionCollapsed, setBacklinksSectionCollapsed] = usePersistedBoolean(
+    LS_KEYS.markdownExplorerBacklinksCollapsed,
+    false,
+  )
+
   const renderAside = (
     <MarkdownSidebarFrame
       ariaLabel="Markdown sidebar"
@@ -196,7 +213,7 @@ export function MarkdownPanelLayout(props: MarkdownPanelLayoutProps) {
       }`}
       style={showSidebar ? { width: `${Math.max(160, Math.min(560, sidebarWidthPx))}px` } : undefined}
       hideHeader={hideSidebarHeader}
-      title={UI_COPY.markdownPreviewContentsLabel}
+      title={UI_COPY.markdownExplorerLabel || 'Explorer'}
       titleClassName={sidebarFrameTitleClassName}
       headerRight={null}
     >
@@ -204,51 +221,145 @@ export function MarkdownPanelLayout(props: MarkdownPanelLayoutProps) {
         sidebarContent
       ) : (
         <section className="flex-1 flex flex-col min-h-0 overflow-hidden" aria-label="Markdown panel sidebar">
-          <nav className="flex-1 overflow-auto" aria-label="Table of Contents">
+          <nav className="flex-1 overflow-auto" aria-label="Explorer">
             {sourceFilesPanelIntegration ? (
-              <MarkdownSourceFilesPanel
+              <MarkdownSidebarSection
+                ariaLabel={UI_COPY.markdownPreviewSourceFilesLabel}
+                title={sourceFilesPanelIntegration.folderName || UI_COPY.markdownPreviewSourceFilesLabel}
                 uiPanelTextFontClass={uiPanelTextFontClass}
                 uiPanelMicroLabelTextSizeClass={uiPanelMicroLabelTextSizeClass}
                 uiPanelKeyValueTextSizeClass={uiPanelKeyValueTextSizeClass}
-                tokens={tokens}
-                sourceFiles={sourceFilesList}
-                onSourceFileSelect={onSourceFileSelect}
-                onTocSelect={onTocSelect}
-                onTocDoubleClick={onTocDoubleClick}
-                onTocReorder={onTocReorder}
-                allCollapsed={allCollapsed}
-                collapsedIds={collapsedIds}
-                onToggleCollapse={onToggleCollapse}
-                integration={sourceFilesPanelIntegration}
-              />
+                collapsed={sourceFilesSectionCollapsed}
+                onToggleCollapsed={() => setSourceFilesSectionCollapsed(!sourceFilesSectionCollapsed)}
+                menuAriaLabel="Source files actions"
+                menuItems={
+                  <>
+                    <li className="list-none">
+                      <IconButton
+                        title="Open folder"
+                        tooltipContent="Open folder"
+                        showTooltip
+                        onClick={() => void sourceFilesPanelIntegration.onOpenFolder()}
+                      >
+                        <FolderOpen className={sourceFilesPanelIntegration.iconClassName} strokeWidth={1.5} aria-hidden="true" />
+                      </IconButton>
+                    </li>
+                    {sourceFilesPanelIntegration.onRefreshFiles ? (
+                      <li className="list-none">
+                        <IconButton
+                          title="Refresh"
+                          tooltipContent="Refresh"
+                          showTooltip
+                          onClick={() => void sourceFilesPanelIntegration.onRefreshFiles?.()}
+                        >
+                          <RefreshCw className={sourceFilesPanelIntegration.iconClassName} strokeWidth={1.5} aria-hidden="true" />
+                        </IconButton>
+                      </li>
+                    ) : null}
+                    {sourceFilesPanelIntegration.onCreateFolder ? (
+                      <li className="list-none">
+                        <IconButton
+                          title="New folder"
+                          tooltipContent="New folder"
+                          showTooltip
+                          disabled={!sourceFilesPanelIntegration.canWrite}
+                          onClick={() => void sourceFilesPanelIntegration.onCreateFolder?.(null)}
+                        >
+                          <FolderPlus className={sourceFilesPanelIntegration.iconClassName} strokeWidth={1.5} aria-hidden="true" />
+                        </IconButton>
+                      </li>
+                    ) : null}
+                    {sourceFilesPanelIntegration.onCreateFile ? (
+                      <li className="list-none">
+                        <IconButton
+                          title="New file"
+                          tooltipContent="New file"
+                          showTooltip
+                          disabled={!sourceFilesPanelIntegration.canWrite}
+                          onClick={() => sourceFilesPanelIntegration.onCreateFile?.(null)}
+                        >
+                          <FilePlus className={sourceFilesPanelIntegration.iconClassName} strokeWidth={1.5} aria-hidden="true" />
+                        </IconButton>
+                      </li>
+                    ) : null}
+                  </>
+                }
+              >
+                <section
+                  className={[
+                    'px-2 py-1 border-t',
+                    UI_THEME_TOKENS.panel.divider,
+                    UI_THEME_TOKENS.text.tertiary,
+                    uiPanelTextFontClass,
+                    'text-[10px] flex items-center justify-between gap-2',
+                  ].join(' ')}
+                  aria-label="Source files status"
+                >
+                  <span className="truncate overflow-hidden whitespace-nowrap">
+                    {sourceFilesPanelIntegration.folderName
+                      ? sourceFilesPanelIntegration.canWrite
+                        ? 'Writable'
+                        : 'Read-only'
+                      : 'No folder open'}
+                  </span>
+                  {sourceFilesPanelIntegration.accessMode ? (
+                    <span className="truncate overflow-hidden whitespace-nowrap">{sourceFilesPanelIntegration.accessMode}</span>
+                  ) : null}
+                </section>
+                <MarkdownSourceFilesPanel
+                  uiPanelTextFontClass={uiPanelTextFontClass}
+                  sourceFiles={sourceFilesList}
+                  onSourceFileSelect={onSourceFileSelect}
+                  integration={sourceFilesPanelIntegration}
+                />
+              </MarkdownSidebarSection>
+            ) : null}
+
+            {tokens ? (
+              <MarkdownSidebarSection
+                ariaLabel="Outline"
+                title={UI_COPY.markdownExplorerOutlineLabel || 'Outline'}
+                uiPanelTextFontClass={uiPanelTextFontClass}
+                uiPanelMicroLabelTextSizeClass={uiPanelMicroLabelTextSizeClass}
+                uiPanelKeyValueTextSizeClass={uiPanelKeyValueTextSizeClass}
+                collapsed={outlineSectionCollapsed}
+                onToggleCollapsed={() => setOutlineSectionCollapsed(!outlineSectionCollapsed)}
+              >
+                <MarkdownTableOfContents
+                  tokens={tokens}
+                  onSelect={onTocSelect}
+                  onDoubleClick={onTocDoubleClick}
+                  onReorder={onTocReorder}
+                  uiPanelTextFontClass={uiPanelTextFontClass}
+                  uiPanelKeyValueTextSizeClass={'text-sm'}
+                  className="flex-1"
+                  indentBasePx={6}
+                  allCollapsed={allCollapsed}
+                  collapsedIds={collapsedIds}
+                  onToggleCollapse={onToggleCollapse}
+                />
+              </MarkdownSidebarSection>
             ) : null}
 
             {Array.isArray(sourceFiles) && sourceFiles.length > 0 ? (
-              <MarkdownBacklinksPanel
+              <MarkdownSidebarSection
+                ariaLabel="Backlinks"
+                title={UI_COPY.markdownExplorerBacklinksLabel || 'Backlinks'}
                 uiPanelTextFontClass={uiPanelTextFontClass}
                 uiPanelMicroLabelTextSizeClass={uiPanelMicroLabelTextSizeClass}
                 uiPanelKeyValueTextSizeClass={uiPanelKeyValueTextSizeClass}
-                activeDocumentKey={activeSourceFileKey || null}
-                sourceFiles={sourceFiles}
-                onSourceFileSelect={onSourceFileSelect}
-              />
+                collapsed={backlinksSectionCollapsed}
+                onToggleCollapsed={() => setBacklinksSectionCollapsed(!backlinksSectionCollapsed)}
+              >
+                <MarkdownBacklinksPanel
+                  uiPanelTextFontClass={uiPanelTextFontClass}
+                  activeDocumentKey={activeSourceFileKey || null}
+                  sourceFiles={sourceFiles}
+                  onSourceFileSelect={onSourceFileSelect}
+                />
+              </MarkdownSidebarSection>
             ) : null}
 
-            {tokens && (!sourceFiles || sourceFiles.length === 0) ? (
-              <MarkdownTableOfContents
-                tokens={tokens}
-                onSelect={onTocSelect}
-                onDoubleClick={onTocDoubleClick}
-                onReorder={onTocReorder}
-                uiPanelTextFontClass={uiPanelTextFontClass}
-                uiPanelKeyValueTextSizeClass={'text-sm'}
-                className="flex-1"
-                indentBasePx={6}
-                allCollapsed={allCollapsed}
-                collapsedIds={collapsedIds}
-                onToggleCollapse={onToggleCollapse}
-              />
-            ) : null}
             {sidebarAppendContent}
           </nav>
         </section>
@@ -260,7 +371,7 @@ export function MarkdownPanelLayout(props: MarkdownPanelLayoutProps) {
     <section className={`flex flex-1 min-h-0 relative h-full ${className || ''}`}>
       {sidebarPosition === 'left' ? renderAside : null}
       {sidebarPosition === 'left' && showSidebar ? (
-        <div
+        <span
           role="separator"
           aria-orientation="vertical"
           aria-label="Resize sidebar"
@@ -269,12 +380,12 @@ export function MarkdownPanelLayout(props: MarkdownPanelLayoutProps) {
           className={`group relative z-20 flex-shrink-0 self-stretch cursor-col-resize bg-transparent select-none pointer-events-auto touch-none flex items-center border-r ${UI_THEME_TOKENS.panel.border}`}
           style={{ width: '16px' }}
         >
-          <div className={`pointer-events-none mx-auto w-px h-20 rounded-full ${UI_THEME_TOKENS.panel.divider} transition-colors ${UI_THEME_TOKENS.button.hoverBg}`} />
-        </div>
+          <span className={`pointer-events-none mx-auto w-px h-20 rounded-full ${UI_THEME_TOKENS.panel.divider} transition-colors ${UI_THEME_TOKENS.button.hoverBg}`} />
+        </span>
       ) : null}
       <main className="relative z-0 flex-1 flex flex-col min-w-0 overflow-hidden">{children}</main>
       {sidebarPosition === 'right' && showSidebar ? (
-        <div
+        <span
           role="separator"
           aria-orientation="vertical"
           aria-label="Resize sidebar"
@@ -283,8 +394,8 @@ export function MarkdownPanelLayout(props: MarkdownPanelLayoutProps) {
           className={`group relative z-20 flex-shrink-0 self-stretch cursor-col-resize bg-transparent select-none pointer-events-auto touch-none flex items-center border-l ${UI_THEME_TOKENS.panel.border}`}
           style={{ width: '16px' }}
         >
-          <div className={`pointer-events-none mx-auto w-px h-20 rounded-full ${UI_THEME_TOKENS.panel.divider} transition-colors ${UI_THEME_TOKENS.button.hoverBg}`} />
-        </div>
+          <span className={`pointer-events-none mx-auto w-px h-20 rounded-full ${UI_THEME_TOKENS.panel.divider} transition-colors ${UI_THEME_TOKENS.button.hoverBg}`} />
+        </span>
       ) : null}
       {sidebarPosition === 'right' ? renderAside : null}
     </section>

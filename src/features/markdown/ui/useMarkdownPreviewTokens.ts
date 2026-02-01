@@ -34,6 +34,7 @@ export function useMarkdownPreviewLexedMarkdown(
     if (
       storedTokens &&
       storedTokensKey === currentTokensKey &&
+      storedTokensPath === activeDocumentPath &&
       storedTokensMeta != null &&
       storedTokensStartLineOffset != null
     ) {
@@ -54,6 +55,8 @@ export function useMarkdownPreviewLexedMarkdown(
     storedTokensMeta,
     storedTokensStartLineOffset,
     currentTokensKey,
+    storedTokensPath,
+    activeDocumentPath,
   ])
 
   React.useEffect(() => {

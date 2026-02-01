@@ -2,12 +2,9 @@ import React from 'react'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import { UI_COPY } from '@/lib/config'
 import { computeMarkdownBacklinks } from 'grph-shared/markdown/backlinks'
-import { MarkdownSidebarSection } from './MarkdownSidebarSection'
 
 export type MarkdownBacklinksPanelProps = {
   uiPanelTextFontClass: string
-  uiPanelMicroLabelTextSizeClass?: string
-  uiPanelKeyValueTextSizeClass?: string
   activeDocumentKey: string | null
   sourceFiles?: Array<{ id: string; name: string; text?: string | null }>
   onSourceFileSelect?: (id: string) => void
@@ -16,8 +13,6 @@ export type MarkdownBacklinksPanelProps = {
 export function MarkdownBacklinksPanel(props: MarkdownBacklinksPanelProps) {
   const {
     uiPanelTextFontClass,
-    uiPanelMicroLabelTextSizeClass,
-    uiPanelKeyValueTextSizeClass,
     activeDocumentKey,
     sourceFiles,
     onSourceFileSelect,
@@ -46,17 +41,10 @@ export function MarkdownBacklinksPanel(props: MarkdownBacklinksPanelProps) {
   const hasAny = backlinks.length > 0
 
   return (
-    <MarkdownSidebarSection
-      ariaLabel={UI_COPY.markdownPreviewBacklinksLabel}
-      title={UI_COPY.markdownPreviewBacklinksLabel}
-      uiPanelTextFontClass={uiPanelTextFontClass}
-      uiPanelMicroLabelTextSizeClass={uiPanelMicroLabelTextSizeClass}
-      uiPanelKeyValueTextSizeClass={uiPanelKeyValueTextSizeClass}
-    >
-      {hasAny ? (
-        <nav aria-label={UI_COPY.markdownPreviewBacklinksLabel} className="min-h-0">
-          <ul className="flex flex-col" role="list" aria-label={UI_COPY.markdownPreviewBacklinksLabel}>
-            {backlinks.map(b => {
+    hasAny ? (
+      <nav aria-label={UI_COPY.markdownPreviewBacklinksLabel} className="min-h-0">
+        <ul className="flex flex-col" role="list" aria-label={UI_COPY.markdownPreviewBacklinksLabel}>
+          {backlinks.map(b => {
               const rowClassName = [
                 `border-b ${UI_THEME_TOKENS.panel.divider} last:border-b-0 px-2 py-1`,
                 'flex items-center gap-2 min-w-0 overflow-hidden cursor-pointer select-none',
@@ -95,14 +83,13 @@ export function MarkdownBacklinksPanel(props: MarkdownBacklinksPanelProps) {
                   </button>
                 </li>
               )
-            })}
-          </ul>
-        </nav>
-      ) : (
-        <p className={[`px-2 py-2 ${UI_THEME_TOKENS.text.tertiary}`, uiPanelTextFontClass, 'text-xs'].join(' ')}>
-          {UI_COPY.markdownPreviewBacklinksEmptyStateLabel}
-        </p>
-      )}
-    </MarkdownSidebarSection>
+          })}
+        </ul>
+      </nav>
+    ) : (
+      <p className={[`px-2 py-2 ${UI_THEME_TOKENS.text.tertiary}`, uiPanelTextFontClass, 'text-xs'].join(' ')}>
+        {UI_COPY.markdownPreviewBacklinksEmptyStateLabel}
+      </p>
+    )
   )
 }

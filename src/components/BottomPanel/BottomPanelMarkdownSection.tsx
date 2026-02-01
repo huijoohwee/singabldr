@@ -25,6 +25,7 @@ import { useJsonMarkdown } from './hooks/useJsonMarkdown'
 import { useMarkdownPreviewTokens } from '@/features/markdown/ui/useMarkdownPreviewTokens'
 import type { MarkdownGeoDatasetIntegration } from '@/features/markdown/ui/MarkdownRendererTypes'
 import type { MarkdownSourceFilesPanelIntegration } from '@/features/markdown/ui/MarkdownSourceFilesPanel'
+import type { MarkdownSourceFilesIngestIntegration } from '@/features/markdown/ui/MarkdownSourceFilesIngestIntegration'
 import {
   createLocalMarkdownFileFromText,
   readLocalMarkdownFileText,
@@ -39,10 +40,11 @@ type BottomPanelMarkdownSectionProps = {
   setTabStore?: (tab: BottomTab) => void
   geoDatasetIntegration?: MarkdownGeoDatasetIntegration
   sourceFilesPanelIntegration?: MarkdownSourceFilesPanelIntegration
+  sourceFilesIngestIntegration?: MarkdownSourceFilesIngestIntegration
 }
 
 export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProps) {
-  const { setBottomPanelCurationView, geoDatasetIntegration, sourceFilesPanelIntegration } = props
+  const { setBottomPanelCurationView, geoDatasetIntegration, sourceFilesPanelIntegration, sourceFilesIngestIntegration } = props
   
   // Store selectors
   const graphData = useGraphStore(s => s.graphData)
@@ -72,6 +74,7 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
   const pushUiToast = useGraphStore(s => s.pushUiToast)
   const localMarkdownFolderHandle = useGraphStore(s => s.localMarkdownFolderHandle)
   const localMarkdownFolderAccessMode = useGraphStore(s => s.localMarkdownFolderAccessMode)
+  const localMarkdownFolderCacheId = useGraphStore(s => s.localMarkdownFolderCacheId)
   const localMarkdownSelectedFolderPath = useGraphStore(s => s.localMarkdownSelectedFolderPath)
 
   const resolvedThemeMode = useGraphStore(s => s.resolvedThemeMode)
@@ -138,14 +141,21 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
           updateSourceFile(file.id, { text })
           applyTextToView(text)
         } catch {
-          pushUiToast({ id: 'local-file-read-failed', kind: 'error', message: `Failed to read: ${file.name}` })
+          const cached = String(file.text || '').trim()
+          if (cached) {
+            pushUiToast({ id: 'local-file-read-failed-cached', kind: 'warning', message: `Read failed; using cached copy: ${file.name}` })
+            applyTextToView(file.text)
+            return
+          }
+          const hint = localMarkdownFolderHandle || localMarkdownFolderCacheId ? 'Failed to read' : 'Re-open folder to load'
+          pushUiToast({ id: 'local-file-read-failed', kind: 'error', message: `${hint}: ${file.name}` })
         }
       })()
       return
     }
 
     applyTextToView(file.text)
-  }, [applyMarkdownDocumentToGraph, pushUiToast, setActiveDocumentPath, setBottomPanelCurationView, setJsonSourceDocument, setMarkdownDocument, setMarkdownDocumentSourceUrl, setMarkdownText, sourceFiles, updateSourceFile])
+  }, [applyMarkdownDocumentToGraph, localMarkdownFolderCacheId, localMarkdownFolderHandle, pushUiToast, setActiveDocumentPath, setBottomPanelCurationView, setJsonSourceDocument, setMarkdownDocument, setMarkdownDocumentSourceUrl, setMarkdownText, sourceFiles, updateSourceFile])
 
   const mappedSourceFiles = React.useMemo(() => {
     return (sourceFiles || [])
@@ -662,6 +672,7 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
       sourceFiles={mappedSourceFiles}
       onSourceFileSelect={onSourceFileSelect}
       sourceFilesPanelIntegration={sourceFilesPanelIntegration}
+      sourceFilesIngestIntegration={sourceFilesIngestIntegration}
       onSaveRequested={handleSaveActiveLocalMarkdown}
       onSaveAsRequested={handleSaveAsMarkdown}
       geoDatasetIntegration={geoDatasetIntegration}

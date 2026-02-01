@@ -12,9 +12,7 @@ import { slugify } from 'grph-shared/markdown/slugify'
 import { MarkdownCodeBlock } from './MarkdownCodeBlock'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
-import { lsBool, lsSetBool, lsJson, lsSetJson } from '@/lib/persistence'
-import { LS_KEYS, UI_COPY } from '@/lib/config'
-import { parseStringArray } from '@/lib/persistence.parsers'
+import { UI_COPY } from '@/lib/config'
 import { computeMarkdownTocMove } from 'grph-shared/markdown/toc'
 import { computeMarkdownTocReorder } from 'grph-shared/markdown/toc'
 import {
@@ -22,6 +20,7 @@ import {
   parseMarkdownWikiHref,
 } from 'grph-shared/markdown/wikiLinks'
 import type { MarkdownSourceFilesPanelIntegration } from './MarkdownSourceFilesPanel'
+import { useMarkdownExplorerControls } from '@/features/markdown/ui/useMarkdownExplorerControls'
 
 export type MarkdownPreviewViewerProps = {
   rootRef: (el: HTMLDivElement | null) => void
@@ -144,7 +143,9 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
 
   React.useEffect(() => {
     const tryScrollToHash = () => {
-      const hash = typeof window !== 'undefined' ? String(window.location.hash || '') : ''
+      const hash = typeof window !== 'undefined' && (window as unknown as { location?: Location }).location
+        ? String(((window as unknown as { location?: Location }).location as Location).hash || '')
+        : ''
       if (!hash || !hash.startsWith('#')) return
       const id = (() => {
         const raw = hash.slice(1)
@@ -180,7 +181,9 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
   React.useEffect(() => {
     const root = scrollRootRef.current
     if (!root) return
-    const hash = typeof window !== 'undefined' ? String(window.location.hash || '') : ''
+    const hash = typeof window !== 'undefined' && (window as unknown as { location?: Location }).location
+      ? String(((window as unknown as { location?: Location }).location as Location).hash || '')
+      : ''
     if (hash && hash.startsWith('#')) return
     try {
       root.scrollTop = 0
@@ -189,71 +192,15 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
     }
   }, [activeDocumentPath])
 
-  const [localShowSidebar, setLocalShowSidebar] = React.useState<boolean>(() =>
-    lsBool(LS_KEYS.markdownSidebarOpen, true),
-  )
-  const effectiveShowSidebar = showSidebar ?? localShowSidebar
-  const [localCollapsedIds, setLocalCollapsedIds] = React.useState<Set<string>>(
-    () => new Set(lsJson<string[]>(LS_KEYS.markdownCollapsedHeadingIds, [], parseStringArray)),
-  )
-  const effectiveCollapsedIds = collapsedIds ?? localCollapsedIds
-
-  const handleToggleSidebar = React.useCallback(
-    (show: boolean) => {
-      if (onToggleSidebar) {
-        onToggleSidebar(show)
-      } else {
-        setLocalShowSidebar(show)
-        lsSetBool(LS_KEYS.markdownSidebarOpen, show)
-      }
-    },
-    [onToggleSidebar],
-  )
-
-  const handleToggleCollapse = React.useCallback(
-    (id: string) => {
-      if (onToggleCollapse) {
-        onToggleCollapse(id)
-        return
-      }
-      setLocalCollapsedIds(prev => {
-        const next = new Set(prev)
-        if (next.has(id)) next.delete(id)
-        else next.add(id)
-        lsSetJson(LS_KEYS.markdownCollapsedHeadingIds, Array.from(next))
-        return next
-      })
-    },
-    [onToggleCollapse],
-  )
-
-  const allHeadingIds = React.useMemo(() => {
-    const out = new Set<string>()
-    for (const t of tokens) {
-      if (t.type !== 'heading') continue
-      const id = t.id || slugify(t.text || '')
-      if (id) out.add(id)
-    }
-    return out
-  }, [tokens])
-
-  const handleExpandAll = React.useCallback(() => {
-    if (onExpandAll) {
-      onExpandAll()
-      return
-    }
-    setLocalCollapsedIds(new Set())
-    lsSetJson(LS_KEYS.markdownCollapsedHeadingIds, [])
-  }, [onExpandAll])
-
-  const handleCollapseAll = React.useCallback(() => {
-    if (onCollapseAll) {
-      onCollapseAll()
-      return
-    }
-    setLocalCollapsedIds(allHeadingIds)
-    lsSetJson(LS_KEYS.markdownCollapsedHeadingIds, Array.from(allHeadingIds))
-  }, [allHeadingIds, onCollapseAll])
+  const explorerControls = useMarkdownExplorerControls({
+    tokens,
+    showSidebar,
+    onToggleSidebar,
+    collapsedHeadingIds: collapsedIds,
+    onToggleCollapse,
+    onExpandAll,
+    onCollapseAll,
+  })
 
   const handleTocSelect = React.useCallback((id: string) => {
     if (onTocSelect) {
@@ -338,7 +285,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
   )
 
   const visibleTokens = React.useMemo(() => {
-    if (!effectiveCollapsedIds || effectiveCollapsedIds.size === 0) {
+    if (explorerControls.collapsedHeadingIds.size === 0) {
       return tokens
     }
 
@@ -356,7 +303,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
 
         if (skipUntilDepth === null) {
           result.push(t)
-          if (effectiveCollapsedIds.has(id)) {
+          if (explorerControls.collapsedHeadingIds.has(id)) {
             skipUntilDepth = depth
           }
         }
@@ -367,7 +314,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
       }
     }
     return result
-  }, [tokens, effectiveCollapsedIds])
+  }, [tokens, explorerControls.collapsedHeadingIds])
 
   const handleMoveHeadingSection = React.useCallback(
     (id: string, direction: 'up' | 'down') => {
@@ -421,8 +368,8 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
         selectionKind={selectionKind}
         highlightBackgroundColor={effectiveHighlightBackgroundColor}
         highlightUnderlineColor={effectiveHighlightUnderlineColor}
-        collapsedIds={effectiveCollapsedIds}
-        onToggleCollapse={handleToggleCollapse}
+        collapsedIds={explorerControls.collapsedHeadingIds}
+        onToggleCollapse={explorerControls.onToggleCollapse}
         viewerBlockEditingEnabled={!!onTocReorder || !!onInsertLineAfter || !!onReorderLineBlock}
         onMoveHeadingSection={handleMoveHeadingSection}
         onReorderHeadingSection={handleReorderHeadingSection}
@@ -451,8 +398,8 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
       visibleTokens,
       uiPanelMonospaceTextClass,
       uiPanelTextFontClass,
-      effectiveCollapsedIds,
-      handleToggleCollapse,
+      explorerControls.collapsedHeadingIds,
+      explorerControls.onToggleCollapse,
       flashLine,
     ],
   )
@@ -479,8 +426,8 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
       previewOverlayScope,
       previewOverlayPortalTarget,
       codeAnnotations,
-      collapsedIds: effectiveCollapsedIds,
-      onToggleCollapse: handleToggleCollapse,
+      collapsedIds: explorerControls.collapsedHeadingIds,
+      onToggleCollapse: explorerControls.onToggleCollapse,
       geoDatasetIntegration,
     }
 
@@ -530,13 +477,13 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
     activeDocumentPath,
     annotateDisplayMode,
     codeAnnotations,
-    effectiveCollapsedIds,
+    explorerControls.collapsedHeadingIds,
     effectiveStickyHeadingTopPx,
     frontmatterMermaidCode,
     frontmatterModeEnabled,
     frontmatterRawText,
     geoDatasetIntegration,
-    handleToggleCollapse,
+    explorerControls.onToggleCollapse,
     highlightedLineRange,
     markdownWordWrap,
     mermaidFrontmatterConfig,
@@ -554,14 +501,15 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
       uiPanelTextFontClass={uiPanelTextFontClass}
       uiPanelKeyValueTextSizeClass={uiPanelKeyValueTextSizeClass}
       uiPanelMicroLabelTextSizeClass={uiPanelMicroLabelTextSizeClass}
-      showSidebar={effectiveShowSidebar}
+      showSidebar={explorerControls.showSidebar}
       onTocSelect={handleTocSelect}
       onTocDoubleClick={onTocDoubleClick}
       onTocReorder={onTocReorder}
-      collapsedIds={effectiveCollapsedIds}
-      onToggleCollapse={handleToggleCollapse}
-      onExpandAll={onExpandAll ?? handleExpandAll}
-      onCollapseAll={onCollapseAll ?? handleCollapseAll}
+      collapsedIds={explorerControls.collapsedHeadingIds}
+      onToggleCollapse={explorerControls.onToggleCollapse}
+      onExpandAll={explorerControls.onExpandAll}
+      onCollapseAll={explorerControls.onCollapseAll}
+      allCollapsed={explorerControls.allCollapsed}
       sourceFiles={sourceFiles}
       onSourceFileSelect={onSourceFileSelect}
       sourceFilesPanelIntegration={sourceFilesPanelIntegration}

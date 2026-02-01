@@ -1,7 +1,7 @@
 import React from 'react'
 import type { LsStorageKey } from '@/lib/config'
 import { lsJson, lsSetJson } from '@/lib/persistence'
-import { scheduleIdle } from '@/features/panels/utils/idle'
+import { cancelIdle, scheduleIdle } from '@/features/panels/utils/idle'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 
 type ContentSize = { w: number; h: number }
@@ -76,13 +76,7 @@ export default function ZoomPanViewport({
     })
     return () => {
       try {
-        const cancelIdleCallback = (globalThis as unknown as { cancelIdleCallback?: (h: number) => void })
-          .cancelIdleCallback
-        if (typeof cancelIdleCallback === 'function') {
-          cancelIdleCallback(handle as unknown as number)
-        } else {
-           clearTimeout(handle as unknown as number)
-        }
+        cancelIdle(handle as unknown as number)
       } catch {
         void 0
       }

@@ -1,6 +1,7 @@
 import React from 'react'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import { buildMarkdownSidebarTitleClassName } from './markdownSidebarText'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 
 export type MarkdownSidebarSectionProps = {
   ariaLabel: string
@@ -10,6 +11,8 @@ export type MarkdownSidebarSectionProps = {
   uiPanelKeyValueTextSizeClass?: string
   menuAriaLabel?: string
   menuItems?: React.ReactNode
+  collapsed?: boolean
+  onToggleCollapsed?: () => void
   children: React.ReactNode
 }
 
@@ -20,6 +23,10 @@ export function MarkdownSidebarSection(props: MarkdownSidebarSectionProps) {
     uiPanelTextFontClass,
     uiPanelMicroLabelTextSizeClass,
     uiPanelKeyValueTextSizeClass,
+    menuAriaLabel,
+    menuItems,
+    collapsed,
+    onToggleCollapsed,
     children,
   } = props
 
@@ -34,10 +41,32 @@ export function MarkdownSidebarSection(props: MarkdownSidebarSectionProps) {
     <section className={`border-b ${UI_THEME_TOKENS.panel.border}`} aria-label={ariaLabel}>
       <header className={`px-2 py-1 ${UI_THEME_TOKENS.panel.bg}`}>
         <section className="flex items-center justify-between gap-2" aria-label={`${title} header`}>
-          <h3 className={headerLabelClassName}>{title}</h3>
+          {onToggleCollapsed ? (
+            <button
+              type="button"
+              className="min-w-0 flex items-center gap-1.5"
+              onClick={onToggleCollapsed}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? `Expand ${title}` : `Collapse ${title}`}
+            >
+              {collapsed ? (
+                <ChevronRight className="w-3 h-3" strokeWidth={1.5} aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-3 h-3" strokeWidth={1.5} aria-hidden="true" />
+              )}
+              <h3 className={headerLabelClassName}>{title}</h3>
+            </button>
+          ) : (
+            <h3 className={headerLabelClassName}>{title}</h3>
+          )}
+          {menuItems ? (
+            <menu className="flex items-center gap-1" aria-label={menuAriaLabel || `${title} actions`}>
+              {menuItems}
+            </menu>
+          ) : null}
         </section>
       </header>
-      {children}
+      {collapsed ? null : children}
     </section>
   )
 }

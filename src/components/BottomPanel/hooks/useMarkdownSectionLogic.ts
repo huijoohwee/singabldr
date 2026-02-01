@@ -14,9 +14,7 @@ import type { GraphData } from '@/lib/graph/types'
 import { scrollToLineInViewer } from '../markdownScrollUtils'
 import type { MonacoTextEditorHandle } from '@/features/monaco/MonacoTextEditor'
 import type { MarkdownLayoutMode } from '../BottomPanelMarkdownSection'
-import { lsBool, lsSetBool, lsJson, lsSetJson } from '@/lib/persistence'
-import { LS_KEYS } from '@/lib/config'
-import { parseStringArray } from '@/lib/persistence.parsers'
+import { useMarkdownExplorerControls } from '@/features/markdown/ui/useMarkdownExplorerControls'
 
 type UseMarkdownSectionLogicProps = {
   markdownText: string
@@ -55,12 +53,6 @@ export function useMarkdownSectionLogic(props: UseMarkdownSectionLogicProps) {
     providedTokens,
   } = props
 
-  const [showSidebar, setShowSidebar] = React.useState<boolean>(() =>
-    lsBool(LS_KEYS.markdownSidebarOpen, true),
-  )
-  const [collapsedIds, setCollapsedIds] = React.useState<Set<string>>(
-    () => new Set(lsJson<string[]>(LS_KEYS.markdownCollapsedHeadingIds, [], parseStringArray)),
-  )
   const [pendingScrollLine, setPendingScrollLine] = React.useState<number | null>(null)
   const jumpFlashSeqRef = React.useRef(0)
   const [jumpFlash, setJumpFlash] = React.useState<{ line: number; seq: number } | null>(null)
@@ -332,60 +324,13 @@ export function useMarkdownSectionLogic(props: UseMarkdownSectionLogicProps) {
     }
   }, [pendingScrollLine, editorTextAreaRef, markdownLayoutMode, viewerRef])
 
-  const handleToggleSidebar = React.useCallback((show: boolean) => {
-    setShowSidebar(show)
-    lsSetBool(LS_KEYS.markdownSidebarOpen, show)
-  }, [])
-
   const tokens = useMarkdownPreviewTokens(
     markdownPreviewText || '',
     providedTokens,
     previewBasePath,
     markdownDocumentText === markdownPreviewText,
   )
-
-  const handleToggleCollapse = React.useCallback((id: string) => {
-    setCollapsedIds(prev => {
-      const next = new Set(prev)
-      if (next.has(id)) {
-        next.delete(id)
-      } else {
-        next.add(id)
-      }
-      lsSetJson(LS_KEYS.markdownCollapsedHeadingIds, Array.from(next))
-      return next
-    })
-  }, [])
-
-  const handleExpandAll = React.useCallback(() => {
-    setCollapsedIds(new Set())
-    lsSetJson(LS_KEYS.markdownCollapsedHeadingIds, [])
-  }, [])
-
-  const allHeadingIds = React.useMemo(() => {
-    const allIds = new Set<string>()
-    tokens.forEach(t => {
-      if (t.type === 'heading') {
-        const h = t as unknown as { id?: string; text?: string }
-        const id = h.id || slugify(h.text || '')
-        if (id) allIds.add(id)
-      }
-    })
-    return allIds
-  }, [tokens])
-
-  const handleCollapseAll = React.useCallback(() => {
-    setCollapsedIds(allHeadingIds)
-    lsSetJson(LS_KEYS.markdownCollapsedHeadingIds, Array.from(allHeadingIds))
-  }, [allHeadingIds])
-
-  const allCollapsed = React.useMemo(() => {
-    if (allHeadingIds.size === 0) return undefined
-    for (const id of allHeadingIds) {
-      if (!collapsedIds.has(id)) return false
-    }
-    return true
-  }, [allHeadingIds, collapsedIds])
+  const explorerControls = useMarkdownExplorerControls({ tokens })
 
   const handleTocSelect = React.useCallback(
     (id: string) => {
@@ -480,13 +425,13 @@ export function useMarkdownSectionLogic(props: UseMarkdownSectionLogicProps) {
     triggerJump,
     jumpFlash,
     tokens,
-    showSidebar,
-    handleToggleSidebar,
-    collapsedIds,
-    handleToggleCollapse,
-    handleExpandAll,
-    handleCollapseAll,
-    allCollapsed,
+    showSidebar: explorerControls.showSidebar,
+    handleToggleSidebar: explorerControls.onToggleSidebar,
+    collapsedIds: explorerControls.collapsedHeadingIds,
+    handleToggleCollapse: explorerControls.onToggleCollapse,
+    handleExpandAll: explorerControls.onExpandAll,
+    handleCollapseAll: explorerControls.onCollapseAll,
+    allCollapsed: explorerControls.allCollapsed,
     handleTocSelect,
     handleTocReorder,
     handleInsertLineAfter,

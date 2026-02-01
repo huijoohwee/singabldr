@@ -39,10 +39,12 @@ export function MarkdownSelectionToolbar(props: MarkdownSelectionToolbarProps) {
   const btnClass = "block w-full px-3 py-1 text-left hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
 
   return (
-    <div
-      className={`absolute z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded shadow-md text-xs ${UI_THEME_TOKENS.text.primary} flex flex-col min-w-[160px]`}
+    <menu
+      className={`absolute z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded shadow-md text-xs ${UI_THEME_TOKENS.text.primary} flex flex-col min-w-[160px] list-none m-0 p-0`}
       style={{ left: `${toolbar.x}px`, top: `${toolbar.y}px` }}
-      onMouseDown={(e) => e.stopPropagation()}
+      onPointerDown={e => e.stopPropagation()}
+      aria-label="Selection actions"
+      role="menu"
     >
       <button
         type="button"
@@ -91,6 +93,6 @@ export function MarkdownSelectionToolbar(props: MarkdownSelectionToolbarProps) {
       >
         Show in Graph Data Table
       </button>
-    </div>
+    </menu>
   )
 }

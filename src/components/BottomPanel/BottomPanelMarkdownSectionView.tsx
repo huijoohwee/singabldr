@@ -19,6 +19,7 @@ import type { TokenWithLines } from '@/features/markdown/ui/markdownPreviewLex'
 import type { MarkdownGeoDatasetIntegration } from '@/features/markdown/ui/MarkdownRendererTypes'
 import { applyMarkdownFormatAction, type MarkdownFormatAction } from 'grph-shared/markdown/formatting'
 import type { MarkdownSourceFilesPanelIntegration } from '@/features/markdown/ui/MarkdownSourceFilesPanel'
+import type { MarkdownSourceFilesIngestIntegration } from '@/features/markdown/ui/MarkdownSourceFilesIngestIntegration'
 
 type JsonMarkdownMode = JsonToMarkdownMode
 
@@ -88,6 +89,7 @@ type BottomPanelMarkdownSectionViewProps = {
   sourceFiles?: Array<{ id: string; name: string; active?: boolean }>
   onSourceFileSelect?: (id: string) => void
   sourceFilesPanelIntegration?: MarkdownSourceFilesPanelIntegration
+  sourceFilesIngestIntegration?: MarkdownSourceFilesIngestIntegration
   geoDatasetIntegration?: MarkdownGeoDatasetIntegration
 }
 
@@ -155,6 +157,7 @@ export function BottomPanelMarkdownSectionView(
     sourceFiles,
     onSourceFileSelect,
     sourceFilesPanelIntegration,
+    sourceFilesIngestIntegration,
     geoDatasetIntegration,
   } = props
 
@@ -418,12 +421,9 @@ export function BottomPanelMarkdownSectionView(
             wordWrapOffTooltip={UI_COPY.bottomPanelMarkdownWordWrapOffTooltip}
             annotateDisplayMode={annotateDisplayMode}
             setAnnotateDisplayMode={setAnnotateDisplayMode}
-            markdownPreviewPrevButtonLabel={UI_COPY.markdownPreviewPrevButtonLabel}
-            markdownPreviewNextButtonLabel={UI_COPY.markdownPreviewNextButtonLabel}
             textHighlightToggleTitle={UI_COPY.bottomPanelMarkdownTextHighlightToggleTitle}
             textHighlightOnTooltip={UI_COPY.bottomPanelMarkdownTextHighlightOnTooltip}
             textHighlightOffTooltip={UI_COPY.bottomPanelMarkdownTextHighlightOffTooltip}
-            applyButtonLabel={UI_COPY.bottomPanelMarkdownApplyButtonLabel}
             applyButtonTitle={UI_COPY.bottomPanelMarkdownApplyButtonTitle}
             fullscreenToggleTitle={UI_COPY.bottomPanelMarkdownFullscreenToggleTitle}
             fullscreenToggleTooltip={UI_COPY.bottomPanelMarkdownFullscreenOffTooltip}
@@ -441,6 +441,7 @@ export function BottomPanelMarkdownSectionView(
             onToggleSidebar={() => handleToggleSidebar(!showSidebar)}
             onToggleEdit={handleToggleEdit}
             sourceFilesPanelIntegration={sourceFilesPanelIntegration}
+            sourceFilesIngestIntegration={sourceFilesIngestIntegration}
           />
         </header>
 
@@ -515,56 +516,54 @@ export function BottomPanelMarkdownSectionView(
           ].join(' ')}
           aria-label="Markdown Preview"
         >
-          <div className="flex-1 min-h-0 flex flex-col w-full max-w-none">
-            <MarkdownViewerPane
-              viewerRef={viewerRef}
-              handleViewerScroll={handleViewerScroll}
-              markdownPreviewText={markdownPreviewText}
-              previewBasePath={previewBasePath}
-              highlightedLineRange={highlightedLineRange}
-              markdownWordWrap={markdownWordWrap}
-              markdownPresentationMode={markdownPresentationMode}
-              markdownTextHighlight={markdownTextHighlight}
-              sidebarPosition="left"
-              selectionInfo={selectionInfo}
-              flashSelectionId={flashSelectionId}
-              presentationApiRef={presentationApiRef}
-              setPresentationSlideState={setPresentationSlideState}
-              uiPanelTextFontClass={uiPanelTextFontClass}
-              uiPanelMonospaceTextClass={uiPanelMonospaceTextClass}
-              annotateDisplayMode={annotateDisplayMode}
-              onShowInGraphDataTable={onShowInGraphDataTable}
-              onShowInSlidesGallery={(line) => {
-                setMarkdownLayoutMode('slides-gallery')
-                triggerJump(line)
-              }}
-              onShowInEditor={(line) => {
-                setMarkdownLayoutMode('editor')
-                setMarkdownPresentationMode(false)
-                triggerJump(line)
-              }}
-              isMarkdownPreviewTruncated={isMarkdownPreviewTruncated}
-              uiPanelKeyValueTextSizeClass={uiPanelKeyValueTextSizeClass}
-              flashLine={jumpFlash?.line}
-              tokens={tokens}
-              markdownViewerWidthMode={markdownViewerWidthMode}
-              viewMode={viewMode}
-              showSidebar={showSidebar}
-              onToggleSidebar={handleToggleSidebar}
-              collapsedIds={collapsedIds}
-              onToggleCollapse={handleToggleCollapse}
-              onExpandAll={handleExpandAll}
-              onCollapseAll={handleCollapseAll}
-              onTocSelect={handleTocSelect}
-              onTocReorder={handleTocReorder}
-              onInsertLineAfter={handleInsertLineAfter}
-              onReorderLineBlock={handleReorderLineBlock}
-              sourceFiles={sourceFiles}
-              onSourceFileSelect={onSourceFileSelect}
-              sourceFilesPanelIntegration={sourceFilesPanelIntegration}
-              geoDatasetIntegration={geoDatasetIntegration}
-            />
-          </div>
+          <MarkdownViewerPane
+            viewerRef={viewerRef}
+            handleViewerScroll={handleViewerScroll}
+            markdownPreviewText={markdownPreviewText}
+            previewBasePath={previewBasePath}
+            highlightedLineRange={highlightedLineRange}
+            markdownWordWrap={markdownWordWrap}
+            markdownPresentationMode={markdownPresentationMode}
+            markdownTextHighlight={markdownTextHighlight}
+            sidebarPosition="left"
+            selectionInfo={selectionInfo}
+            flashSelectionId={flashSelectionId}
+            presentationApiRef={presentationApiRef}
+            setPresentationSlideState={setPresentationSlideState}
+            uiPanelTextFontClass={uiPanelTextFontClass}
+            uiPanelMonospaceTextClass={uiPanelMonospaceTextClass}
+            annotateDisplayMode={annotateDisplayMode}
+            onShowInGraphDataTable={onShowInGraphDataTable}
+            onShowInSlidesGallery={(line) => {
+              setMarkdownLayoutMode('slides-gallery')
+              triggerJump(line)
+            }}
+            onShowInEditor={(line) => {
+              setMarkdownLayoutMode('editor')
+              setMarkdownPresentationMode(false)
+              triggerJump(line)
+            }}
+            isMarkdownPreviewTruncated={isMarkdownPreviewTruncated}
+            uiPanelKeyValueTextSizeClass={uiPanelKeyValueTextSizeClass}
+            flashLine={jumpFlash?.line}
+            tokens={tokens}
+            markdownViewerWidthMode={markdownViewerWidthMode}
+            viewMode={viewMode}
+            showSidebar={showSidebar}
+            onToggleSidebar={handleToggleSidebar}
+            collapsedIds={collapsedIds}
+            onToggleCollapse={handleToggleCollapse}
+            onExpandAll={handleExpandAll}
+            onCollapseAll={handleCollapseAll}
+            onTocSelect={handleTocSelect}
+            onTocReorder={handleTocReorder}
+            onInsertLineAfter={handleInsertLineAfter}
+            onReorderLineBlock={handleReorderLineBlock}
+            sourceFiles={sourceFiles}
+            onSourceFileSelect={onSourceFileSelect}
+            sourceFilesPanelIntegration={sourceFilesPanelIntegration}
+            geoDatasetIntegration={geoDatasetIntegration}
+          />
         </section>
       </article>
     </section>

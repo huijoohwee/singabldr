@@ -217,15 +217,14 @@ export default function BottomPanelBody({
       )}
 
       <section className="flex-1 min-h-0 overflow-hidden px-3 pb-1" aria-label="Panel Content">
-        {tab === 'curation' || tab === 'nodes' || tab === 'edges' ? (
+        {tab === 'curation' ? (
           bottomPanelCurationView === 'markdown' ? (
             <BottomPanelMarkdownSection />
           ) : (
-            <BottomPanelCuratorTab
-              nodes={sortedNodes}
-              edges={sortedEdges}
-            />
+            <BottomPanelCuratorTab nodes={sortedNodes} edges={sortedEdges} />
           )
+        ) : tab === 'nodes' || tab === 'edges' ? (
+          <BottomPanelCuratorTab nodes={sortedNodes} edges={sortedEdges} />
         ) : tab === 'stats' ? (
           <BottomPanelStatsTab />
         ) : tab === 'parser' ? (

@@ -1,10 +1,9 @@
 import React from 'react'
-import type { TokenWithLines } from './markdownPreviewLex'
-import { MarkdownTableOfContents } from './MarkdownTableOfContents'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
-import { UI_COPY } from '@/lib/config'
+import { LS_KEYS, UI_COPY } from '@/lib/config'
+import { lsJson, lsSetJson } from '@/lib/persistence'
+import { parseStringArray } from '@/lib/persistence.parsers'
 import { ChevronDown, ChevronRight, FileText, Trash2 } from 'lucide-react'
-import { MarkdownSidebarSection } from './MarkdownSidebarSection'
 
 export type MarkdownSourceFileListItem = {
   id: string
@@ -17,6 +16,7 @@ export type MarkdownSourceFilesPanelIntegration = {
   folderName: string | null
   canWrite: boolean
   accessMode: string | null
+  selectedFolderPath?: string | null
   onOpenFolder: () => void | Promise<void>
   onRefreshFiles?: () => void | Promise<void>
   onCreateFolder?: (parentPath: string | null) => Promise<string | null> | string | null
@@ -25,6 +25,13 @@ export type MarkdownSourceFilesPanelIntegration = {
   onReorderSourceFiles?: (fromId: string, toId: string) => void
   onAfterReorderSourceFiles?: () => void
   onSelectedFolderPathChange?: (path: string) => void
+}
+
+const normalizeFolderPath = (v: unknown): string => {
+  const raw = String(v || '').trim()
+  if (!raw) return ''
+  const normalized = raw.replace(/\\/g, '/').replace(/^\/+/, '').replace(/\/+$/, '')
+  return normalized || ''
 }
 
 type TreeNode = {
@@ -129,39 +136,66 @@ const flattenVisible = (root: TreeNode, expanded: Set<string>): VisibleNode[] =>
 
 export function MarkdownSourceFilesPanel(props: {
   uiPanelTextFontClass: string
-  uiPanelMicroLabelTextSizeClass?: string
-  uiPanelKeyValueTextSizeClass?: string
-  tokens?: TokenWithLines[]
   sourceFiles?: MarkdownSourceFileListItem[]
   onSourceFileSelect?: (id: string) => void
-  onTocSelect?: (id: string) => void
-  onTocDoubleClick?: (id: string) => void
-  onTocReorder?: (parentId: string | null, fromIndex: number, toIndex: number) => void
-  collapsedIds?: Set<string>
-  onToggleCollapse?: (id: string) => void
-  allCollapsed?: boolean
   integration: MarkdownSourceFilesPanelIntegration
 }) {
   const {
     uiPanelTextFontClass,
-    uiPanelMicroLabelTextSizeClass,
-    uiPanelKeyValueTextSizeClass,
-    tokens,
     sourceFiles,
     onSourceFileSelect,
-    onTocSelect,
-    onTocDoubleClick,
-    onTocReorder,
-    collapsedIds,
-    onToggleCollapse,
-    allCollapsed,
     integration,
   } = props
 
   const [draggingSourceFileId, setDraggingSourceFileId] = React.useState<string | null>(null)
   const [dragOverSourceFileId, setDragOverSourceFileId] = React.useState<string | null>(null)
-  const [selectedSourceFolderPath, setSelectedSourceFolderPath] = React.useState<string>('')
-  const [expandedSourceFolderPaths, setExpandedSourceFolderPaths] = React.useState<Set<string>>(() => new Set(['']))
+  const [selectedSourceFolderPath, setSelectedSourceFolderPath] = React.useState<string>(() =>
+    normalizeFolderPath(integration.selectedFolderPath),
+  )
+  const [expandedSourceFolderPaths, setExpandedSourceFolderPaths] = React.useState<Set<string>>(() => {
+    const saved = lsJson<string[]>(
+      LS_KEYS.markdownExplorerSourceFilesExpandedPaths,
+      [''],
+      parseStringArray,
+    )
+    const next = new Set<string>()
+    for (const p of saved) {
+      const np = normalizeFolderPath(p)
+      if (np) next.add(np)
+    }
+    next.add('')
+    return next
+  })
+
+  React.useEffect(() => {
+    const next = normalizeFolderPath(integration.selectedFolderPath)
+    if (!next) return
+    setSelectedSourceFolderPath(prev => (prev === next ? prev : next))
+  }, [integration.selectedFolderPath])
+
+  React.useEffect(() => {
+    if (!selectedSourceFolderPath) return
+    const parts = selectedSourceFolderPath.split('/').filter(Boolean)
+    if (parts.length === 0) return
+    setExpandedSourceFolderPaths(prev => {
+      const next = new Set(prev)
+      let acc = ''
+      for (const part of parts) {
+        acc = acc ? `${acc}/${part}` : part
+        next.add(acc)
+      }
+      next.add('')
+      return next
+    })
+  }, [selectedSourceFolderPath])
+
+  React.useEffect(() => {
+    const list = Array.from(expandedSourceFolderPaths)
+      .map(p => normalizeFolderPath(p))
+      .filter(Boolean)
+    list.sort((a, b) => a.localeCompare(b))
+    lsSetJson(LS_KEYS.markdownExplorerSourceFilesExpandedPaths, list)
+  }, [expandedSourceFolderPaths])
 
   const tree = React.useMemo(() => buildTree(sourceFiles), [sourceFiles])
   const visible = React.useMemo(
@@ -170,7 +204,7 @@ export function MarkdownSourceFilesPanel(props: {
   )
 
   const handleToggleSourceFolder = React.useCallback((path: string) => {
-    const nextPath = String(path || '')
+    const nextPath = normalizeFolderPath(path)
     setExpandedSourceFolderPaths(prev => {
       const next = new Set(prev)
       if (next.has(nextPath)) next.delete(nextPath)
@@ -184,17 +218,10 @@ export function MarkdownSourceFilesPanel(props: {
   const treeIndentStepPx = 12
   const hasAny = visible.length > 0
   return (
-    <MarkdownSidebarSection
-      ariaLabel={UI_COPY.markdownPreviewSourceFilesLabel}
-      title={UI_COPY.markdownPreviewSourceFilesLabel}
-      uiPanelTextFontClass={uiPanelTextFontClass}
-      uiPanelMicroLabelTextSizeClass={uiPanelMicroLabelTextSizeClass}
-      uiPanelKeyValueTextSizeClass={uiPanelKeyValueTextSizeClass}
-    >
-      {hasAny ? (
-        <nav aria-label="Source Files tree" className="min-h-0">
-          <ul className="flex flex-col" role="tree" aria-label={UI_COPY.markdownPreviewSourceFilesLabel}>
-            {visible.map(node => {
+    hasAny ? (
+      <nav aria-label="Source Files tree" className="min-h-0">
+        <ul className="flex flex-col" role="tree" aria-label={UI_COPY.markdownPreviewSourceFilesLabel}>
+          {visible.map(node => {
               const isFolder = node.kind === 'folder'
               const expanded = isFolder && expandedSourceFolderPaths.has(node.path)
               const isSelectedFolder = isFolder && selectedSourceFolderPath === node.path
@@ -255,8 +282,6 @@ export function MarkdownSourceFilesPanel(props: {
                   </li>
                 )
               }
-
-              const activeTocTokens = node.active ? tokens : null
               return (
                 <li key={node.key} role="none">
                   <article className={rowClassName} style={{ paddingLeft: treeIndentBasePx + indentPx }}>
@@ -350,34 +375,15 @@ export function MarkdownSourceFilesPanel(props: {
                       </button>
                     ) : null}
                   </article>
-
-                  {activeTocTokens && activeTocTokens.length > 0 ? (
-                    <MarkdownTableOfContents
-                      tokens={activeTocTokens}
-                      onSelect={onTocSelect}
-                      onDoubleClick={onTocDoubleClick}
-                      onReorder={onTocReorder}
-                      uiPanelTextFontClass={uiPanelTextFontClass}
-                      uiPanelKeyValueTextSizeClass={'text-sm'}
-                      className=""
-                      paddingClassName="py-1"
-                      indentBasePx={treeIndentBasePx + indentPx}
-                      indentStepPx={10}
-                      allCollapsed={allCollapsed}
-                      collapsedIds={collapsedIds}
-                      onToggleCollapse={onToggleCollapse}
-                    />
-                  ) : null}
                 </li>
               )
-            })}
-          </ul>
-        </nav>
-      ) : (
-        <p className={[`px-2 py-2 ${UI_THEME_TOKENS.text.tertiary}`, uiPanelTextFontClass, 'text-xs'].join(' ')}>
-          {integration.folderName ? 'No Markdown files found in this folder.' : 'Open a folder to load Markdown files.'}
-        </p>
-      )}
-    </MarkdownSidebarSection>
+          })}
+        </ul>
+      </nav>
+    ) : (
+      <p className={[`px-2 py-2 ${UI_THEME_TOKENS.text.tertiary}`, uiPanelTextFontClass, 'text-xs'].join(' ')}>
+        {integration.folderName ? 'No Markdown files found in this folder.' : 'Open a folder to load Markdown files.'}
+      </p>
+    )
   )
 }
