@@ -21,8 +21,6 @@ export default function BottomPanelCurationToolbar({
   setBottomPanelCurationView,
   onValidateGraph,
 }: BottomPanelCurationToolbarProps) {
-  const isMarkdownActive = tab === 'curation' && bottomPanelCurationView === 'markdown'
-
   return (
     <div className="px-3 py-2 border-t border-gray-200">
       <div className="flex items-center justify-between gap-2">
@@ -36,16 +34,6 @@ export default function BottomPanelCurationToolbar({
             }}
           >
             UI Editor
-          </button>
-          <button
-            type="button"
-            className={toggleButtonClassName(isMarkdownActive)}
-            onClick={() => {
-              setBottomPanelCurationView('markdown')
-              openPanelTab('curation')
-            }}
-          >
-            Markdown Section
           </button>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2 mb-0">

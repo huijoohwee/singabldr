@@ -6,7 +6,6 @@ import { useParserBottomPanelState } from '@/features/panels/hooks/useParserBott
 import OrchestratorSettingsSection from '@/features/panels/views/OrchestratorSettingsSection'
 import OrchestratorTextEditorSection from '@/features/panels/views/OrchestratorTextEditorSection'
 import BottomPanelCuratorTab from '@/components/BottomPanel/BottomPanelCuratorTab'
-import { BottomPanelMarkdownSection } from '@/components/BottomPanel/BottomPanelMarkdownSection'
 import SchemaUiEditorPane from '@/features/schema/ui/SchemaUiEditorPane'
 import HistoryView from '@/features/panels/views/HistoryView'
 import { useWorkflowExportActions } from '@/features/panels/hooks/useWorkflowExportActions'
@@ -101,6 +100,12 @@ export default function BottomPanelBody({
   const captureCanvasSvgSnapshot = useGraphStore(s => s.captureCanvasSvgSnapshot)
   const bottomPanelCurationView = useGraphStore(s => s.bottomPanelCurationView)
   const setBottomPanelCurationView = useGraphStore(s => s.setBottomPanelCurationView)
+
+  React.useEffect(() => {
+    if (tab !== 'curation') return
+    if (bottomPanelCurationView !== 'markdown') return
+    setBottomPanelCurationView('grid')
+  }, [bottomPanelCurationView, setBottomPanelCurationView, tab])
   const {
     view: orchestratorView,
     setView: setOrchestratorView,
@@ -218,11 +223,7 @@ export default function BottomPanelBody({
 
       <section className="flex-1 min-h-0 overflow-hidden px-3 pb-1" aria-label="Panel Content">
         {tab === 'curation' ? (
-          bottomPanelCurationView === 'markdown' ? (
-            <BottomPanelMarkdownSection />
-          ) : (
-            <BottomPanelCuratorTab nodes={sortedNodes} edges={sortedEdges} />
-          )
+          <BottomPanelCuratorTab nodes={sortedNodes} edges={sortedEdges} />
         ) : tab === 'nodes' || tab === 'edges' ? (
           <BottomPanelCuratorTab nodes={sortedNodes} edges={sortedEdges} />
         ) : tab === 'stats' ? (
