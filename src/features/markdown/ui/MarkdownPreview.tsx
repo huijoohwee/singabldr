@@ -21,6 +21,7 @@ import { useSelectionFlash } from '@/features/markdown/ui/useSelectionFlash'
 import { useMarkdownPreviewEvents } from '@/features/markdown/ui/useMarkdownPreviewEvents'
 import type { TokenWithLines } from '@/features/markdown/ui/markdownPreviewLex'
 import type { MarkdownSourceFilesPanelIntegration } from '@/features/markdown/ui/MarkdownSourceFilesPanel'
+import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 
 export type MarkdownPreviewPresentationApi = {
   prev: () => void
@@ -391,7 +392,7 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
 
   if (viewMode === 'gallery') {
     return (
-      <section className={`flex-1 min-h-0 flex flex-col ${uiPanelTextFontClass} bg-white dark:bg-[#0d1117]`}>
+      <section className={`flex-1 min-h-0 flex flex-col ${uiPanelTextFontClass} ${UI_THEME_TOKENS.panel.bg} ${UI_THEME_TOKENS.text.primary}`}>
         <SlidesSidebar
           embedded={true}
           orderedSlideIndices={orderedSlideIndices}

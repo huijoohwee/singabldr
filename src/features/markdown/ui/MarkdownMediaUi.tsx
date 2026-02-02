@@ -66,26 +66,55 @@ export const MediaIframe = ({
   src,
   title,
   presentationMode,
+  deferLoad,
 }: {
   src: string
   title: string
   presentationMode: boolean
+  deferLoad?: boolean
 }) => {
   const [error, setError] = React.useState(false)
+  const [loaded, setLoaded] = React.useState<boolean>(() => {
+    return deferLoad === false
+  })
   if (!src || error) {
     return <MediaErrorPlaceholder alt={title} />
   }
   return (
     <div className={presentationMode ? 'aspect-video w-full' : 'aspect-video w-full max-w-xl'}>
-      <iframe
-        src={src}
-        title={title}
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-        allowFullScreen
-        sandbox="allow-scripts allow-same-origin allow-presentation"
-        className="w-full h-full rounded border border-gray-200"
-        onError={() => setError(true)}
-      />
+      {loaded ? (
+        <iframe
+          src={src}
+          title={title}
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowFullScreen
+          sandbox="allow-scripts allow-same-origin allow-presentation"
+          referrerPolicy="no-referrer"
+          loading="lazy"
+          className="w-full h-full rounded border border-gray-200"
+          onError={() => setError(true)}
+        />
+      ) : (
+        <div className="w-full h-full rounded border border-gray-200 bg-black/5 flex items-center justify-center">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="text-xs px-3 py-2 rounded border border-gray-300 bg-white hover:bg-gray-50"
+              onClick={() => setLoaded(true)}
+            >
+              {UI_COPY.markdownMediaLoadEmbedLabel}
+            </button>
+            <a
+              className="text-xs underline text-gray-700"
+              href={src}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {UI_COPY.markdownMediaOpenInNewTabLabel}
+            </a>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

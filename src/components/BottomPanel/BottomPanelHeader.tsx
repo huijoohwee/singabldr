@@ -1,3 +1,4 @@
+import React from 'react'
 import TabHeader from '@/features/panels/ui/TabHeader'
 import HeaderActions from '@/features/panels/ui/HeaderActions'
 import { getBottomTabLabel, PANEL_MAX_RATIO } from '@/features/panels/config'

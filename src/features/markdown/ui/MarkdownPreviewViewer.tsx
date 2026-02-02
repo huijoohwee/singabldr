@@ -526,6 +526,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
           'relative flex-1 min-h-0 px-8', // Removed py-2 to ensure sticky headers snap perfectly to top
           scrollClass,
           uiPanelTextFontClass,
+          UI_THEME_TOKENS.text.primary,
         ].join(' ')}
         data-testid="markdown-preview-root"
         aria-label="Markdown Preview Content"

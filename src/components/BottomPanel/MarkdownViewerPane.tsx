@@ -103,6 +103,17 @@ export function MarkdownViewerPane(props: MarkdownViewerPaneProps) {
     geoDatasetIntegration,
   } = props
 
+  const hasPreviewText = React.useMemo(() => {
+    return !!String(markdownPreviewText || '').trim()
+  }, [markdownPreviewText])
+
+  const showMissingDocumentPathNote = React.useMemo(() => {
+    if (hasPreviewText) return false
+    if (!selectionInfo) return false
+    const path = String(selectionInfo.documentPath || '').trim()
+    return !path
+  }, [hasPreviewText, selectionInfo])
+
   return (
     <article className="flex-1 min-h-0 flex flex-col w-full max-w-none">
       {isMarkdownPreviewTruncated && (
@@ -114,6 +125,17 @@ export function MarkdownViewerPane(props: MarkdownViewerPaneProps) {
           role="note"
         >
           {UI_COPY.markdownPreviewTruncatedHelperText}
+        </aside>
+      )}
+      {showMissingDocumentPathNote && (
+        <aside
+          className={[
+            uiPanelKeyValueTextSizeClass,
+            `px-2 py-1 border-b ${UI_THEME_TOKENS.panel.divider} ${UI_THEME_TOKENS.panel.headerBg} text-[10px] ${UI_THEME_TOKENS.text.tertiary}`,
+          ].join(' ')}
+          role="note"
+        >
+          {UI_COPY.bottomPanelMarkdownMissingDocumentPathLabel}
         </aside>
       )}
       <MarkdownPreview

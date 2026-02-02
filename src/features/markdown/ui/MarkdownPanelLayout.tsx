@@ -368,7 +368,7 @@ export function MarkdownPanelLayout(props: MarkdownPanelLayoutProps) {
   )
 
   return (
-    <section className={`flex flex-1 min-h-0 relative h-full ${className || ''}`}>
+    <section className={`flex flex-1 min-h-0 relative h-full ${UI_THEME_TOKENS.panel.bg} ${UI_THEME_TOKENS.text.primary} ${className || ''}`}>
       {sidebarPosition === 'left' ? renderAside : null}
       {sidebarPosition === 'left' && showSidebar ? (
         <span

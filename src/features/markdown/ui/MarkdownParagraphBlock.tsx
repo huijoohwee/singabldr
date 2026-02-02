@@ -4,7 +4,6 @@ import type { TokenWithLines } from '@/features/markdown/ui/markdownPreviewLex'
 import {
   applyMediaProxySrc,
   getVimeoId,
-  getYouTubeId,
   isAbsoluteWebUrl,
   isSafeHref,
   isVideoUrl,
@@ -80,18 +79,6 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
         {children}
       </MediaWrapper>
     )
-
-    const yt = getYouTubeId(standaloneHref)
-    if (yt) {
-      return renderStandaloneMedia(
-        'youtube',
-        <MediaIframe
-          src={`https://www.youtube-nocookie.com/embed/${yt}`}
-          title="YouTube"
-          presentationMode={opts.markdownPresentationMode}
-        />,
-      )
-    }
 
     const vimeo = getVimeoId(standaloneHref)
     if (vimeo) {

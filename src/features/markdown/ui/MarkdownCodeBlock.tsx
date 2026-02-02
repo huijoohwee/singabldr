@@ -216,7 +216,7 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
       </header>
 
       {isRender ? (
-        <section className="relative overflow-auto bg-white dark:bg-[#0d1117]">
+        <section className={`relative overflow-auto ${UI_THEME_TOKENS.code.bg} ${UI_THEME_TOKENS.code.text}`}>
           {isMermaidLang ? (
             <section className="flex flex-col gap-3 p-3">
               {(() => {
@@ -265,7 +265,7 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
           )}
         </section>
       ) : annotatedRows ? (
-        <section className="flex flex-col bg-white dark:bg-[#0d1117]">
+        <section className={`flex flex-col ${UI_THEME_TOKENS.code.bg} ${UI_THEME_TOKENS.code.text}`}>
           {annotatedRows.map(row => (
             <AnnotatedRow
               key={row.id}
@@ -278,7 +278,7 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
           ))}
         </section>
       ) : (
-        <section className="relative overflow-auto p-4 bg-white dark:bg-[#0d1117]">
+        <section className={`relative overflow-auto p-4 ${UI_THEME_TOKENS.code.bg} ${UI_THEME_TOKENS.code.text}`}>
           <pre className={`m-0 p-0 bg-transparent ${wrapClass} ${monospaceCodeClass}`}>
             <HighlightedCode code={codeText} lang={lang} highlightLines={highlightLines} />
           </pre>

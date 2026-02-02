@@ -2,6 +2,7 @@ import React from 'react'
 import type { RenderOpts } from '@/features/markdown/ui/MarkdownRendererTypes'
 import { renderSafeHtmlBlock } from '@/features/markdown/ui/markdownPreviewLinks'
 import { startPointerDrag } from 'grph-shared/dom/pointerDrag'
+import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 
 export function HtmlCodeBlockRenderer({
   html,
@@ -84,7 +85,7 @@ export function HtmlCodeBlockRenderer({
   return (
     <section
       ref={containerRef}
-      className="relative overflow-auto p-4 bg-white dark:bg-[#0d1117] cursor-grab"
+      className={`relative overflow-auto p-4 cursor-grab ${UI_THEME_TOKENS.code.bg} ${UI_THEME_TOKENS.code.text}`}
       onPointerDown={handlePointerDown}
     >
       {safe}

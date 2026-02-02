@@ -29,20 +29,32 @@ export const parseMermaidConfigFromFrontmatter = (meta: MarkdownFrontmatter): Me
 }
 
 export const useRootThemeMode = (): 'light' | 'dark' => {
-  const [mode, setMode] = React.useState<'light' | 'dark'>(() => {
+  const readMode = (): 'light' | 'dark' => {
     if (typeof document === 'undefined') return 'light'
-    return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'
+    const el = document.documentElement
+    const attr = el.getAttribute('data-theme')
+    if (attr === 'dark') return 'dark'
+    if (attr === 'light') return 'light'
+    try {
+      if (el.classList.contains('dark')) return 'dark'
+    } catch {
+      void 0
+    }
+    return 'light'
+  }
+  const [mode, setMode] = React.useState<'light' | 'dark'>(() => {
+    return readMode()
   })
   React.useEffect(() => {
     if (typeof document === 'undefined') return
     const el = document.documentElement
-    const apply = () => setMode(el.getAttribute('data-theme') === 'dark' ? 'dark' : 'light')
+    const apply = () => setMode(readMode())
     apply()
     const Global = globalThis as unknown as { MutationObserver?: typeof MutationObserver }
     const ObserverCtor = Global.MutationObserver
     if (!ObserverCtor) return
     const obs = new ObserverCtor(apply)
-    obs.observe(el, { attributes: true, attributeFilter: ['data-theme'] })
+    obs.observe(el, { attributes: true, attributeFilter: ['data-theme', 'class'] })
     return () => obs.disconnect()
   }, [])
   return mode

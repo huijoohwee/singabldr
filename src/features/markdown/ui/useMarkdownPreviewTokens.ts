@@ -9,6 +9,9 @@ export function useMarkdownPreviewLexedMarkdown(
   activeDocumentPath: string,
   shouldUpdateStore: boolean = true
 ) {
+  const text = String(markdownText || '')
+  const canCacheInStore = text.length <= 120_000
+
   const storedTokens = useGraphStore(s => s.markdownTokens)
   const storedTokensPath = useGraphStore(s => s.markdownTokensPath)
   const storedTokensKey = useGraphStore(s => s.markdownTokensKey)
@@ -17,8 +20,9 @@ export function useMarkdownPreviewLexedMarkdown(
   const setMarkdownTokens = useGraphStore(s => s.setMarkdownTokens)
 
   const currentTokensKey = React.useMemo(() => {
-    return buildMarkdownTokensKey(markdownText || '')
-  }, [markdownText])
+    if (!canCacheInStore) return `nocache:${text.length}`
+    return buildMarkdownTokensKey(text)
+  }, [canCacheInStore, text])
 
   const lexed = React.useMemo((): {
     tokens: TokenWithLines[]
@@ -26,12 +30,13 @@ export function useMarkdownPreviewLexedMarkdown(
     startLineOffset: number
   } => {
     if (providedTokens && providedTokens.length > 0) {
-      const lines = splitMarkdownLines(markdownText || '')
+      const lines = splitMarkdownLines(text)
       const { meta, startIndex } = parseMarkdownFrontmatter(lines)
       return { tokens: providedTokens, meta, startLineOffset: startIndex }
     }
 
     if (
+      canCacheInStore &&
       storedTokens &&
       storedTokensKey === currentTokensKey &&
       storedTokensPath === activeDocumentPath &&
@@ -45,11 +50,12 @@ export function useMarkdownPreviewLexedMarkdown(
       }
     }
 
-    const { tokens, meta, startLineOffset } = lexMarkdown(markdownText || '')
+    const { tokens, meta, startLineOffset } = lexMarkdown(text)
     return { tokens, meta, startLineOffset }
   }, [
-    markdownText,
+    text,
     providedTokens,
+    canCacheInStore,
     storedTokens,
     storedTokensKey,
     storedTokensMeta,
@@ -62,6 +68,7 @@ export function useMarkdownPreviewLexedMarkdown(
   React.useEffect(() => {
     if (!shouldUpdateStore) return
     if (providedTokens && providedTokens.length > 0) return
+    if (!canCacheInStore) return
 
     const keysMatch = storedTokensKey === currentTokensKey
     const pathMatches = storedTokensPath === activeDocumentPath
@@ -97,6 +104,7 @@ export function useMarkdownPreviewLexedMarkdown(
     providedTokens,
     setMarkdownTokens,
     shouldUpdateStore,
+    canCacheInStore,
     storedTokensMeta,
     storedTokensStartLineOffset,
   ])

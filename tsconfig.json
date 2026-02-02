@@ -12,7 +12,9 @@
     "allowImportingTsExtensions": true,
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*", "../knowgrph/canvas/src/*"]
+      "@/*": ["src/*", "../knowgrph/canvas/src/*"],
+      "maplibre-gl": ["../knowgrph/canvas/node_modules/maplibre-gl"],
+      "maplibre-gl/*": ["../knowgrph/canvas/node_modules/maplibre-gl/*"]
     },
     "types": ["node", "vite/client"]
   },

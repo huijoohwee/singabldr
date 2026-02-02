@@ -13,6 +13,7 @@ import { MarkdownParagraphBlock } from './MarkdownParagraphBlock'
 import { MarkdownBlockContainer } from './MarkdownBlockContainer'
 import { MarkdownFootnoteBlock } from './MarkdownFootnoteBlock'
 import type { MarkdownGeoDatasetIntegration, RenderOpts } from './MarkdownRendererTypes'
+import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 
 export type MarkdownTokenRendererProps = {
   tokens: TokenWithLines[]
@@ -197,7 +198,7 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
             />
           )
         case 'hr':
-          return <hr key={key} className="my-8 border-t-2 border-slate-100" />
+          return <hr key={key} className={`my-8 border-t-2 ${UI_THEME_TOKENS.panel.divider}`} />
         case 'blockquote':
           return (
             <MarkdownBlockquoteBlock
