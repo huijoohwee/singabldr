@@ -1,5 +1,6 @@
 import type { GraphData } from '@/lib/graph/types'
 import { getDocumentLocationFromMetadata, normalizeLineRange } from '@/lib/graph/markdownMetadata'
+import { matchesMarkdownDocumentPath, normalizeMarkdownDocumentPath } from 'grph-shared/markdown/documentPath'
 
 export type MarkdownSelectionTarget = {
   kind: 'node' | 'edge'
@@ -13,8 +14,7 @@ export const findSelectionTarget = (
   endLine: number,
 ): MarkdownSelectionTarget | null => {
   if (!data) return null
-  const trimmedPath = documentPath.trim()
-  if (!trimmedPath) return null
+  const requestedPath = normalizeMarkdownDocumentPath(documentPath)
   const safeRange = normalizeLineRange(startLine, endLine)
   let bestKind: 'node' | 'edge' | null = null
   let bestId: string | null = null
@@ -23,8 +23,7 @@ export const findSelectionTarget = (
   const consider = (kind: 'node' | 'edge', id: string, meta: unknown) => {
     const location = getDocumentLocationFromMetadata(meta)
     if (!location) return
-    const docPath = (location.documentPath || '').trim()
-    if (!docPath || docPath !== trimmedPath) return
+    if (requestedPath && !matchesMarkdownDocumentPath(location.documentPath || '', requestedPath)) return
     const candStart = location.lineStart
     const candEnd = location.lineEnd
     const overlapStart = Math.max(safeRange.start, candStart)
@@ -50,4 +49,3 @@ export const findSelectionTarget = (
   if (!bestKind || !bestId) return null
   return { kind: bestKind, id: bestId }
 }
-

@@ -58,9 +58,7 @@ export default function BottomPanelHeader({
   onResetParser,
   onResetSchema,
 }: BottomPanelHeaderProps) {
-  const canSearch =
-    !collapsed &&
-    (tab === 'curation' || tab === 'nodes' || tab === 'edges' || tab === 'history')
+  const canSearch = !collapsed && (tab === 'curation' || tab === 'history')
   const applyAction =
     !collapsed
       ? tab === 'parser'
@@ -121,7 +119,7 @@ export default function BottomPanelHeader({
         render: MonitorPlay,
         history: History,
       }}
-      activeTab={tab === 'curation' || tab === 'nodes' || tab === 'edges' ? 'curation' : tab}
+      activeTab={tab}
       onTabChange={(key) => {
         const nextTab = toBottomTabFromHeaderKey(key)
         if (!nextTab) return
@@ -137,14 +135,10 @@ export default function BottomPanelHeader({
           setTabStore(nextTab)
         })
       }}
-      searchVisible={!collapsed && searchOpen && (tab === 'curation' || tab === 'nodes' || tab === 'edges' || tab === 'history')}
+      searchVisible={!collapsed && searchOpen && (tab === 'curation' || tab === 'history')}
       searchPlaceholder={
         tab === 'curation'
           ? UI_COPY.searchGraphPlaceholder
-          : tab === 'nodes'
-          ? UI_COPY.searchNodesPlaceholder
-          : tab === 'edges'
-          ? UI_COPY.searchEdgesPlaceholder
           : tab === 'history'
           ? UI_COPY.searchHistoryPlaceholder
           : 'Search'

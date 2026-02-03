@@ -176,7 +176,7 @@ export default function BottomPanelBody({
 
   return (
     <>
-      {(tab === 'curation' || tab === 'nodes' || tab === 'edges') && (
+      {tab === 'curation' && (
         <BottomPanelCurationToolbar
           tab={tab}
           bottomPanelCurationView={bottomPanelCurationView}
@@ -223,8 +223,6 @@ export default function BottomPanelBody({
 
       <section className="flex-1 min-h-0 overflow-hidden px-3 pb-1" aria-label="Panel Content">
         {tab === 'curation' ? (
-          <BottomPanelCuratorTab nodes={sortedNodes} edges={sortedEdges} />
-        ) : tab === 'nodes' || tab === 'edges' ? (
           <BottomPanelCuratorTab nodes={sortedNodes} edges={sortedEdges} />
         ) : tab === 'stats' ? (
           <BottomPanelStatsTab />
