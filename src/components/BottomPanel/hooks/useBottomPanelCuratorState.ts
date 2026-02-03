@@ -96,7 +96,12 @@ export function useBottomPanelCuratorState(
   const lastTraversalSummary = useGraphStore(s => s.lastTraversalSummary)
   const setFreezeFirstDataColumnScoped = useGraphStore(s => s.setGraphDataTableFreezeFirstDataColumn)
   const graphData = useGraphStore(s => s.graphData)
-  const setBottomPanelCurationView = useGraphStore(s => s.setBottomPanelCurationView)
+  const setBottomPanelCurationView = React.useCallback((view: 'grid' | 'markdown') => {
+    const st = useGraphStore.getState() as unknown as {
+      setBottomPanelCurationView?: (next: 'grid' | 'markdown') => void
+    }
+    st.setBottomPanelCurationView?.(view)
+  }, [])
 
   const [query, setQuery] = React.useState('')
   const [graphDataTableScope, setGraphDataTableScope] = React.useState<GraphDataTableScope>('all')
