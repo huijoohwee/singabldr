@@ -341,7 +341,7 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
       onShowInPresentation={onShowInPresentation || (() => {})}
       onShowInSlidesGallery={onShowInSlidesGallery || (() => {})}
       onShowInGraphDataTable={onShowInGraphDataTable || (() => {})}
-      currentView={markdownPresentationMode ? 'presentation' : 'viewer'}
+      currentView={markdownPresentationMode ? 'markdown.presentation' : 'markdown.viewer'}
     />
   )
 

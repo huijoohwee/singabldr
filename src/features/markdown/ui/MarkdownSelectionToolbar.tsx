@@ -1,5 +1,6 @@
 import React from 'react'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
+import type { SsotSurface } from 'grph-shared/ssot/types'
 
 export type MarkdownSelectionToolbarState = {
   x: number
@@ -18,7 +19,7 @@ export type MarkdownSelectionToolbarProps = {
   onShowInPresentation: (line: number) => void
   onShowInSlidesGallery: (line: number) => void
   onShowInGraphDataTable: (line: number) => void
-  currentView: 'viewer' | 'editor' | 'presentation' | 'slides' | 'table'
+  currentView: SsotSurface
 }
 
 export function MarkdownSelectionToolbar(props: MarkdownSelectionToolbarProps) {
@@ -56,7 +57,7 @@ export function MarkdownSelectionToolbar(props: MarkdownSelectionToolbarProps) {
       <button
         type="button"
         className={btnClass}
-        disabled={currentView === 'viewer'}
+        disabled={currentView === 'markdown.viewer'}
         onClick={() => { onShowInViewer(toolbar.startLine); onClose() }}
       >
         Show in Viewer
@@ -64,7 +65,7 @@ export function MarkdownSelectionToolbar(props: MarkdownSelectionToolbarProps) {
       <button
         type="button"
         className={btnClass}
-        disabled={currentView === 'editor'}
+        disabled={currentView === 'markdown.editor'}
         onClick={() => { onShowInEditor(toolbar.startLine); onClose() }}
       >
         Show in Editor
@@ -72,7 +73,7 @@ export function MarkdownSelectionToolbar(props: MarkdownSelectionToolbarProps) {
       <button
         type="button"
         className={btnClass}
-        disabled={currentView === 'presentation'}
+        disabled={currentView === 'markdown.presentation'}
         onClick={() => { onShowInPresentation(toolbar.startLine); onClose() }}
       >
         Show in Presentation
@@ -80,7 +81,7 @@ export function MarkdownSelectionToolbar(props: MarkdownSelectionToolbarProps) {
        <button
         type="button"
         className={btnClass}
-        disabled={currentView === 'slides'}
+        disabled={currentView === 'markdown.slides'}
         onClick={() => { onShowInSlidesGallery(toolbar.startLine); onClose() }}
       >
         Show in Slides Gallery

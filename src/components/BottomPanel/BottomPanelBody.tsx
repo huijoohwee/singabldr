@@ -5,13 +5,11 @@ import BottomPanelStatsTab from '@/components/BottomPanel/BottomPanelStatsTab'
 import { useParserBottomPanelState } from '@/features/panels/hooks/useParserBottomPanelState'
 import OrchestratorSettingsSection from '@/features/panels/views/OrchestratorSettingsSection'
 import OrchestratorTextEditorSection from '@/features/panels/views/OrchestratorTextEditorSection'
-import BottomPanelCuratorTab from '@/components/BottomPanel/BottomPanelCuratorTab'
 import SchemaUiEditorPane from '@/features/schema/ui/SchemaUiEditorPane'
 import HistoryView from '@/features/panels/views/HistoryView'
 import { useWorkflowExportActions } from '@/features/panels/hooks/useWorkflowExportActions'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { firstWarningText, noParserMatchMessage } from '@/features/parsers/uiUtils'
-import BottomPanelCurationToolbar from '@/components/BottomPanel/BottomPanelCurationToolbar'
 import BottomPanelSchemaToolbar from '@/components/BottomPanel/BottomPanelSchemaToolbar'
 import BottomPanelOrchestratorToolbar from '@/components/BottomPanel/BottomPanelOrchestratorToolbar'
 import BottomPanelParserToolbar from '@/components/BottomPanel/BottomPanelParserToolbar'
@@ -98,14 +96,6 @@ export default function BottomPanelBody({
   const graphSchema = useGraphStore(s => s.schema)
   const captureCanvasPngSnapshot = useGraphStore(s => s.captureCanvasPngSnapshot)
   const captureCanvasSvgSnapshot = useGraphStore(s => s.captureCanvasSvgSnapshot)
-  const bottomPanelCurationView = useGraphStore(s => s.bottomPanelCurationView)
-  const setBottomPanelCurationView = useGraphStore(s => s.setBottomPanelCurationView)
-
-  React.useEffect(() => {
-    if (tab !== 'curation') return
-    if (bottomPanelCurationView !== 'markdown') return
-    setBottomPanelCurationView('grid')
-  }, [bottomPanelCurationView, setBottomPanelCurationView, tab])
   const {
     view: orchestratorView,
     setView: setOrchestratorView,
@@ -176,17 +166,6 @@ export default function BottomPanelBody({
 
   return (
     <>
-      {tab === 'curation' && (
-        <BottomPanelCurationToolbar
-          tab={tab}
-          bottomPanelCurationView={bottomPanelCurationView}
-          toggleButtonClassName={toggleButtonClassName}
-          openPanelTab={openPanelTab}
-          setBottomPanelCurationView={setBottomPanelCurationView}
-          onValidateGraph={validateGraph}
-        />
-      )}
-
       {tab === 'schema' && (
         <BottomPanelSchemaToolbar
           schemaUiEditorOpen={schemaUiEditorOpen}
@@ -222,9 +201,7 @@ export default function BottomPanelBody({
       )}
 
       <section className="flex-1 min-h-0 overflow-hidden px-3 pb-1" aria-label="Panel Content">
-        {tab === 'curation' ? (
-          <BottomPanelCuratorTab nodes={sortedNodes} edges={sortedEdges} />
-        ) : tab === 'stats' ? (
+        {tab === 'stats' ? (
           <BottomPanelStatsTab />
         ) : tab === 'parser' ? (
           <BottomPanelParserTab

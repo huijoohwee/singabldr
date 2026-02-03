@@ -160,7 +160,7 @@ export function MarkdownEditorPane(props: MarkdownEditorPaneProps) {
           onShowInPresentation={onShowInPresentation}
           onShowInSlidesGallery={onShowInSlidesGallery}
           onShowInGraphDataTable={onShowInGraphDataTable}
-          currentView="editor"
+          currentView="markdown.editor"
         />
       )}
     </article>

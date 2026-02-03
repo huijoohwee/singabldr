@@ -483,13 +483,13 @@ export const GraphDataTable = React.memo(function GraphDataTable({
 
   return (
     <section className="relative w-full h-full overflow-hidden select-text" aria-label={UI_LABELS.dataTableAriaLabel}>
-      <div
+      <section
         ref={scrollContainerRef}
         className={`w-full h-full overflow-auto ${UI_THEME_TOKENS.panel.bg} scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent`}
         onScroll={handleScroll}
       >
       {frozenAreaDragIndicatorLeft != null && (
-        <div
+        <span
           className={`pointer-events-none absolute top-0 bottom-0 border-r border-blue-400/80 transition-opacity duration-150 ${
             isFrozenAreaIndicatorVisible ? 'opacity-100' : 'opacity-0'
           }`}
@@ -503,9 +503,9 @@ export const GraphDataTable = React.memo(function GraphDataTable({
               scope="col"
               className={`${headerCellBaseClassName} ${headerHeightClassName} group p-0 sticky left-0 top-0 z-40 ${indexColumnWidthClassName} ${UI_THEME_TOKENS.table.headerBg} text-xs font-normal ${UI_THEME_TOKENS.table.textSecondary} text-center`}
             >
-              <div className="relative flex items-center justify-center h-8">
+              <span className="relative flex items-center justify-center h-8">
                 <span className={`${uiPanelMonospaceTextClass} tabular-nums ${UI_THEME_TOKENS.table.textSecondary}`}>#</span>
-              </div>
+              </span>
             </th>
             {orderedVisibleColumnKeys.map(columnKey => (
               <HeaderCell
@@ -575,7 +575,7 @@ export const GraphDataTable = React.memo(function GraphDataTable({
           />
         </tbody>
       </table>
-      </div>
+      </section>
     </section>
   )
 })

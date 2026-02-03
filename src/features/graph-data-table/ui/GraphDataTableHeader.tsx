@@ -1,6 +1,6 @@
 import React from 'react'
 import { DropdownPanel } from '@/lib/ui/overlay'
-import { ChevronDown, Lock } from 'lucide-react'
+import { ArrowLeftRight, Braces, ChevronDown, Hash, Lock, Tag, Text } from 'lucide-react'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import {
@@ -21,8 +21,9 @@ export function FrozenAreaResizeHandle({ onStartDrag }: FrozenAreaResizeHandlePr
   )
 
   return (
-    <div className="absolute inset-y-0 right-0 flex items-center">
-      <div
+    <span className="absolute inset-y-0 right-0 flex items-center">
+      <button
+        type="button"
         className="group relative h-full w-2 cursor-col-resize"
         title={FROZEN_RESIZE_TOOLTIP_TEXT}
         onMouseDown={event => {
@@ -30,15 +31,16 @@ export function FrozenAreaResizeHandle({ onStartDrag }: FrozenAreaResizeHandlePr
           event.stopPropagation()
           if (onStartDrag) onStartDrag(event.clientX)
         }}
+        aria-label={FROZEN_RESIZE_TOOLTIP_TEXT}
       >
-        <div className={`mx-auto h-5 w-3 rounded-full ${UI_THEME_TOKENS.button.activeBg} bg-opacity-70 flex items-center justify-center opacity-0 transition-opacity group-hover:opacity-100`}>
-          <div className={`h-4 border-r ${UI_THEME_TOKENS.button.activeBorder} border-opacity-60`} />
-        </div>
-        <div className={`pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded ${UI_THEME_TOKENS.tooltip.bg} px-2 py-1 ${uiPanelKeyValueTextSizeClass} ${UI_THEME_TOKENS.tooltip.text} opacity-0 group-hover:opacity-100`}>
+        <span className={`mx-auto h-5 w-3 rounded-full ${UI_THEME_TOKENS.button.activeBg} bg-opacity-70 flex items-center justify-center opacity-0 transition-opacity group-hover:opacity-100`}>
+          <span className={`h-4 border-r ${UI_THEME_TOKENS.button.activeBorder} border-opacity-60`} />
+        </span>
+        <span className={`pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap rounded ${UI_THEME_TOKENS.tooltip.bg} px-2 py-1 ${uiPanelKeyValueTextSizeClass} ${UI_THEME_TOKENS.tooltip.text} opacity-0 group-hover:opacity-100`}>
           {FROZEN_RESIZE_TOOLTIP_TEXT}
-        </div>
-      </div>
-    </div>
+        </span>
+      </button>
+    </span>
   )
 }
 
@@ -48,6 +50,15 @@ function getHeaderCellLayoutClass(columnKey: GraphDataTableColumnKey): string {
   if (columnKey === 'label') return 'w-60'
   if (columnKey === 'properties' || columnKey === 'metadata') return ''
   return 'w-40'
+}
+
+function getHeaderCellIcon(columnKey: GraphDataTableColumnKey) {
+  if (columnKey === 'id') return Hash
+  if (columnKey === 'label') return Text
+  if (columnKey === 'kind') return Tag
+  if (columnKey === 'source' || columnKey === 'target') return ArrowLeftRight
+  if (String(columnKey).startsWith('prop:') || String(columnKey).startsWith('meta:')) return Braces
+  return null
 }
 
 interface HeaderCellProps {
@@ -102,6 +113,7 @@ export const HeaderCell = React.memo(function HeaderCell({
 
   const cellRef = React.useRef<HTMLTableCellElement>(null)
   const [isMenuOpen, setIsMenuOpen] = React.useState(false)
+  const Icon = getHeaderCellIcon(columnKey)
 
   const style: React.CSSProperties = {}
   if (freezeFirstDataColumn === 'label' && columnKey === 'label') {
@@ -124,14 +136,15 @@ export const HeaderCell = React.memo(function HeaderCell({
         setIsMenuOpen(true)
       }}
     >
-      <div className="flex items-center justify-between gap-1 px-2">
-        <div className="flex items-center gap-1 min-w-0">
+      <span className="flex items-center justify-between gap-1 px-2 group">
+        <span className="flex items-center gap-1 min-w-0">
           {stickyClass && <Lock className={`size-3 ${UI_THEME_TOKENS.text.tertiary} shrink-0`} />}
+          {Icon && <Icon className={`size-3 ${UI_THEME_TOKENS.text.tertiary} shrink-0`} />}
           <span className="truncate" data-column-key={columnKey}>
             {label}
           </span>
-        </div>
-        <div className="flex items-center gap-1">
+        </span>
+        <span className="flex items-center gap-1">
           {isSorted && (
             <span className={`text-xs ${UI_THEME_TOKENS.text.tertiary}`}>
               {sortDir === 'asc' ? 'A→Z' : 'Z→A'}
@@ -141,26 +154,26 @@ export const HeaderCell = React.memo(function HeaderCell({
             <span className={`rounded ${UI_THEME_TOKENS.badge.chip} px-1 text-xs ${UI_THEME_TOKENS.text.tertiary}`}>group</span>
           )}
           <ChevronDown
-            className={`size-3.5 transition-opacity ${
-              isSorted ? `${UI_THEME_TOKENS.text.secondary} opacity-100` : `${UI_THEME_TOKENS.text.tertiary} opacity-0`
+            className={`size-3.5 transition-opacity ${UI_THEME_TOKENS.text.tertiary} opacity-0 group-hover:opacity-100 ${
+              isSorted ? `${UI_THEME_TOKENS.text.secondary} opacity-100` : ''
             }`}
           />
-        </div>
-      <div
-        className="absolute inset-y-0 right-0 w-1 cursor-col-resize"
-        onMouseDown={event => {
-          if (!onStartColumnResize || !cellRef.current) return
-          event.preventDefault()
-          event.stopPropagation()
-          const rect = cellRef.current.getBoundingClientRect()
-          onStartColumnResize({
-            columnKey,
-            clientX: event.clientX,
-            width: rect.width,
-          })
-        }}
-      />
-      </div>
+        </span>
+        <span
+          className="absolute inset-y-0 right-0 w-1 cursor-col-resize"
+          onMouseDown={event => {
+            if (!onStartColumnResize || !cellRef.current) return
+            event.preventDefault()
+            event.stopPropagation()
+            const rect = cellRef.current.getBoundingClientRect()
+            onStartColumnResize({
+              columnKey,
+              clientX: event.clientX,
+              width: rect.width,
+            })
+          }}
+        />
+      </span>
       {showFrozenResizeHandle && (
         <FrozenAreaResizeHandle onStartDrag={onStartFrozenAreaDrag} />
       )}
@@ -171,7 +184,7 @@ export const HeaderCell = React.memo(function HeaderCell({
           onClose={() => setIsMenuOpen(false)}
           align="bottom-left"
         >
-          <div className={`${UI_THEME_TOKENS.panel.bg} border ${UI_THEME_TOKENS.panel.border} rounded shadow-md py-1 text-xs min-w-[180px]`}>
+          <menu className={`${UI_THEME_TOKENS.panel.bg} border ${UI_THEME_TOKENS.panel.border} rounded shadow-md py-1 text-xs min-w-[180px] list-none m-0 p-0`}>
             <button
               type="button"
               className={`flex w-full items-center justify-between px-3 py-1 text-left ${UI_THEME_TOKENS.text.primary} ${UI_THEME_TOKENS.table.rowHover}`}
@@ -198,7 +211,7 @@ export const HeaderCell = React.memo(function HeaderCell({
                 <ChevronDown className={`size-3 ${UI_THEME_TOKENS.text.tertiary}`} />
               )}
             </button>
-            <div className={`my-1 h-px ${UI_THEME_TOKENS.panel.divider}`} />
+            <hr className={`my-1 border-0 h-px ${UI_THEME_TOKENS.panel.divider}`} />
           <button
               type="button"
               className={`flex w-full items-center justify-between px-3 py-1 text-left ${UI_THEME_TOKENS.text.primary} ${UI_THEME_TOKENS.table.rowHover}`}
@@ -231,7 +244,7 @@ export const HeaderCell = React.memo(function HeaderCell({
             >
               <span>Hide column</span>
             </button>
-          </div>
+          </menu>
         </DropdownPanel>
       )}
     </th>

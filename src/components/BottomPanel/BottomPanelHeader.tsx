@@ -4,12 +4,11 @@ import HeaderActions from '@/features/panels/ui/HeaderActions'
 import { getBottomTabLabel, PANEL_MAX_RATIO } from '@/features/panels/config'
 import { openBottomPanel, type BottomTab } from '@/features/bottom-panel/open'
 import { DEFAULT_BOTTOM_PANEL_HEIGHT_RATIO } from '@/features/bottom-panel/constants'
-import { BarChart3, Database, FileCode, GitBranch, History, Layers, MonitorPlay } from 'lucide-react'
+import { Database, FileCode, GitBranch, History, Layers, MonitorPlay } from 'lucide-react'
 import { UI_COPY } from '@/lib/config'
 
 function toBottomTabFromHeaderKey(key: string): BottomTab | null {
   if (
-    key === 'curation' ||
     key === 'stats' ||
     key === 'parser' ||
     key === 'schema' ||
@@ -58,7 +57,7 @@ export default function BottomPanelHeader({
   onResetParser,
   onResetSchema,
 }: BottomPanelHeaderProps) {
-  const canSearch = !collapsed && (tab === 'curation' || tab === 'history')
+  const canSearch = !collapsed && tab === 'history'
   const applyAction =
     !collapsed
       ? tab === 'parser'
@@ -101,7 +100,6 @@ export default function BottomPanelHeader({
         }
       }}
       tabs={[
-        { key: 'curation', label: getBottomTabLabel('curation') },
         { key: 'stats', label: getBottomTabLabel('stats') },
         { key: 'parser', label: getBottomTabLabel('parser') },
         { key: 'schema', label: getBottomTabLabel('schema') },
@@ -111,7 +109,6 @@ export default function BottomPanelHeader({
       ]}
       tabVariant="icon"
       tabIconByKey={{
-        curation: BarChart3,
         stats: Layers,
         parser: FileCode,
         schema: Database,
@@ -135,13 +132,9 @@ export default function BottomPanelHeader({
           setTabStore(nextTab)
         })
       }}
-      searchVisible={!collapsed && searchOpen && (tab === 'curation' || tab === 'history')}
+      searchVisible={!collapsed && searchOpen && tab === 'history'}
       searchPlaceholder={
-        tab === 'curation'
-          ? UI_COPY.searchGraphPlaceholder
-          : tab === 'history'
-          ? UI_COPY.searchHistoryPlaceholder
-          : 'Search'
+        tab === 'history' ? UI_COPY.searchHistoryPlaceholder : 'Search'
       }
       searchQuery={searchQuery}
       onSearchChange={setSearchQuery}
