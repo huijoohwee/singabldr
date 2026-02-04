@@ -316,7 +316,10 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
     lsJson<MarkdownLayoutMode>(
       LS_KEYS.markdownLayoutMode,
       'viewer',
-      value => (value === 'editor' || value === 'viewer' || value === 'split' || value === 'presentation' || value === 'slides-gallery' ? (value === 'split' ? 'viewer' : value) : 'viewer'),
+      value =>
+        value === 'editor' || value === 'viewer' || value === 'split' || value === 'presentation' || value === 'slides-gallery'
+          ? value
+          : 'viewer',
     ),
   )
 
