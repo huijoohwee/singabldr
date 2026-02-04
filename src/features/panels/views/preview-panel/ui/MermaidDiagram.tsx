@@ -15,6 +15,7 @@ type MermaidRenderResult = {
 type MermaidApi = {
   initialize: (config: Record<string, unknown>) => void
   render: (id: string, code: string) => Promise<MermaidRenderResult>
+  registerLayoutLoaders?: (loaders: unknown) => void
 }
 
 const isMermaidApi = (val: unknown): val is MermaidApi => {
@@ -32,6 +33,25 @@ const getTestMermaidApi = (): MermaidApi | null => {
 
 let mermaidModulePromise: Promise<typeof import('mermaid')> | null = null
 let lastMermaidInitKey = ''
+let elkLayoutRegistered = false
+let elkLayoutsPromise: Promise<unknown> | null = null
+
+const ensureElkLayoutRegistered = async (mermaid: MermaidApi): Promise<void> => {
+  if (elkLayoutRegistered) return
+  if (typeof mermaid.registerLayoutLoaders !== 'function') {
+    elkLayoutRegistered = true
+    return
+  }
+  try {
+    if (!elkLayoutsPromise) elkLayoutsPromise = import('@mermaid-js/layout-elk').then(m => (m as any).default ?? m)
+    const loaders = await elkLayoutsPromise
+    mermaid.registerLayoutLoaders(loaders)
+  } catch {
+    void 0
+  } finally {
+    elkLayoutRegistered = true
+  }
+}
 
 const loadMermaidModule = async (): Promise<MermaidApi> => {
   const stub = getTestMermaidApi()
@@ -47,6 +67,7 @@ const loadMermaidModule = async (): Promise<MermaidApi> => {
 
 const initMermaid = async (config: MermaidInitConfig): Promise<MermaidApi> => {
   const mermaid = await loadMermaidModule()
+  await ensureElkLayoutRegistered(mermaid)
   const key = JSON.stringify(config || {})
   if (key !== lastMermaidInitKey) {
     try {
