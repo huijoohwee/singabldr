@@ -1,239 +1,44 @@
 import React from 'react'
-import BottomPanelParserTab from '@/components/BottomPanel/BottomPanelParserTab'
-import BottomPanelSchemaTab from '@/components/BottomPanel/BottomPanelSchemaTab'
 import BottomPanelStatsTab from '@/components/BottomPanel/BottomPanelStatsTab'
-import { useParserBottomPanelState } from '@/features/panels/hooks/useParserBottomPanelState'
-import OrchestratorSettingsSection from '@/features/panels/views/OrchestratorSettingsSection'
-import OrchestratorTextEditorSection from '@/features/panels/views/OrchestratorTextEditorSection'
-import SchemaUiEditorPane from '@/features/schema/ui/SchemaUiEditorPane'
 import HistoryView from '@/features/panels/views/HistoryView'
-import { useWorkflowExportActions } from '@/features/panels/hooks/useWorkflowExportActions'
 import { useGraphStore } from '@/hooks/useGraphStore'
-import { firstWarningText, noParserMatchMessage } from '@/features/parsers/uiUtils'
-import BottomPanelSchemaToolbar from '@/components/BottomPanel/BottomPanelSchemaToolbar'
-import BottomPanelOrchestratorToolbar from '@/components/BottomPanel/BottomPanelOrchestratorToolbar'
-import BottomPanelParserToolbar from '@/components/BottomPanel/BottomPanelParserToolbar'
-import type { GraphNode, GraphEdge } from '@/lib/graph/types'
+import type { GraphNode } from '@/lib/graph/types'
 import type { BottomTab } from '@/features/bottom-panel/open'
-import type { GraphSchema } from '@/lib/graph/schema'
-import { SCHEMA_SECTION_IDS, UI_COPY, type SchemaSectionId } from '@/lib/config'
-import { useOrchestratorBottomPanelState } from '@/features/panels/hooks/useOrchestratorBottomPanelState'
+import { UI_COPY } from '@/lib/config'
+import { importHistoryJsonLd as runImportHistoryJsonLd } from '@/features/panels/hooks/workflowJsonLdActions'
 
 type BottomPanelBodyProps = {
   tab: BottomTab
-  startTransition: (fn: () => void) => void
-  setTabStore: (tab: BottomTab) => void
-  schemaUiEditorOpen: boolean
-  setSchemaUiEditorOpen: (next: boolean) => void
-  schema: GraphSchema | null
-  schemaError: string
-  schemaUiStep31Collapsed: boolean
-  schemaUiStep32Collapsed: boolean
-  schemaUiStep33Collapsed: boolean
-  schemaUiStep332Collapsed: boolean
-  handleSchemaUiCollapseAll: () => void
-  handleSchemaUiExpandAll: () => void
-  setSchemaUiStep31Collapsed: (next: boolean) => void
-  setSchemaUiStep32Collapsed: (next: boolean) => void
-  setSchemaUiStep33Collapsed: (next: boolean) => void
-  setSchemaUiStep332Collapsed: (next: boolean) => void
-  sortedNodes: GraphNode[]
-  selectedNodeId: string | null
-  sortedEdges: GraphEdge[]
-  selectedEdgeId: string | null
-  parserScriptText: string
-  parserError: string
-  parserErrorHook: string
-  parserUiEditorOpen: boolean
-  setParserUiEditorOpen: (next: boolean) => void
   searchQuery: string
   nodes: GraphNode[]
-  schemaText: string
-  setSchemaText: (v: string) => void
 }
 
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 
 export default function BottomPanelBody({
   tab,
-  startTransition,
-  setTabStore,
-  schemaUiEditorOpen,
-  setSchemaUiEditorOpen,
-  schema,
-  schemaError,
-  schemaUiStep31Collapsed,
-  schemaUiStep32Collapsed,
-  schemaUiStep33Collapsed,
-  schemaUiStep332Collapsed,
-  handleSchemaUiCollapseAll,
-  handleSchemaUiExpandAll,
-  setSchemaUiStep31Collapsed,
-  setSchemaUiStep32Collapsed,
-  setSchemaUiStep33Collapsed,
-  setSchemaUiStep332Collapsed,
-  sortedNodes,
-  selectedNodeId,
-  sortedEdges,
-  selectedEdgeId,
-  parserScriptText,
-  parserError,
-  parserErrorHook,
-  parserUiEditorOpen,
-  setParserUiEditorOpen,
   searchQuery,
   nodes,
-  schemaText,
-  setSchemaText,
 }: BottomPanelBodyProps) {
-  const {
-    parserSelectionProps,
-    parserDataProps,
-    areAllSectionsCollapsed: areAllParserSectionsCollapsed,
-    setAllSectionsCollapsed: setAllParserSectionsCollapsed,
-  } = useParserBottomPanelState()
-  const graphData = useGraphStore(s => s.graphData)
-  const graphSchema = useGraphStore(s => s.schema)
-  const captureCanvasPngSnapshot = useGraphStore(s => s.captureCanvasPngSnapshot)
-  const captureCanvasSvgSnapshot = useGraphStore(s => s.captureCanvasSvgSnapshot)
-  const {
-    view: orchestratorView,
-    setView: setOrchestratorView,
-    sections: orchestratorSections,
-    areAllSectionsCollapsed: areAllOrchestratorSectionsCollapsed,
-    setAllSectionsCollapsed: setAllOrchestratorSectionsCollapsed,
-  } = useOrchestratorBottomPanelState()
-  const orchestratorSectionCollapsedById = orchestratorSections.byId
-  const orchestratorSectionSetters = orchestratorSections.setters
-
-  const orchestratorGraphRagCollapsed = orchestratorSectionCollapsedById.graphRag
-  const orchestratorPresetsCollapsed = orchestratorSectionCollapsedById.presets
-  const orchestratorEditorCollapsed = orchestratorSectionCollapsedById.editor
-  const orchestratorContextCollapsed = orchestratorSectionCollapsedById.context
-  const orchestratorWorkflowIndexingCollapsed = orchestratorSectionCollapsedById.workflowIndexing
-  const orchestratorWorkflowTracingCollapsed = orchestratorSectionCollapsedById.workflowTracing
-
-  const setOrchestratorGraphRagCollapsed = orchestratorSectionSetters.graphRag
-  const setOrchestratorPresetsCollapsed = orchestratorSectionSetters.presets
-  const setOrchestratorEditorCollapsed = orchestratorSectionSetters.editor
-  const setOrchestratorContextCollapsed = orchestratorSectionSetters.context
-  const setOrchestratorWorkflowIndexingCollapsed = orchestratorSectionSetters.workflowIndexing
-  const setOrchestratorWorkflowTracingCollapsed = orchestratorSectionSetters.workflowTracing
-  const schemaSectionCollapsedById: Record<SchemaSectionId, boolean> = {
-    schemaApplyPresets: schemaUiStep31Collapsed,
-    schemaTuneRules: schemaUiStep32Collapsed,
-    schemaCustomizeUi: schemaUiStep33Collapsed,
-    schemaValidationRules: schemaUiStep332Collapsed,
-  }
-
-  const allSchemaSectionsCollapsed = SCHEMA_SECTION_IDS.every(id => schemaSectionCollapsedById[id])
-
-  const toggleButtonClassName = React.useCallback(
-    (isActive: boolean) =>
-      `App-toolbar__btn text-xs ${
-        isActive
-          ? `${UI_THEME_TOKENS.button.activeBg} ${UI_THEME_TOKENS.button.activeText}`
-          : `${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.button.hoverBg}`
-      }`,
-    [],
-  )
-
-  const openPanelTab = React.useCallback(
-    (nextTab: BottomTab) => {
-      startTransition(() => setTabStore(nextTab))
-    },
-    [setTabStore, startTransition],
-  )
-  const validateGraph = React.useCallback(() => {
-    parserDataProps.onValidateGraph()
-  }, [parserDataProps])
-
-  const { importHistoryJsonLd } = useWorkflowExportActions({
-    parserDataExports: parserDataProps,
-    graphData,
-    graphSchema,
-    selectedNodeId,
-    selectedEdgeId,
-    captureCanvasSvgSnapshot,
-    captureCanvasPngSnapshot,
-  })
-
-  const parserMessage = noParserMatchMessage(
-    parserSelectionProps.detection.attemptedAutoDetect,
-    parserSelectionProps.detection.inputText,
-  )
-  const warningText = firstWarningText(parserSelectionProps.detection.warnings)
+  const upsertUiToast = useGraphStore(s => s.upsertUiToast)
+  const importHistoryJsonLd = React.useCallback(() => {
+    void runImportHistoryJsonLd({
+      setTransientExportStatus: (msg) => {
+        try {
+          upsertUiToast({ id: 'history-import', kind: 'info', message: msg, ttlMs: 5000 })
+        } catch {
+          void 0
+        }
+      },
+      markExported: () => void 0,
+    })
+  }, [upsertUiToast])
 
   return (
     <>
-      {tab === 'schema' && (
-        <BottomPanelSchemaToolbar
-          schemaUiEditorOpen={schemaUiEditorOpen}
-          toggleButtonClassName={toggleButtonClassName}
-          setSchemaUiEditorOpen={setSchemaUiEditorOpen}
-          allSchemaSectionsCollapsed={allSchemaSectionsCollapsed}
-          handleSchemaUiCollapseAll={handleSchemaUiCollapseAll}
-          handleSchemaUiExpandAll={handleSchemaUiExpandAll}
-        />
-      )}
-
-      {tab === 'orchestrator' && (
-        <BottomPanelOrchestratorToolbar
-          orchestratorView={orchestratorView}
-          setOrchestratorView={setOrchestratorView}
-          areAllOrchestratorSectionsCollapsed={areAllOrchestratorSectionsCollapsed}
-          setAllOrchestratorSectionsCollapsed={setAllOrchestratorSectionsCollapsed}
-          toggleButtonClassName={toggleButtonClassName}
-        />
-      )}
-
-      {tab === 'parser' && (
-        <BottomPanelParserToolbar
-          parserUiEditorOpen={parserUiEditorOpen}
-          setParserUiEditorOpen={setParserUiEditorOpen}
-          toggleButtonClassName={toggleButtonClassName}
-          parserMessage={parserMessage}
-          warningText={warningText}
-          hasSelectedSpec={parserSelectionProps.detection.hasSelectedSpec}
-          areAllParserSectionsCollapsed={areAllParserSectionsCollapsed}
-          setAllParserSectionsCollapsed={setAllParserSectionsCollapsed}
-        />
-      )}
-
       <section className="flex-1 min-h-0 overflow-hidden px-3 pb-1" aria-label="Panel Content">
         {tab === 'stats' ? (
           <BottomPanelStatsTab />
-        ) : tab === 'parser' ? (
-          <BottomPanelParserTab
-            parserScriptText={parserScriptText}
-            parserError={parserError}
-            parserErrorHook={parserErrorHook}
-            parserUiEditorOpen={parserUiEditorOpen}
-            parserSelectionProps={parserSelectionProps}
-            parserDataProps={parserDataProps}
-          />
-        ) : tab === 'orchestrator' ? (
-          <section className="h-full min-h-0 flex flex-col overflow-auto" aria-label="Orchestrator Panel">
-            {orchestratorView === 'ui' ? (
-              <OrchestratorSettingsSection
-                variant="bottomPanel"
-                graphRagCollapsed={orchestratorGraphRagCollapsed}
-                presetsCollapsed={orchestratorPresetsCollapsed}
-                editorCollapsed={orchestratorEditorCollapsed}
-                contextCollapsed={orchestratorContextCollapsed}
-                setGraphRagCollapsed={setOrchestratorGraphRagCollapsed}
-                setPresetsCollapsed={setOrchestratorPresetsCollapsed}
-                setEditorCollapsed={setOrchestratorEditorCollapsed}
-                setContextCollapsed={setOrchestratorContextCollapsed}
-                indexingCollapsed={orchestratorWorkflowIndexingCollapsed}
-                setIndexingCollapsed={setOrchestratorWorkflowIndexingCollapsed}
-                tracingCollapsed={orchestratorWorkflowTracingCollapsed}
-                setTracingCollapsed={setOrchestratorWorkflowTracingCollapsed}
-              />
-            ) : (
-              <OrchestratorTextEditorSection />
-            )}
-          </section>
         ) : tab === 'history' ? (
           <section className="h-full min-h-0 flex flex-col overflow-auto" aria-label="History Panel">
             <header className={`px-3 py-2 border-b ${UI_THEME_TOKENS.panel.divider}`}>
@@ -247,20 +52,8 @@ export default function BottomPanelBody({
             </header>
             <HistoryView searchQuery={searchQuery} />
           </section>
-        ) : tab === 'schema' && schemaUiEditorOpen && schema ? (
-          <SchemaUiEditorPane
-            schemaError={schemaError}
-            schemaUiStep31Collapsed={schemaUiStep31Collapsed}
-            schemaUiStep32Collapsed={schemaUiStep32Collapsed}
-            schemaUiStep33Collapsed={schemaUiStep33Collapsed}
-            schemaUiStep332Collapsed={schemaUiStep332Collapsed}
-            onToggleStep31={next => setSchemaUiStep31Collapsed(next)}
-            onToggleStep32={next => setSchemaUiStep32Collapsed(next)}
-            onToggleStep33={next => setSchemaUiStep33Collapsed(next)}
-            onToggleStep332={next => setSchemaUiStep332Collapsed(next)}
-          />
         ) : (
-          <BottomPanelSchemaTab schemaText={schemaText} schemaError={schemaError} onSchemaTextChange={setSchemaText} />
+          <BottomPanelStatsTab />
         )}
         <datalist id="node-ids">
           {nodes.map(n => (

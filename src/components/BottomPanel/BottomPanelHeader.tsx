@@ -4,17 +4,13 @@ import HeaderActions from '@/features/panels/ui/HeaderActions'
 import { getBottomTabLabel, PANEL_MAX_RATIO } from '@/features/panels/config'
 import { openBottomPanel, type BottomTab } from '@/features/bottom-panel/open'
 import { DEFAULT_BOTTOM_PANEL_HEIGHT_RATIO } from '@/features/bottom-panel/constants'
-import { Database, FileCode, GitBranch, History, Layers, MonitorPlay } from 'lucide-react'
+import { History, Layers, MonitorPlay } from 'lucide-react'
 import { UI_COPY } from '@/lib/config'
 
 function toBottomTabFromHeaderKey(key: string): BottomTab | null {
   if (
     key === 'stats' ||
-    key === 'parser' ||
-    key === 'schema' ||
-    key === 'orchestrator' ||
     key === 'render' ||
-    key === 'settings' ||
     key === 'history'
   ) {
     return key
@@ -34,10 +30,6 @@ type BottomPanelHeaderProps = {
   searchQuery: string
   setSearchQuery: (value: string) => void
   onToggleSearch: () => void
-  onApplyParser: () => void
-  onApplySchema: () => void
-  onResetParser: () => void
-  onResetSchema: () => void
 }
 
 export default function BottomPanelHeader({
@@ -52,28 +44,10 @@ export default function BottomPanelHeader({
   searchQuery,
   setSearchQuery,
   onToggleSearch,
-  onApplyParser,
-  onApplySchema,
-  onResetParser,
-  onResetSchema,
 }: BottomPanelHeaderProps) {
   const canSearch = !collapsed && tab === 'history'
-  const applyAction =
-    !collapsed
-      ? tab === 'parser'
-        ? onApplyParser
-        : tab === 'schema'
-        ? onApplySchema
-        : undefined
-      : undefined
-  const resetAction =
-    !collapsed
-      ? tab === 'parser'
-        ? onResetParser
-        : tab === 'schema'
-        ? onResetSchema
-        : undefined
-      : undefined
+  const applyAction = undefined
+  const resetAction = undefined
 
   return (
     <TabHeader
@@ -101,18 +75,12 @@ export default function BottomPanelHeader({
       }}
       tabs={[
         { key: 'stats', label: getBottomTabLabel('stats') },
-        { key: 'parser', label: getBottomTabLabel('parser') },
-        { key: 'schema', label: getBottomTabLabel('schema') },
-        { key: 'orchestrator', label: getBottomTabLabel('orchestrator') },
         { key: 'render', label: getBottomTabLabel('render') },
         { key: 'history', label: getBottomTabLabel('history') },
       ]}
       tabVariant="icon"
       tabIconByKey={{
         stats: Layers,
-        parser: FileCode,
-        schema: Database,
-        orchestrator: GitBranch,
         render: MonitorPlay,
         history: History,
       }}
