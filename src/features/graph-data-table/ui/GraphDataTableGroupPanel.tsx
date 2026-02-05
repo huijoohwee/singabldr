@@ -6,6 +6,7 @@ import { useGraphStore } from '@/hooks/useGraphStore'
 import { getIconSizeClass } from '@/lib/ui'
 import { UI_COPY, UI_LABELS } from '@/lib/config'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
+import { usePanelTypography } from '@/lib/ui/panelTypography'
 
 export interface GroupPanelProps {
   panelTitle: string
@@ -46,25 +47,24 @@ export function GroupPanel({
   columnLabelByKey,
   onClose,
 }: GroupPanelProps) {
+  const panelTypography = usePanelTypography()
   const uiIconScale = useGraphStore(s => s.uiIconScale)
   const uiIconStrokeWidth = useGraphStore(s => s.uiIconStrokeWidth)
   const iconSizeClass = getIconSizeClass(uiIconScale)
-  const uiPanelTextFontClass = useGraphStore(s => s.uiPanelTextFontClass || 'font-sans')
-  const uiPanelKeyValueTextSizeClass = useGraphStore(s => s.uiPanelKeyValueTextSizeClass || 'text-xs')
 
   return (
     <section
-      className={`z-50 border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} ${UI_THEME_TOKENS.text.primary} shadow-md outline-none flex max-h-80 w-80 sm:w-96 md:w-[384px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-lg p-4 relative ${uiPanelTextFontClass}`}
+      className={`z-50 border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} ${UI_THEME_TOKENS.text.primary} shadow-md outline-none flex max-h-80 w-80 sm:w-96 md:w-[384px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-lg p-4 relative ${panelTypography.panelTextClass}`}
       aria-label="Group Panel"
     >
-      <div className={`mb-2 flex items-center justify-between gap-2 ${uiPanelKeyValueTextSizeClass}`}>
+      <div className={`mb-2 flex items-center justify-between gap-2 ${panelTypography.textSizeClass}`}>
         <div className="font-medium">{panelTitle}</div>
         <button type="button" className={secondaryButtonClassName} onClick={onClose}>
           {UI_LABELS.close}
         </button>
       </div>
       <div className="flex flex-1 flex-col gap-3 overflow-auto pt-2 pb-4">
-        <div className={`flex items-center justify-between gap-2 ${uiPanelKeyValueTextSizeClass}`}>
+        <div className={`flex items-center justify-between gap-2 ${panelTypography.textSizeClass}`}>
           <div className={UI_THEME_TOKENS.text.secondary}>{UI_COPY.graphDataTableGroupRowsByLabel}</div>
           <button
             type="button"
@@ -79,7 +79,7 @@ export function GroupPanel({
         <div className="flex flex-col gap-2">
           <button
             type="button"
-            className={`inline-flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-xs shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 ${
+            className={`inline-flex items-center justify-between gap-2 rounded-md border px-2 py-1 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 ${panelTypography.textSizeClass} ${
               groupKey === '' ? uiDataTableToggleActiveClassName : `${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} ${UI_THEME_TOKENS.button.text}`
             }`}
             onClick={() => setGroupKey('')}
@@ -90,7 +90,7 @@ export function GroupPanel({
             <button
               key={option.value}
               type="button"
-              className={`inline-flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-xs shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 ${
+              className={`inline-flex items-center justify-between gap-2 rounded-md border px-2 py-1 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 ${panelTypography.textSizeClass} ${
                 groupKey === option.value ? uiDataTableToggleActiveClassName : `${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} ${UI_THEME_TOKENS.button.text}`
               }`}
               onClick={() => setGroupKey(option.value)}
@@ -103,9 +103,9 @@ export function GroupPanel({
         </div>
         <div className={`mt-3 flex flex-col gap-2 border-t ${UI_THEME_TOKENS.panel.divider} pt-3`}>
           <div className="flex items-center justify-between gap-2">
-            <div className={`${uiPanelKeyValueTextSizeClass} ${UI_THEME_TOKENS.text.secondary}`}>{UI_COPY.graphDataTableAggregateNumericFieldsLabel}</div>
+            <div className={`${panelTypography.textSizeClass} ${UI_THEME_TOKENS.text.secondary}`}>{UI_COPY.graphDataTableAggregateNumericFieldsLabel}</div>
             <div className="flex items-center gap-2">
-              <label className={`inline-flex items-center gap-1 ${uiPanelKeyValueTextSizeClass} ${UI_THEME_TOKENS.text.secondary}`}>
+              <label className={`inline-flex items-center gap-1 ${panelTypography.textSizeClass} ${UI_THEME_TOKENS.text.secondary}`}>
                 <input
                   type="checkbox"
                   className={`h-3 w-3 rounded ${UI_THEME_TOKENS.input.border} text-blue-500 focus:ring-blue-500`}
@@ -114,7 +114,7 @@ export function GroupPanel({
                 />
                 <span>Include mixed</span>
               </label>
-              <label className={`inline-flex items-center gap-1 ${uiPanelKeyValueTextSizeClass} ${UI_THEME_TOKENS.text.secondary}`}>
+              <label className={`inline-flex items-center gap-1 ${panelTypography.textSizeClass} ${UI_THEME_TOKENS.text.secondary}`}>
                 <input
                   type="checkbox"
                   className={`h-3 w-3 rounded ${UI_THEME_TOKENS.input.border} text-blue-500 focus:ring-blue-500`}
@@ -123,7 +123,7 @@ export function GroupPanel({
                 />
                 <span>Treat ID as numeric</span>
               </label>
-              <label className={`inline-flex items-center gap-1 ${uiPanelKeyValueTextSizeClass} ${UI_THEME_TOKENS.text.secondary}`}>
+              <label className={`inline-flex items-center gap-1 ${panelTypography.textSizeClass} ${UI_THEME_TOKENS.text.secondary}`}>
                 <input
                   type="checkbox"
                   className={`h-3 w-3 rounded ${UI_THEME_TOKENS.input.border} text-blue-500 focus:ring-blue-500`}
@@ -132,7 +132,7 @@ export function GroupPanel({
                 />
                 <span>Treat Source as numeric</span>
               </label>
-              <label className={`inline-flex items-center gap-1 ${uiPanelKeyValueTextSizeClass} ${UI_THEME_TOKENS.text.secondary}`}>
+              <label className={`inline-flex items-center gap-1 ${panelTypography.textSizeClass} ${UI_THEME_TOKENS.text.secondary}`}>
                 <input
                   type="checkbox"
                   className={`h-3 w-3 rounded ${UI_THEME_TOKENS.input.border} text-blue-500 focus:ring-blue-500`}
@@ -151,7 +151,7 @@ export function GroupPanel({
                 <button
                   key={key}
                   type="button"
-                  className={`inline-flex items-center justify-between gap-2 rounded-md border px-2 py-1 text-xs shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 ${
+                  className={`inline-flex items-center justify-between gap-2 rounded-md border px-2 py-1 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 ${panelTypography.textSizeClass} ${
                     isActive ? uiDataTableToggleActiveClassName : `${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} ${UI_THEME_TOKENS.button.text}`
                   }`}
                   onClick={() => {

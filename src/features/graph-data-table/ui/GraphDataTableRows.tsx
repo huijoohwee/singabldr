@@ -301,9 +301,9 @@ export function GraphDataTableRows({
     >
       <th
         scope="row"
-              className={`group p-0 ${borderClass} border-r ${UI_THEME_TOKENS.table.cellBorder} sticky left-0 z-10 ${indexColumnWidthClassName} ${UI_THEME_TOKENS.table.headerBg} text-xs font-normal ${UI_THEME_TOKENS.table.textSecondary} text-center align-top`}
-              data-row-index={rowIndex}
-            >
+        className={`group p-0 ${borderClass} border-r ${UI_THEME_TOKENS.table.cellBorder} sticky left-0 z-10 ${indexColumnWidthClassName} ${UI_THEME_TOKENS.table.headerBg} ${uiPanelKeyValueTextSizeClass} font-normal ${UI_THEME_TOKENS.table.textSecondary} text-center align-top`}
+        data-row-index={rowIndex}
+      >
               <div className="relative flex items-center justify-center h-8">
                 {scopeBorderColor ? (
                   <svg

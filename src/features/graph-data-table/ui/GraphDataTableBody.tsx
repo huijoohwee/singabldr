@@ -412,7 +412,7 @@ export const BodyCell = React.memo(function BodyCell({
               {filteredValues.map((value, i) => (
                 <span
                   key={`${value}-${i}`}
-                  className={`inline-flex items-center rounded-full ${UI_THEME_TOKENS.badge.chip} px-2 py-0.5 text-[11px] leading-tight ${UI_THEME_TOKENS.text.primary} max-w-full`}
+                  className={`inline-flex items-center rounded-full ${UI_THEME_TOKENS.badge.chip} px-2 py-0.5 leading-tight ${UI_THEME_TOKENS.text.primary} max-w-full`}
                 >
                   {value}
                 </span>

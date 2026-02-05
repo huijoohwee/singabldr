@@ -4,6 +4,7 @@ import { DropdownPanel } from '@/lib/ui/overlay'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { getIconSizeClass } from '@/lib/ui'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
+import { usePanelTypography } from '@/lib/ui/panelTypography'
 
 export interface FilterComboboxOption<T extends string> {
   value: T
@@ -23,6 +24,7 @@ export function FilterCombobox<T extends string>({ value, options, onChange, cla
   const uiIconScale = useGraphStore(s => s.uiIconScale)
   const uiIconStrokeWidth = useGraphStore(s => s.uiIconStrokeWidth)
   const iconSizeClass = getIconSizeClass(uiIconScale)
+  const panelTypography = usePanelTypography()
 
   const selectedLabel = React.useMemo(
     () => options.find(option => option.value === value)?.label ?? '',
@@ -47,7 +49,7 @@ export function FilterCombobox<T extends string>({ value, options, onChange, cla
           onClose={() => setIsOpen(false)}
           align="bottom-left"
         >
-          <div className={`z-50 w-40 rounded-md border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} p-1 text-xs ${UI_THEME_TOKENS.text.primary} shadow-md`}>
+          <menu className={`z-50 w-40 rounded-md border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} p-1 ${panelTypography.microLabelClass} ${UI_THEME_TOKENS.text.primary} shadow-md list-none m-0`}>
             {options.map(option => (
               <button
                 key={option.value}
@@ -61,7 +63,7 @@ export function FilterCombobox<T extends string>({ value, options, onChange, cla
                 <span className="truncate">{option.label}</span>
               </button>
             ))}
-          </div>
+          </menu>
         </DropdownPanel>
       )}
     </>
@@ -69,7 +71,7 @@ export function FilterCombobox<T extends string>({ value, options, onChange, cla
 }
 
 export const iconButtonClassName =
-  `inline-flex items-center justify-center whitespace-nowrap rounded-md border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} text-xs ${UI_THEME_TOKENS.button.text} shadow-sm ${UI_THEME_TOKENS.button.hoverBg} focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 disabled:pointer-events-none disabled:opacity-50 h-7 w-7`
+  `inline-flex items-center justify-center whitespace-nowrap rounded-md border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} ${UI_THEME_TOKENS.button.text} shadow-sm ${UI_THEME_TOKENS.button.hoverBg} focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 disabled:pointer-events-none disabled:opacity-50 h-7 w-7`
 
 export const secondaryButtonClassName =
-  `inline-flex items-center justify-center whitespace-nowrap font-normal transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 disabled:pointer-events-none disabled:opacity-50 gap-1.5 text-xs h-7 px-2 rounded-md border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} ${UI_THEME_TOKENS.button.text} shadow-sm ${UI_THEME_TOKENS.button.hoverBg}`
+  `inline-flex items-center justify-center whitespace-nowrap font-normal transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 disabled:pointer-events-none disabled:opacity-50 gap-1.5 h-7 px-2 rounded-md border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} ${UI_THEME_TOKENS.button.text} shadow-sm ${UI_THEME_TOKENS.button.hoverBg}`

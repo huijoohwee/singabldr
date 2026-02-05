@@ -8,10 +8,12 @@ type SlideHeaderProps = {
   page: number
   total: number
   uiPanelTextFontClass: string
+  uiPanelMicroLabelTextSizeClass: string
+  uiPanelMonospaceTextClass: string
 }
 
 export function SlideHeader(props: SlideHeaderProps) {
-  const { meta, heading, page, total, uiPanelTextFontClass } = props
+  const { meta, heading, page, total, uiPanelTextFontClass, uiPanelMicroLabelTextSizeClass, uiPanelMonospaceTextClass } = props
   if (
     !heading &&
     !meta.authors.length &&
@@ -29,7 +31,7 @@ export function SlideHeader(props: SlideHeaderProps) {
   if (meta.themeStyle === 'academic') {
     return (
       <header
-        className={`absolute top-0 left-0 w-full h-10 px-8 flex justify-between items-center text-xs ${UI_THEME_TOKENS.panel.bg}/95 border-b ${UI_THEME_TOKENS.panel.border} z-20 ${uiPanelTextFontClass}`}
+        className={`absolute top-0 left-0 w-full h-10 px-8 flex justify-between items-center ${uiPanelMicroLabelTextSizeClass} ${UI_THEME_TOKENS.panel.bg}/95 border-b ${UI_THEME_TOKENS.panel.border} z-20 ${uiPanelTextFontClass}`}
       >
         <div className="min-w-0 flex items-center gap-4">
           {heading ? (
@@ -43,7 +45,7 @@ export function SlideHeader(props: SlideHeaderProps) {
           ) : null}
         </div>
         <div className={`flex items-center gap-3 ${UI_THEME_TOKENS.text.secondary}`}>
-          <span className={`font-mono ${UI_THEME_TOKENS.text.tertiary} tabular-nums`}>
+          <span className={`${uiPanelMonospaceTextClass} ${UI_THEME_TOKENS.text.tertiary} tabular-nums`}>
             {page} <span className={`mx-1 ${UI_THEME_TOKENS.text.tertiary}`}>/</span> {total}
           </span>
         </div>
@@ -54,7 +56,9 @@ export function SlideHeader(props: SlideHeaderProps) {
   return (
     <header
       className={[
-        'fixed top-0 left-0 w-full h-8 px-4 text-[10px] border-b flex justify-between items-center z-20 font-sans',
+        'fixed top-0 left-0 w-full h-8 px-4 border-b flex justify-between items-center z-20',
+        uiPanelTextFontClass,
+        uiPanelMicroLabelTextSizeClass,
         UI_THEME_TOKENS.text.tertiary,
         UI_THEME_TOKENS.panel.bg,
         UI_THEME_TOKENS.panel.border,
@@ -64,7 +68,7 @@ export function SlideHeader(props: SlideHeaderProps) {
         {heading ? <span className="truncate">{heading}</span> : null}
         {!heading && meta.meeting ? <span className="truncate">{meta.meeting}</span> : null}
       </div>
-      <div className="font-mono opacity-60">
+      <div className={`${uiPanelMonospaceTextClass} opacity-60`}>
         {page} / {total}
       </div>
     </header>
@@ -76,10 +80,12 @@ type SlideFooterProps = {
   page: number
   total: number
   uiPanelTextFontClass: string
+  uiPanelMicroLabelTextSizeClass: string
+  uiPanelMonospaceTextClass: string
 }
 
 export function SlideFooter(props: SlideFooterProps) {
-  const { meta, page, total, uiPanelTextFontClass } = props
+  const { meta, page, total, uiPanelTextFontClass, uiPanelMicroLabelTextSizeClass, uiPanelMonospaceTextClass } = props
   if (
     !meta.authors.length &&
     !meta.meeting &&
@@ -96,7 +102,7 @@ export function SlideFooter(props: SlideFooterProps) {
   if (meta.themeStyle === 'academic') {
     return (
       <footer
-        className={`fixed bottom-0 left-0 w-full h-8 px-4 flex justify-between items-center text-[10px] ${UI_THEME_TOKENS.panel.bg}/95 border-t ${UI_THEME_TOKENS.panel.border} z-10 ${uiPanelTextFontClass}`}
+        className={`fixed bottom-0 left-0 w-full h-8 px-4 flex justify-between items-center ${uiPanelMicroLabelTextSizeClass} ${UI_THEME_TOKENS.panel.bg}/95 border-t ${UI_THEME_TOKENS.panel.border} z-10 ${uiPanelTextFontClass}`}
       >
         <div className="min-w-0 flex items-center gap-4">
           {meta.meeting && (
@@ -116,7 +122,7 @@ export function SlideFooter(props: SlideFooterProps) {
               {[meta.institution, meta.venue].filter(Boolean).join(' · ')}
             </span>
           )}
-          <span className={`font-mono ${UI_THEME_TOKENS.text.tertiary} tabular-nums`}>
+          <span className={`${uiPanelMonospaceTextClass} ${UI_THEME_TOKENS.text.tertiary} tabular-nums`}>
             {page} <span className={`mx-1 ${UI_THEME_TOKENS.text.tertiary}`}>/</span> {total}
           </span>
         </div>
@@ -127,7 +133,9 @@ export function SlideFooter(props: SlideFooterProps) {
   return (
     <footer
       className={[
-        'fixed bottom-0 left-0 w-full h-8 px-4 text-[10px] border-t flex justify-between items-center z-10 font-sans',
+        'fixed bottom-0 left-0 w-full h-8 px-4 border-t flex justify-between items-center z-10',
+        uiPanelTextFontClass,
+        uiPanelMicroLabelTextSizeClass,
         UI_THEME_TOKENS.text.tertiary,
         UI_THEME_TOKENS.panel.bg,
         UI_THEME_TOKENS.panel.border,
@@ -152,7 +160,7 @@ export function SlideFooter(props: SlideFooterProps) {
           </a>
         )}
       </div>
-      <div className="font-mono opacity-60 shrink-0">
+      <div className={`${uiPanelMonospaceTextClass} opacity-60 shrink-0`}>
         {page} / {total}
       </div>
     </footer>

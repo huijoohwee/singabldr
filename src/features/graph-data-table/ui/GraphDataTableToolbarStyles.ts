@@ -21,7 +21,7 @@ export const UI_COLOR_DANGER_RED_BG = 'bg-red-50 dark:bg-red-900/20'
 export const UI_COLOR_DANGER_RED_TEXT = 'text-red-700 dark:text-red-400'
 
 export const uiDangerButtonClassName =
-  `App-toolbar__btn text-xs border ${UI_COLOR_DANGER_RED_BORDER} ${UI_COLOR_DANGER_RED_BG} ${UI_COLOR_DANGER_RED_TEXT}`
+  `App-toolbar__btn border ${UI_COLOR_DANGER_RED_BORDER} ${UI_COLOR_DANGER_RED_BG} ${UI_COLOR_DANGER_RED_TEXT}`
 
 export const uiToolbarToggleActiveClassName = `${UI_COLOR_PRIMARY_BLUE_BORDER} ${UI_COLOR_PRIMARY_BLUE_BG} ${UI_THEME_TOKENS.button.activeText}`
 
@@ -42,12 +42,12 @@ export const uiPrimaryIconInactiveClassName = UI_THEME_TOKENS.icon.color
 
 export const uiPrimaryLinkClassName = `${UI_COLOR_PRIMARY_BLUE} hover:underline`
 
-export const uiPrimaryLinkSmallClassName = `text-xs ${UI_COLOR_PRIMARY_BLUE} hover:underline`
+export const uiPrimaryLinkSmallClassName = `${UI_COLOR_PRIMARY_BLUE} hover:underline`
 
 export const uiPrimaryLinkButtonClassName = `underline ${UI_COLOR_PRIMARY_BLUE} hover:text-blue-800 dark:hover:text-blue-300 focus:outline-none`
 
 export const graphDataTableToolbarButtonClassName = (active: boolean) =>
-  `inline-flex items-center justify-center whitespace-nowrap font-normal transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 disabled:pointer-events-none disabled:opacity-50 gap-2 border ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.panel.bg} shadow-sm ${UI_THEME_TOKENS.button.hoverBg} rounded-md text-xs h-7 px-2 shrink-0 truncate ${
+  `inline-flex items-center justify-center whitespace-nowrap font-normal transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 disabled:pointer-events-none disabled:opacity-50 gap-2 border ${UI_THEME_TOKENS.button.text} ${UI_THEME_TOKENS.panel.bg} shadow-sm ${UI_THEME_TOKENS.button.hoverBg} rounded-md h-7 px-2 shrink-0 truncate ${
     active ? `${UI_THEME_TOKENS.button.hoverBg}` : `${UI_THEME_TOKENS.panel.border}`
   }`;
 

@@ -212,6 +212,7 @@ type BuildSlideBodyArgs = {
   selectionKind: 'node' | 'edge' | null
   uiPanelTextFontClass: string
   uiPanelMonospaceTextClass: string
+  uiPanelMicroLabelTextSizeClass: string
   previewOverlayScope: 'viewport' | 'container'
   previewOverlayPortalTarget: HTMLElement | null
   activeFragmentConfig: MarkdownFragmentConfig
@@ -232,6 +233,8 @@ export const buildSlideBody = (args: BuildSlideBodyArgs): React.ReactNode => {
     slideTokens,
     headMeta,
     uiPanelTextFontClass,
+    uiPanelMonospaceTextClass,
+    uiPanelMicroLabelTextSizeClass,
     mermaidFrontmatterConfig,
   } = args
 
@@ -275,6 +278,8 @@ export const buildSlideBody = (args: BuildSlideBodyArgs): React.ReactNode => {
       page={safeActiveSlideId + 1}
       total={slides.length}
       uiPanelTextFontClass={uiPanelTextFontClass}
+      uiPanelMicroLabelTextSizeClass={uiPanelMicroLabelTextSizeClass}
+      uiPanelMonospaceTextClass={uiPanelMonospaceTextClass}
     />
   )
   
@@ -348,6 +353,8 @@ export const buildSlideBody = (args: BuildSlideBodyArgs): React.ReactNode => {
         page={safeActiveSlideId + 1}
         total={slides.length}
         uiPanelTextFontClass={uiPanelTextFontClass}
+        uiPanelMicroLabelTextSizeClass={uiPanelMicroLabelTextSizeClass}
+        uiPanelMonospaceTextClass={uiPanelMonospaceTextClass}
       />
     </section>
   )
@@ -360,6 +367,7 @@ type BuildSlidePreviewArgs = {
   activeDocumentPath: string
   uiPanelTextFontClass: string
   uiPanelMonospaceTextClass: string
+  uiPanelMicroLabelTextSizeClass?: string
   mermaidFrontmatterConfig: Record<string, unknown> | null
   rootThemeMode: 'light' | 'dark'
   previewOverlayScope: 'viewport' | 'container'
@@ -375,12 +383,14 @@ export const buildSlidePreview = (args: BuildSlidePreviewArgs): React.ReactNode 
     activeDocumentPath,
     uiPanelTextFontClass,
     uiPanelMonospaceTextClass,
+    uiPanelMicroLabelTextSizeClass: uiPanelMicroLabelTextSizeClassRaw,
     mermaidFrontmatterConfig,
     rootThemeMode,
     previewOverlayScope,
     previewOverlayPortalTarget,
     fullDocTokens,
   } = args
+  const uiPanelMicroLabelTextSizeClass = uiPanelMicroLabelTextSizeClassRaw || 'text-[10px]'
 
   const slide = slides[slideIdx]
   if (!slide) return null
@@ -410,6 +420,7 @@ export const buildSlidePreview = (args: BuildSlidePreviewArgs): React.ReactNode 
     markdownPresentationMode: true,
     uiPanelTextFontClass,
     uiPanelMonospaceTextClass,
+    uiPanelMicroLabelTextSizeClass,
     mermaidFrontmatterConfig,
     rootThemeMode,
     previewOverlayScope,

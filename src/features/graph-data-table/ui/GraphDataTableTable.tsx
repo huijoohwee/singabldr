@@ -4,6 +4,7 @@ import type { GraphEdge, GraphNode, GraphData } from '@/lib/graph/types'
 import type { GraphSchema } from '@/lib/graph/schema'
 import { getRendererPalette } from '@/lib/graph/schema'
 import { useActiveGraphRenderData } from '@/hooks/useActiveGraphData'
+import { usePanelTypography } from '@/lib/ui/panelTypography'
 import {
   type GraphDataTableColumnKey,
   type GraphDataTableAggregateVizMode,
@@ -125,23 +126,19 @@ export const GraphDataTable = React.memo(function GraphDataTable({
   onRequestHideColumn,
   onRequestSortByColumn,
 }: GraphDataTableProps) {
+  const panelTypography = usePanelTypography()
+  const uiPanelMonospaceTextClass = panelTypography.monospaceTextClass
+  const uiPanelKeyValueTextSizeClass = panelTypography.textSizeClass
   const stepNoneLabelPx = useGraphStore(s => s.graphDataTableFrozenDragStepNoneLabelPx)
   const stepLabelIdPx = useGraphStore(s => s.graphDataTableFrozenDragStepLabelIdPx)
   const headerCellBaseClassName =
     `relative p-0 border-b ${UI_THEME_TOKENS.table.cellBorder} border-r ${UI_THEME_TOKENS.table.cellBorder} last:border-r-0`
   const headerHeightClassName = 'h-8'
   const bodyVerticalPaddingClassName = 'py-1'
-  const bodyTextSizeClassName = 'text-xs'
-  const bodyCellBaseClassName = `px-2 ${bodyVerticalPaddingClassName} ${bodyTextSizeClassName} align-top border-b ${UI_THEME_TOKENS.table.cellBorder} border-r ${UI_THEME_TOKENS.table.cellBorder} last:border-r-0`
+  const bodyCellBaseClassName = `px-2 ${bodyVerticalPaddingClassName} ${panelTypography.textSizeClass} align-top border-b ${UI_THEME_TOKENS.table.cellBorder} border-r ${UI_THEME_TOKENS.table.cellBorder} last:border-r-0`
   const textInputClassName =
-    `h-7 text-xs w-full px-2 border ${UI_THEME_TOKENS.input.border} rounded-md ${UI_THEME_TOKENS.input.bg} ${UI_THEME_TOKENS.input.text} focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500`
-  const uiPanelMonospaceTextClass = useGraphStore(
-    s => s.uiPanelMonospaceTextClass || 'font-mono text-xs',
-  )
-  const uiPanelKeyValueTextSizeClass = useGraphStore(
-    s => s.uiPanelKeyValueTextSizeClass || 'text-xs',
-  )
-  const monoTextInputClassName = `${textInputClassName} ${uiPanelMonospaceTextClass}`
+    `h-7 w-full px-2 border ${UI_THEME_TOKENS.input.border} rounded-md ${UI_THEME_TOKENS.input.bg} ${UI_THEME_TOKENS.input.text} focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-500 ${panelTypography.fontClass} ${panelTypography.textSizeClass}`
+  const monoTextInputClassName = `${textInputClassName} ${panelTypography.monospaceTextClass}`
   const indexColumnWidthClassName = 'w-8'
 
   const enableVirtualTables = useGraphStore(s => s.enableVirtualTables)
@@ -501,7 +498,7 @@ export const GraphDataTable = React.memo(function GraphDataTable({
           <tr className="text-left">
             <th
               scope="col"
-              className={`${headerCellBaseClassName} ${headerHeightClassName} group p-0 sticky left-0 top-0 z-40 ${indexColumnWidthClassName} ${UI_THEME_TOKENS.table.headerBg} text-xs font-normal ${UI_THEME_TOKENS.table.textSecondary} text-center`}
+              className={`${headerCellBaseClassName} ${headerHeightClassName} group p-0 sticky left-0 top-0 z-40 ${indexColumnWidthClassName} ${UI_THEME_TOKENS.table.headerBg} ${panelTypography.microLabelClass} ${UI_THEME_TOKENS.table.textSecondary} text-center`}
             >
               <span className="relative flex items-center justify-center h-8">
                 <span className={`${uiPanelMonospaceTextClass} tabular-nums ${UI_THEME_TOKENS.table.textSecondary}`}>#</span>
@@ -512,6 +509,7 @@ export const GraphDataTable = React.memo(function GraphDataTable({
                 key={columnKey}
                 columnKey={columnKey}
                 label={columnLabelByKey.get(columnKey) ?? columnKey}
+                panelTypography={panelTypography}
                 headerCellBaseClassName={headerCellBaseClassName}
                 headerHeightClassName={headerHeightClassName}
                 sortKey={sortKey}
