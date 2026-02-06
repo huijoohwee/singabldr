@@ -15,6 +15,7 @@ import type { GraphFieldSettingsResolved } from '@/features/graph-fields/graphFi
 import { FrozenAreaResizeHandle, FROZEN_DATA_COLUMN_LEFT } from './GraphDataTableHeader'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import { MarkdownStructuredTextEditor } from '@/features/markdown/ui/MarkdownStructuredTextEditor'
+import type { PanelTypography } from '@/lib/ui/panelTypography'
 
 interface BodyCellProps {
   columnKey: GraphDataTableColumnKey
@@ -28,6 +29,7 @@ interface BodyCellProps {
   textInputClassName: string
   monoTextInputClassName: string
   uiPanelMonospaceTextClass: string
+  panelTypography: PanelTypography
   activeNode: GraphNode | undefined
   activeEdge: GraphEdge | undefined
   updateNode: (id: string, patch: Partial<GraphNode>) => void
@@ -95,6 +97,7 @@ export const BodyCell = React.memo(function BodyCell({
   textInputClassName,
   monoTextInputClassName,
   uiPanelMonospaceTextClass,
+  panelTypography,
   activeNode,
   activeEdge,
   updateNode,
@@ -148,7 +151,7 @@ export const BodyCell = React.memo(function BodyCell({
       >
         {row.id}
         {showFrozenResizeHandle && (
-          <FrozenAreaResizeHandle onStartDrag={onStartFrozenAreaDrag} />
+          <FrozenAreaResizeHandle onStartDrag={onStartFrozenAreaDrag} panelTypography={panelTypography} />
         )}
       </td>
     )
@@ -186,7 +189,7 @@ export const BodyCell = React.memo(function BodyCell({
           row.label
         )}
         {showFrozenResizeHandle && (
-          <FrozenAreaResizeHandle onStartDrag={onStartFrozenAreaDrag} />
+          <FrozenAreaResizeHandle onStartDrag={onStartFrozenAreaDrag} panelTypography={panelTypography} />
         )}
       </td>
     )

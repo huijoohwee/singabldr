@@ -25,7 +25,7 @@ export default function BottomPanelBody({
     void runImportHistoryJsonLd({
       setTransientExportStatus: (msg) => {
         try {
-          upsertUiToast({ id: 'history-import', kind: 'info', message: msg, ttlMs: 5000 })
+          upsertUiToast({ id: 'history-import', kind: 'neutral', message: msg, ttlMs: 5000 })
         } catch {
           void 0
         }

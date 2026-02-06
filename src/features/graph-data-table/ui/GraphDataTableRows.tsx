@@ -19,6 +19,7 @@ import { useGraphStore } from '@/hooks/useGraphStore'
 import { uiPrimaryIconActiveClassName } from '@/features/graph-data-table/ui/GraphDataTableToolbarStyles'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import { MVP_COLOR_PALETTE } from '@/lib/graph/schema'
+import type { PanelTypography } from '@/lib/ui/panelTypography'
 
 type SelectionSets = {
   selectedNodeIdSet: Set<string>
@@ -43,6 +44,7 @@ export type GraphDataTableRowsProps = {
   monoTextInputClassName: string
   uiPanelKeyValueTextSizeClass: string
   uiPanelMonospaceTextClass: string
+  panelTypography: PanelTypography
   aggregateVizMode: GraphDataTableAggregateVizMode
   setAggregateVizMode: React.Dispatch<React.SetStateAction<GraphDataTableAggregateVizMode>>
   groupSelectionById: Map<string, boolean>
@@ -87,6 +89,7 @@ export function GraphDataTableRows({
   monoTextInputClassName,
   uiPanelKeyValueTextSizeClass,
   uiPanelMonospaceTextClass,
+  panelTypography,
   aggregateVizMode,
   setAggregateVizMode,
   groupSelectionById,
@@ -353,6 +356,7 @@ export function GraphDataTableRows({
                 expandedCellColumnKey={expandedCellColumnKey}
                 onToggleExpandCell={onToggleExpandCell}
                 uiPanelMonospaceTextClass={uiPanelMonospaceTextClass}
+                panelTypography={panelTypography}
               />
             ))}
           </tr>

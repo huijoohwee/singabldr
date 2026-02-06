@@ -546,6 +546,7 @@ export const GraphDataTable = React.memo(function GraphDataTable({
             monoTextInputClassName={monoTextInputClassName}
             uiPanelKeyValueTextSizeClass={uiPanelKeyValueTextSizeClass}
             uiPanelMonospaceTextClass={uiPanelMonospaceTextClass}
+              panelTypography={panelTypography}
             flashSelectionId={flashSelectionId}
             aggregateVizMode={aggregateVizMode}
             setAggregateVizMode={setAggregateVizMode}
