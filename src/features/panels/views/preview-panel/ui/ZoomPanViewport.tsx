@@ -195,11 +195,17 @@ export default function ZoomPanViewport({
       ) : null}
       <div
         ref={viewportRef}
+        data-kg-canvas-wheel-ignore="true"
         className={`flex-1 min-h-0 ${UI_THEME_TOKENS.panel.bg} overflow-hidden`}
         onWheel={(e) => {
           const isModifierZoom = e.ctrlKey || e.metaKey
           if (!isModifierZoom) return
           e.preventDefault()
+          try {
+            e.stopPropagation()
+          } catch {
+            void 0
+          }
           const prevZoom = zoomRef.current
           const prevPan = panRef.current
           const rawFactor = Math.exp(-e.deltaY * wheelZoomSpeed)

@@ -363,6 +363,11 @@ export const GraphDataTable = React.memo(function GraphDataTable({
       if (event.deltaY === 0) return
 
       event.preventDefault()
+      try {
+        event.stopPropagation()
+      } catch {
+        void 0
+      }
       element.scrollBy({
         top: event.deltaY,
         behavior: 'auto',
@@ -482,6 +487,7 @@ export const GraphDataTable = React.memo(function GraphDataTable({
     <section className="relative w-full h-full overflow-hidden select-text" aria-label={UI_LABELS.dataTableAriaLabel}>
       <section
         ref={scrollContainerRef}
+        data-kg-canvas-wheel-ignore="true"
         className={`w-full h-full overflow-auto ${UI_THEME_TOKENS.panel.bg} scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-transparent`}
         onScroll={handleScroll}
       >
