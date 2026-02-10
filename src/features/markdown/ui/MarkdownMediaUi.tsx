@@ -170,6 +170,7 @@ export const MediaImage = ({
       src={src}
       alt={alt}
       loading="lazy"
+      decoding="async"
       style={Object.keys(style).length ? style : undefined}
       className="max-w-full h-auto rounded border border-gray-200"
       onError={() => setError(true)}

@@ -112,6 +112,13 @@ const maybeConvertBlockquoteToCallout = (args: {
 }
 
 export const buildBlockTokens = (mdTokens: MdToken[], lineOffset: number, srcLines: string[]): TokenWithLines[] => {
+  const buildRawLinePlaceholder = (t: MdToken): string => {
+    const map = t.map || [0, 0]
+    const lineCount = Math.max(0, (map[1] || 0) - (map[0] || 0))
+    if (lineCount <= 1) return ''
+    return '\n'.repeat(lineCount - 1)
+  }
+
   const out: TokenWithLines[] = []
   let i = 0
   while (i < mdTokens.length) {
@@ -123,8 +130,7 @@ export const buildBlockTokens = (mdTokens: MdToken[], lineOffset: number, srcLin
       const inlineChildren = inlineTok && inlineTok.type === 'inline' ? inlineTok.children : undefined
       const { tokens: inlineTokens, text } = buildInlineTokensWithText(inlineChildren)
       const { startLine, endLine } = mapLines(t, lineOffset)
-      const map = t.map || [0, 0]
-      const raw = srcLines.slice(map[0], map[1]).join('\n')
+      const raw = buildRawLinePlaceholder(t)
       const h: TokensHeading = {
         type: 'heading',
         raw,
@@ -144,8 +150,7 @@ export const buildBlockTokens = (mdTokens: MdToken[], lineOffset: number, srcLin
       const { tokens: inlineTokensRaw, text: textRaw } = buildInlineTokensWithText(inlineChildren)
       const { tokens: inlineTokens, text } = maybeExtractTrailingBlockId(inlineTokensRaw, textRaw)
       const { startLine, endLine } = mapLines(t, lineOffset)
-      const map = t.map || [0, 0]
-      const raw = srcLines.slice(map[0], map[1]).join('\n')
+      const raw = buildRawLinePlaceholder(t)
       const p: TokensParagraph = {
         type: 'paragraph',
         raw,
@@ -160,8 +165,7 @@ export const buildBlockTokens = (mdTokens: MdToken[], lineOffset: number, srcLin
       const info = t.info || ''
       const lang = info.split(/\s+/)[0] || ''
       const { startLine, endLine } = mapLines(t, lineOffset)
-      const map = t.map || [0, 0]
-      const raw = srcLines.slice(map[0], map[1]).join('\n')
+      const raw = buildRawLinePlaceholder(t)
       const c: TokensCode = {
         type: 'code',
         raw,
@@ -175,8 +179,7 @@ export const buildBlockTokens = (mdTokens: MdToken[], lineOffset: number, srcLin
     }
     if (t.type === 'hr') {
       const { startLine, endLine } = mapLines(t, lineOffset)
-      const map = t.map || [0, 0]
-      const raw = srcLines.slice(map[0], map[1]).join('\n')
+      const raw = buildRawLinePlaceholder(t)
       const hr: TokensHr = {
         type: 'hr',
         raw,
@@ -202,7 +205,7 @@ export const buildBlockTokens = (mdTokens: MdToken[], lineOffset: number, srcLin
       const open = t
       const { startLine, endLine } = mapLines(open, lineOffset)
       const map = open.map || [0, 0]
-      const raw = srcLines.slice(map[0], map[1]).join('\n')
+      const raw = srcLines.length > 0 ? srcLines.slice(map[0], map[1]).join('\n') : buildRawLinePlaceholder(open)
       let j = i + 1
       let balance = 1
       while (j < mdTokens.length) {
@@ -231,8 +234,7 @@ export const buildBlockTokens = (mdTokens: MdToken[], lineOffset: number, srcLin
       const open = t
       const ordered = t.type === 'ordered_list_open'
       const { startLine, endLine } = mapLines(open, lineOffset)
-      const map = open.map || [0, 0]
-      const raw = srcLines.slice(map[0], map[1]).join('\n')
+      const raw = buildRawLinePlaceholder(open)
       const items: TokensList['items'] = []
       let j = i + 1
       while (j < mdTokens.length) {
@@ -319,8 +321,7 @@ export const buildBlockTokens = (mdTokens: MdToken[], lineOffset: number, srcLin
     if (t.type === 'table_open') {
       const open = t
       const { startLine, endLine } = mapLines(open, lineOffset)
-      const map = open.map || [0, 0]
-      const raw = srcLines.slice(map[0], map[1]).join('\n')
+      const raw = buildRawLinePlaceholder(open)
       const header: TokensTable['header'] = []
       const rows: TokensTable['rows'] = []
       let j = i + 1

@@ -360,6 +360,7 @@ export const renderSafeHtmlBlock = (
             src={src || undefined}
             alt={alt}
             loading="lazy"
+            decoding="async"
             style={Object.keys(style).length ? style : undefined}
             className="inline-block max-w-full h-auto rounded border border-gray-200"
           />

@@ -34,10 +34,25 @@ const md = new MarkdownIt({
     slugify: (s: string) => slugify(s),
   })
 
+const LARGE_DOC_FAST_MODE_CHARS = 200_000
+
+const mdFast = new MarkdownIt({
+  html: false,
+  linkify: false,
+  typographer: false,
+  breaks: false,
+})
+
 export const lexMarkdown = (
   markdownText: string,
 ): { tokens: TokenWithLines[]; startLineOffset: number; meta: MarkdownFrontmatter } => {
-  const lines = splitMarkdownLines(markdownText)
+  const text = String(markdownText || '')
+  if (!text.startsWith('---')) {
+    const { tokens } = lexMarkdownContent(text, 0)
+    return { tokens, startLineOffset: 0, meta: {} }
+  }
+
+  const lines = splitMarkdownLines(text)
   const { startIndex, meta } = parseMarkdownFrontmatter(lines)
   const content = lines.slice(startIndex).join('\n')
   const { tokens } = lexMarkdownContent(content, startIndex)
@@ -53,10 +68,14 @@ export const lexMarkdownContent = (
   markdownText: string,
   lineOffset: number,
 ): { tokens: TokenWithLines[] } => {
-  const base = normalizeVClicksHtmlBlocks(String(markdownText || ''))
-  const content = normalizeMarkdownWikiLinksAndBlockIds(base)
-  const srcLines = splitMarkdownLines(content)
-  const mdTokens = md.parse(content, {}) as unknown as MdToken[]
+  const input = String(markdownText || '')
+  const base = input.includes('<v-clicks') ? normalizeVClicksHtmlBlocks(input) : input
+  const content = base.includes('[[') || base.includes('^') ? normalizeMarkdownWikiLinksAndBlockIds(base) : base
+
+  const largeMode = content.length > LARGE_DOC_FAST_MODE_CHARS
+  const srcLines = largeMode ? [] : splitMarkdownLines(content)
+  const parser = largeMode ? mdFast : md
+  const mdTokens = parser.parse(content, {}) as unknown as MdToken[]
   const tokens = buildBlockTokens(mdTokens, lineOffset, srcLines)
   return { tokens }
 }

@@ -178,6 +178,7 @@ export const renderInlineTokens = (tokens: Token[] | undefined, opts: InlineRend
           src={src || undefined}
           alt={alt}
           loading="lazy"
+          decoding="async"
           className={`max-w-full h-auto rounded border ${UI_THEME_TOKENS.panel.border}`}
         />
       )

@@ -24,7 +24,21 @@ export function useMarkdownPreviewLexedMarkdown(
     return buildMarkdownTokensKey(text)
   }, [canCacheInStore, text])
 
-  const lexed = React.useMemo((): {
+  const lexedLarge = React.useMemo((): {
+    tokens: TokenWithLines[]
+    meta: MarkdownFrontmatter
+    startLineOffset: number
+  } => {
+    if (providedTokens && providedTokens.length > 0) {
+      const lines = splitMarkdownLines(text)
+      const { meta, startIndex } = parseMarkdownFrontmatter(lines)
+      return { tokens: providedTokens, meta, startLineOffset: startIndex }
+    }
+    const { tokens, meta, startLineOffset } = lexMarkdown(text)
+    return { tokens, meta, startLineOffset }
+  }, [text, providedTokens])
+
+  const lexedSmall = React.useMemo((): {
     tokens: TokenWithLines[]
     meta: MarkdownFrontmatter
     startLineOffset: number
@@ -36,7 +50,6 @@ export function useMarkdownPreviewLexedMarkdown(
     }
 
     if (
-      canCacheInStore &&
       storedTokens &&
       storedTokensKey === currentTokensKey &&
       storedTokensPath === activeDocumentPath &&
@@ -55,7 +68,6 @@ export function useMarkdownPreviewLexedMarkdown(
   }, [
     text,
     providedTokens,
-    canCacheInStore,
     storedTokens,
     storedTokensKey,
     storedTokensMeta,
@@ -64,6 +76,8 @@ export function useMarkdownPreviewLexedMarkdown(
     storedTokensPath,
     activeDocumentPath,
   ])
+
+  const lexed = canCacheInStore ? lexedSmall : lexedLarge
 
   React.useEffect(() => {
     if (!shouldUpdateStore) return

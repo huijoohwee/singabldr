@@ -85,6 +85,12 @@ export const addLineRangesToTokens = (tokens: Token[], lineOffset: number): Toke
     const existingStart = (t as unknown as { startLine?: number }).startLine
     const existingEnd = (t as unknown as { endLine?: number }).endLine
 
+    if (typeof existingStart === 'number' && existingStart > 0 && typeof existingEnd === 'number' && existingEnd >= existingStart) {
+      out.push(Object.assign({}, t, { startLine: existingStart, endLine: existingEnd }) as TokenWithLines)
+      cursorLine += Math.max(0, existingEnd - existingStart)
+      continue
+    }
+
     const raw = String((t as unknown as { raw?: unknown }).raw || '')
     const lineCount = raw ? raw.split('\n').length : 0
 
