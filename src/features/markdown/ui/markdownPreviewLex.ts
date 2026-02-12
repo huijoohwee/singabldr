@@ -43,6 +43,13 @@ const mdFast = new MarkdownIt({
   breaks: false,
 })
 
+const mdFastHtml = new MarkdownIt({
+  html: true,
+  linkify: false,
+  typographer: false,
+  breaks: false,
+})
+
 export const lexMarkdown = (
   markdownText: string,
 ): { tokens: TokenWithLines[]; startLineOffset: number; meta: MarkdownFrontmatter } => {
@@ -74,7 +81,11 @@ export const lexMarkdownContent = (
 
   const largeMode = content.length > LARGE_DOC_FAST_MODE_CHARS
   const srcLines = largeMode ? [] : splitMarkdownLines(content)
-  const parser = largeMode ? mdFast : md
+  const parser = (() => {
+    if (!largeMode) return md
+    const wantsHtml = /<\s*(table|img|iframe|video|v-clicks)\b/i.test(content)
+    return wantsHtml ? mdFastHtml : mdFast
+  })()
   const mdTokens = parser.parse(content, {}) as unknown as MdToken[]
   const tokens = buildBlockTokens(mdTokens, lineOffset, srcLines)
   return { tokens }

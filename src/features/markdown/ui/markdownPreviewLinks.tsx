@@ -45,6 +45,7 @@ export const isSafeHref = (href: string): boolean => {
   const trimmed = String(href || '').trim()
   if (!trimmed) return false
   if (trimmed.startsWith('#')) return true
+  if (/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(trimmed)) return true
   if (trimmed.startsWith('/')) return true
   if (trimmed.startsWith('./') || trimmed.startsWith('../')) return true
   if (isAbsoluteWebUrl(trimmed)) return true
@@ -54,6 +55,7 @@ export const isSafeHref = (href: string): boolean => {
 export const isSafeMediaSrc = (href: string): boolean => {
   const trimmed = String(href || '').trim()
   if (!trimmed) return false
+  if (/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(trimmed)) return true
   if (/^(javascript|data):/i.test(trimmed)) return false
   if (trimmed.startsWith('#')) return false
   if (/^mailto:/i.test(trimmed)) return false
@@ -69,6 +71,7 @@ export const resolveHref = (href: string, activeDocumentPath: string): string =>
   const raw = String(href || '').trim()
   if (!raw) return ''
   if (raw.startsWith('#')) return raw
+  if (raw.startsWith('/__') || raw.startsWith('/@')) return raw
   if (isAbsoluteWebUrl(raw)) {
     const normalizedAbs = normalizeGitHubBlobLikeUrl(raw) ?? raw
     return normalizedAbs
@@ -486,6 +489,61 @@ export const renderSafeHtmlBlock = (
         if (safeClass) cls.push(safeClass)
         const className = cls.filter(Boolean).join(' ')
         return <section key={key} className={className || undefined}>{children}</section>
+      }
+      if (tag === 'table') {
+        const safeClass = sanitizeHtmlClassName(el.getAttribute('class') || '')
+        const table = (
+          <table
+            key={`${key}-table`}
+            className={['min-w-full text-sm', safeClass].filter(Boolean).join(' ') || undefined}
+          >
+            {children}
+          </table>
+        )
+        return (
+          <section
+            key={key}
+            className="mt-4 mb-4 overflow-auto max-h-[80vh] rounded-lg border border-gray-200 shadow-sm"
+          >
+            {table}
+          </section>
+        )
+      }
+      if (tag === 'thead') {
+        return <thead key={key} className="bg-gray-50 text-gray-900">{children}</thead>
+      }
+      if (tag === 'tbody') {
+        return <tbody key={key} className="text-gray-900">{children}</tbody>
+      }
+      if (tag === 'tfoot') {
+        return <tfoot key={key} className="bg-gray-50 text-gray-900">{children}</tfoot>
+      }
+      if (tag === 'tr') {
+        return <tr key={key} className="odd:bg-white even:bg-gray-50 hover:bg-amber-50 transition-colors">{children}</tr>
+      }
+      if (tag === 'th' || tag === 'td') {
+        const colSpanRaw = el.getAttribute('colspan') || ''
+        const rowSpanRaw = el.getAttribute('rowspan') || ''
+        const colSpanN = colSpanRaw ? Number(colSpanRaw) : NaN
+        const rowSpanN = rowSpanRaw ? Number(rowSpanRaw) : NaN
+        const colSpan = Number.isFinite(colSpanN) && colSpanN > 1 ? Math.floor(colSpanN) : undefined
+        const rowSpan = Number.isFinite(rowSpanN) && rowSpanN > 1 ? Math.floor(rowSpanN) : undefined
+        const base = tag === 'th' ? 'px-4 py-2 text-left font-semibold border-b border-gray-200 align-top' : 'px-4 py-2 border-b border-gray-200 align-top'
+        const Cell = tag as 'th' | 'td'
+        return (
+          <Cell key={key} colSpan={colSpan} rowSpan={rowSpan} className={base}>
+            {children}
+          </Cell>
+        )
+      }
+      if (tag === 'caption') {
+        return <caption key={key} className="text-sm text-gray-600 p-2">{children}</caption>
+      }
+      if (tag === 'colgroup') {
+        return <colgroup key={key}>{children}</colgroup>
+      }
+      if (tag === 'col') {
+        return <col key={key} />
       }
       if (tag === 'br') {
         return <br key={key} />

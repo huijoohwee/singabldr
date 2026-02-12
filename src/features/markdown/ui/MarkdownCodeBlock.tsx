@@ -238,7 +238,7 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
                 ))
               })()}
             </section>
-          ) : isGeoJsonRenderable && (opts.markdownPresentationMode || defaultMode === 'render' || lang === 'json') ? (
+          ) : isGeoJsonRenderable ? (
             <GeoJsonGeoPanelRenderer
               lang={lang === 'geojson' ? 'geojson' : 'json'}
               text={codeText}

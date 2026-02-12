@@ -35,6 +35,9 @@ export type MarkdownGeoDatasetIntegration = {
   registerGeoJsonFeatureCollection?: (
     req: MarkdownGeoDatasetRegistrationRequest,
   ) => Promise<MarkdownGeoDatasetRegistrationResult> | MarkdownGeoDatasetRegistrationResult
+  loadGeoJsonAsGraphData?: (
+    req: MarkdownGeoDatasetRegistrationRequest,
+  ) => Promise<MarkdownGeoDatasetRegistrationResult> | MarkdownGeoDatasetRegistrationResult
   renderGeoJsonFeatureCollection?: (req: MarkdownGeoDatasetRegistrationRequest) => ReactNode | null
   requestOpenGeoPanel?: () => void
 }

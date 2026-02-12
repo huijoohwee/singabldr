@@ -172,6 +172,7 @@ export const renderInlineTokens = (tokens: Token[] | undefined, opts: InlineRend
       const resolved = isSafeHref(img.href) ? resolveHref(img.href, activeDocumentPath) : ''
       const src = applyMediaProxySrc(resolved)
       const alt = String(img.text || '')
+      const isPdfAsset = src.startsWith('/__pdf_assets/') || /^data:image\//i.test(src)
       return (
         <img
           key={key}
@@ -179,7 +180,13 @@ export const renderInlineTokens = (tokens: Token[] | undefined, opts: InlineRend
           alt={alt}
           loading="lazy"
           decoding="async"
-          className={`max-w-full h-auto rounded border ${UI_THEME_TOKENS.panel.border}`}
+          className={[
+            'max-w-full h-auto rounded border object-contain',
+            isPdfAsset ? 'max-h-[80vh]' : '',
+            UI_THEME_TOKENS.panel.border,
+          ]
+            .filter(Boolean)
+            .join(' ')}
         />
       )
     }

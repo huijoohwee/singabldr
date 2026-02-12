@@ -1,5 +1,5 @@
 import React from 'react'
-import { Map } from 'lucide-react'
+import { Database, Map, Network } from 'lucide-react'
 import type { RenderOpts } from '@/features/markdown/ui/MarkdownRendererTypes'
 import { uiPrimaryIconActiveClassName } from '@/features/graph-data-table/ui/GraphDataTableToolbarStyles'
 import IconButton from '@/components/IconButton'
@@ -49,12 +49,15 @@ export function GeoJsonGeoPanelRenderer(props: {
   const integration = opts.geoDatasetIntegration
   const isGeoJsonCodeBlock = integration?.isGeoJsonCodeBlock
   const register = integration?.registerGeoJsonFeatureCollection
+  const loadGraphData = integration?.loadGeoJsonAsGraphData
   const requestOpen = integration?.requestOpenGeoPanel
   const renderGeo = integration?.renderGeoJsonFeatureCollection
 
   const [isFullscreenOpen, setIsFullscreenOpen] = React.useState(false)
-  const [state, setState] = React.useState<'idle' | 'registering' | 'registered' | 'error'>('idle')
-  const [error, setError] = React.useState<string | null>(null)
+  const [datasetState, setDatasetState] = React.useState<'idle' | 'registering' | 'registered' | 'error'>('idle')
+  const [datasetError, setDatasetError] = React.useState<string | null>(null)
+  const [graphState, setGraphState] = React.useState<'idle' | 'loading' | 'loaded' | 'error'>('idle')
+  const [graphError, setGraphError] = React.useState<string | null>(null)
 
   const trimmed = String(text || '').trim()
   const req = React.useMemo(
@@ -64,37 +67,55 @@ export function GeoJsonGeoPanelRenderer(props: {
 
   const shouldTreatAsGeoJson = isRenderableGeoJsonCodeBlock({ lang, req, isGeoJsonCodeBlock })
   const canAttemptRegister = shouldTreatAsGeoJson && !!trimmed && typeof register === 'function'
+  const canAttemptLoadGraph = shouldTreatAsGeoJson && !!trimmed && typeof loadGraphData === 'function'
   const canOpenPanel = typeof requestOpen === 'function'
-
-  React.useEffect(() => {
+  const handleRegisterDataset = React.useCallback(() => {
     if (!canAttemptRegister) return
-    let cancelled = false
-    setState('registering')
-    setError(null)
-    Promise.resolve(register(req))
+    setDatasetState('registering')
+    setDatasetError(null)
+    Promise.resolve(register?.(req))
       .then(res => {
-        if (cancelled) return
         if (res && res.ok) {
-          setState('registered')
+          setDatasetState('registered')
           return
         }
-        setState('error')
-        setError(res && typeof res.error === 'string' && res.error.trim() ? res.error.trim() : 'Registration failed')
+        setDatasetState('error')
+        setDatasetError(res && typeof res.error === 'string' && res.error.trim() ? res.error.trim() : 'Registration failed')
       })
       .catch(err => {
-        if (cancelled) return
-        setState('error')
+        setDatasetState('error')
         if (err && typeof err === 'object' && 'message' in err) {
           const msg = (err as { message?: unknown }).message
-          setError(String(msg || 'Registration failed'))
+          setDatasetError(String(msg || 'Registration failed'))
           return
         }
-        setError('Registration failed')
+        setDatasetError('Registration failed')
       })
-    return () => {
-      cancelled = true
-    }
   }, [canAttemptRegister, register, req])
+
+  const handleLoadGraphData = React.useCallback(() => {
+    if (!canAttemptLoadGraph) return
+    setGraphState('loading')
+    setGraphError(null)
+    Promise.resolve(loadGraphData?.(req))
+      .then(res => {
+        if (res && res.ok) {
+          setGraphState('loaded')
+          return
+        }
+        setGraphState('error')
+        setGraphError(res && typeof res.error === 'string' && res.error.trim() ? res.error.trim() : 'Graph conversion failed')
+      })
+      .catch(err => {
+        setGraphState('error')
+        if (err && typeof err === 'object' && 'message' in err) {
+          const msg = (err as { message?: unknown }).message
+          setGraphError(String(msg || 'Graph conversion failed'))
+          return
+        }
+        setGraphError('Graph conversion failed')
+      })
+  }, [canAttemptLoadGraph, loadGraphData, req])
 
   if (typeof window === 'undefined') {
     return (
@@ -152,24 +173,21 @@ export function GeoJsonGeoPanelRenderer(props: {
 
   const effectiveNode = mapNode ?? fallbackNode
   const mapFrameClass = opts.markdownPresentationMode ? 'w-full h-[420px]' : 'w-full h-[320px]'
+  const statusText = (() => {
+    if (datasetState === 'registering') return 'Registering GeoJSON as a dataset…'
+    if (datasetState === 'registered') return 'GeoJSON registered as a dataset.'
+    if (datasetState === 'error') return datasetError || 'GeoJSON dataset registration failed.'
+    if (graphState === 'loading') return 'Converting GeoJSON into graph nodes…'
+    if (graphState === 'loaded') return 'GeoJSON converted into graph nodes.'
+    if (graphState === 'error') return graphError || 'GeoJSON graph conversion failed.'
+    return 'GeoJSON ready.'
+  })()
 
   return (
     <section className="w-full">
       {mapError ? (
         <section className="mb-2">
           <ErrorFeedback title="GeoJSON render failed" error={mapError} variant="compact" className="mt-0 mb-2" />
-          {canOpenPanel ? (
-            <menu className="flex items-center justify-end" aria-label="GeoJSON actions">
-              <IconButton
-                className={`App-toolbar__btn ${uiPrimaryIconActiveClassName}`}
-                title={UI_COPY.geospatialModeOnTitle}
-                onClick={() => requestOpen?.()}
-                showTooltip
-              >
-                <Map className="w-4 h-4 LaunchButton__icon" aria-hidden="true" strokeWidth={1.5} />
-              </IconButton>
-            </menu>
-          ) : null}
         </section>
       ) : null}
 
@@ -220,26 +238,44 @@ export function GeoJsonGeoPanelRenderer(props: {
         )}
       </section>
 
-      {(canAttemptRegister || canOpenPanel) ? (
+      {(canAttemptRegister || canAttemptLoadGraph || canOpenPanel) ? (
         <section className="mt-2 flex items-center justify-between gap-2">
           <p className={`m-0 text-xs ${UI_THEME_TOKENS.text.tertiary}`}>
-            {state === 'registering'
-              ? 'Registering GeoJSON as a map layer…'
-              : state === 'registered'
-                ? 'GeoJSON registered.'
-                : state === 'error'
-                  ? error || 'GeoJSON registration failed.'
-                  : 'GeoJSON ready.'}
+            {statusText}
           </p>
-          <IconButton
-            className={`App-toolbar__btn ${uiPrimaryIconActiveClassName}`}
-            title={UI_COPY.geospatialModeOnTitle}
-            onClick={() => requestOpen?.()}
-            disabled={!canOpenPanel}
-            showTooltip
-          >
-            <Map className="w-4 h-4 LaunchButton__icon" aria-hidden="true" strokeWidth={1.5} />
-          </IconButton>
+          <menu className="flex items-center gap-1" aria-label="GeoJSON actions">
+            {canAttemptLoadGraph ? (
+              <IconButton
+                className={`App-toolbar__btn ${uiPrimaryIconActiveClassName}`}
+                title={UI_COPY.markdownGeoJsonLoadGraphTitle}
+                onClick={handleLoadGraphData}
+                disabled={graphState === 'loading'}
+                showTooltip
+              >
+                <Network className="w-4 h-4 LaunchButton__icon" aria-hidden="true" strokeWidth={1.5} />
+              </IconButton>
+            ) : null}
+            {canAttemptRegister ? (
+              <IconButton
+                className={`App-toolbar__btn ${uiPrimaryIconActiveClassName}`}
+                title={UI_COPY.markdownGeoJsonAddDatasetTitle}
+                onClick={handleRegisterDataset}
+                disabled={datasetState === 'registering'}
+                showTooltip
+              >
+                <Database className="w-4 h-4 LaunchButton__icon" aria-hidden="true" strokeWidth={1.5} />
+              </IconButton>
+            ) : null}
+            <IconButton
+              className={`App-toolbar__btn ${uiPrimaryIconActiveClassName}`}
+              title={UI_COPY.geospatialModeOnTitle}
+              onClick={() => requestOpen?.()}
+              disabled={!canOpenPanel}
+              showTooltip
+            >
+              <Map className="w-4 h-4 LaunchButton__icon" aria-hidden="true" strokeWidth={1.5} />
+            </IconButton>
+          </menu>
         </section>
       ) : null}
     </section>
