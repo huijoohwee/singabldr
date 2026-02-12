@@ -150,6 +150,7 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
 
   const [urlDraft, setUrlDraft] = React.useState('')
   const [urlInputOpen, setUrlInputOpen] = React.useState(false)
+  const [importFormat, setImportFormat] = React.useState<'markdown' | 'json'>('markdown')
   const urlInputRef = React.useRef<HTMLInputElement | null>(null)
 
   React.useEffect(() => {
@@ -240,7 +241,7 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
                       setUrlInputOpen(false)
                       return
                     }
-                    void sourceFilesIngestIntegration.onImportUrl({ fileId: activeSourceFile?.id || null, url: draft })
+                    void sourceFilesIngestIntegration.onImportUrl({ fileId: activeSourceFile?.id || null, url: draft, format: importFormat })
                     setUrlInputOpen(false)
                     return
                   }
@@ -253,10 +254,19 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
               <section
                 className={[
                   SOURCE_FILES_IMPORT_URL_CONTAINER_BASE_CLASSNAME,
-                  urlInputOpen ? `${SOURCE_FILES_IMPORT_URL_WIDTH_CLASSNAME} opacity-100` : 'w-0 opacity-0 pointer-events-none',
+                  urlInputOpen ? 'w-auto opacity-100 flex items-center' : 'w-0 opacity-0 pointer-events-none',
                 ].join(' ')}
                 aria-label="Import URL input"
               >
+                <select
+                  className={`h-[var(--kg-control-height,28px)] rounded border px-1 text-[11px] ${UI_THEME_TOKENS.input.border} ${UI_THEME_TOKENS.input.bg} ${UI_THEME_TOKENS.input.text} mr-1`}
+                  value={importFormat}
+                  onChange={e => setImportFormat(e.target.value as any)}
+                  aria-label="Import format"
+                >
+                  <option value="markdown">Markdown</option>
+                  <option value="json">JSON</option>
+                </select>
                 <input
                   ref={urlInputRef}
                   className={`${SOURCE_FILES_IMPORT_URL_WIDTH_CLASSNAME} h-[var(--kg-control-height,28px)] px-2 rounded border box-border ${UI_THEME_TOKENS.input.border} ${UI_THEME_TOKENS.input.bg} ${UI_THEME_TOKENS.input.text} font-sans text-sm`}
@@ -274,7 +284,7 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
                     e.preventDefault()
                     const next = String(urlDraft || '').trim()
                     if (!next) return
-                    void sourceFilesIngestIntegration.onImportUrl({ fileId: activeSourceFile?.id || null, url: next })
+                    void sourceFilesIngestIntegration.onImportUrl({ fileId: activeSourceFile?.id || null, url: next, format: importFormat })
                     setUrlInputOpen(false)
                   }}
                 />
