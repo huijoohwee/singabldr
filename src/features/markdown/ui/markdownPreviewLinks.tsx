@@ -3,6 +3,54 @@ import { buildFsUrlForRelPath } from '@/features/panels/hooks/markdownPipelineAc
 import { normalizeGitHubBlobLikeUrl, applyMediaProxySrc as applyMediaProxySrcCore } from '@/lib/url'
 import { uiPrimaryLinkClassName } from '@/features/graph-data-table/ui/GraphDataTableToolbarStyles'
 
+const SANITIZED_SRCDOC_CACHE = new Map<string, string>()
+const SANITIZED_SRCDOC_CACHE_MAX = 32
+
+const hash32 = (s: string): string => {
+  const str = String(s || '')
+  let h = 2166136261
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return (h >>> 0).toString(16)
+}
+
+const sanitizeSrcDocCached = (srcDoc: string): string => {
+  const clipped = srcDoc.length > 50_000 ? srcDoc.slice(0, 50_000) : srcDoc
+  const key = `${clipped.length}:${hash32(clipped)}`
+  const cached = SANITIZED_SRCDOC_CACHE.get(key)
+  if (cached) return cached
+  const sanitized = (() => {
+    try {
+      const parser = new DOMParser()
+      const d = parser.parseFromString(String(clipped || ''), 'text/html')
+      const root = d.documentElement
+      const all = root ? root.querySelectorAll('*') : []
+      for (const node of Array.from(all)) {
+        const tagName = node.tagName.toLowerCase()
+        if (tagName === 'script') {
+          node.remove()
+          continue
+        }
+        for (const name of node.getAttributeNames()) {
+          if (name.toLowerCase().startsWith('on')) node.removeAttribute(name)
+        }
+      }
+      const out = d.documentElement?.outerHTML || clipped
+      return out.length > 50_000 ? out.slice(0, 50_000) : out
+    } catch {
+      return clipped
+    }
+  })()
+  SANITIZED_SRCDOC_CACHE.set(key, sanitized)
+  if (SANITIZED_SRCDOC_CACHE.size > SANITIZED_SRCDOC_CACHE_MAX) {
+    const oldest = SANITIZED_SRCDOC_CACHE.keys().next().value as string | undefined
+    if (oldest) SANITIZED_SRCDOC_CACHE.delete(oldest)
+  }
+  return sanitized
+}
+
 export const buildAnchorAttrs = (
   href: string,
 ): { target?: string; rel?: string; className: string } => {
@@ -46,6 +94,7 @@ export const isSafeHref = (href: string): boolean => {
   if (!trimmed) return false
   if (trimmed.startsWith('#')) return true
   if (/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(trimmed)) return true
+  if (/^data:image\/svg\+xml;base64,/i.test(trimmed)) return true
   if (trimmed.startsWith('/')) return true
   if (trimmed.startsWith('./') || trimmed.startsWith('../')) return true
   if (isAbsoluteWebUrl(trimmed)) return true
@@ -56,6 +105,7 @@ export const isSafeMediaSrc = (href: string): boolean => {
   const trimmed = String(href || '').trim()
   if (!trimmed) return false
   if (/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(trimmed)) return true
+  if (/^data:image\/svg\+xml;base64,/i.test(trimmed)) return true
   if (/^(javascript|data):/i.test(trimmed)) return false
   if (trimmed.startsWith('#')) return false
   if (/^mailto:/i.test(trimmed)) return false
@@ -403,29 +453,7 @@ export const renderSafeHtmlBlock = (
         const srcDoc = String(srcDocRaw || '').trim()
         if (!srcDoc) return <React.Fragment key={key}>{''}</React.Fragment>
 
-        const sanitizedSrcDoc = (() => {
-          const clipped = srcDoc.length > 50_000 ? srcDoc.slice(0, 50_000) : srcDoc
-          try {
-            const parser = new DOMParser()
-            const d = parser.parseFromString(String(clipped || ''), 'text/html')
-            const root = d.documentElement
-            const all = root ? root.querySelectorAll('*') : []
-            for (const node of Array.from(all)) {
-              const tagName = node.tagName.toLowerCase()
-              if (tagName === 'script') {
-                node.remove()
-                continue
-              }
-              for (const name of node.getAttributeNames()) {
-                if (name.toLowerCase().startsWith('on')) node.removeAttribute(name)
-              }
-            }
-            const out = d.documentElement?.outerHTML || clipped
-            return out.length > 50_000 ? out.slice(0, 50_000) : out
-          } catch {
-            return clipped
-          }
-        })()
+        const sanitizedSrcDoc = sanitizeSrcDocCached(srcDoc)
 
         const heightClass = opts.markdownPresentationMode ? 'h-[220px]' : 'h-[140px]'
         return (
@@ -439,6 +467,107 @@ export const renderSafeHtmlBlock = (
             />
           </section>
         )
+      }
+
+      if (
+        tag === 'svg' ||
+        tag === 'g' ||
+        tag === 'path' ||
+        tag === 'circle' ||
+        tag === 'rect' ||
+        tag === 'line' ||
+        tag === 'polyline' ||
+        tag === 'polygon' ||
+        tag === 'defs' ||
+        tag === 'lineargradient' ||
+        tag === 'radialgradient' ||
+        tag === 'stop' ||
+        tag === 'clippath' ||
+        tag === 'mask' ||
+        tag === 'symbol' ||
+        tag === 'use' ||
+        tag === 'title' ||
+        tag === 'desc' ||
+        tag === 'text'
+      ) {
+        const allowed = new Set([
+          'xmlns',
+          'xmlns:xlink',
+          'viewbox',
+          'width',
+          'height',
+          'preserveaspectratio',
+          'fill',
+          'fill-rule',
+          'stroke',
+          'stroke-width',
+          'stroke-linecap',
+          'stroke-linejoin',
+          'stroke-miterlimit',
+          'stroke-dasharray',
+          'stroke-dashoffset',
+          'opacity',
+          'd',
+          'points',
+          'x',
+          'y',
+          'x1',
+          'y1',
+          'x2',
+          'y2',
+          'cx',
+          'cy',
+          'r',
+          'rx',
+          'ry',
+          'transform',
+          'role',
+          'aria-hidden',
+          'focusable',
+          'href',
+          'xlink:href',
+          'id',
+          'class',
+        ])
+        const attrToProp = (name: string): string => {
+          const n = name.toLowerCase()
+          if (n === 'viewbox') return 'viewBox'
+          if (n === 'preserveaspectratio') return 'preserveAspectRatio'
+          if (n === 'aria-hidden') return 'aria-hidden'
+          if (n === 'xmlns:xlink') return 'xmlnsXlink'
+          if (n === 'xlink:href') return 'xlinkHref'
+          return n.replace(/-([a-z])/g, (_m, c: string) => c.toUpperCase())
+        }
+        const props: Record<string, unknown> = { key }
+        for (const name of el.getAttributeNames()) {
+          const rawName = String(name || '')
+          const low = rawName.toLowerCase()
+          if (!allowed.has(low)) continue
+          if (low.startsWith('on')) continue
+          if (low === 'style') continue
+          if (low === 'id') {
+            const v = sanitizeHtmlId(el.getAttribute(rawName) || '')
+            if (v) props.id = v
+            continue
+          }
+          if (low === 'class') {
+            const v = sanitizeHtmlClassName(el.getAttribute(rawName) || '')
+            if (v) props.className = v
+            continue
+          }
+          if (low === 'href' || low === 'xlink:href') {
+            const v = String(el.getAttribute(rawName) || '').trim()
+            if (v.startsWith('#')) {
+              props[attrToProp(rawName)] = v
+            }
+            continue
+          }
+          const v = el.getAttribute(rawName)
+          if (v == null) continue
+          props[attrToProp(rawName)] = v
+        }
+        const SvgTag = tag as keyof JSX.IntrinsicElements
+        return React.createElement(SvgTag, props, children)
       }
 
       if (tag === 'p') {

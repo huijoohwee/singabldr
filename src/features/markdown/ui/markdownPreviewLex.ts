@@ -83,7 +83,7 @@ export const lexMarkdownContent = (
   const srcLines = largeMode ? [] : splitMarkdownLines(content)
   const parser = (() => {
     if (!largeMode) return md
-    const wantsHtml = /<\s*(table|img|iframe|video|v-clicks)\b/i.test(content)
+    const wantsHtml = /<\s*(table|img|iframe|video|audio|svg|v-clicks)\b/i.test(content)
     return wantsHtml ? mdFastHtml : mdFast
   })()
   const mdTokens = parser.parse(content, {}) as unknown as MdToken[]
