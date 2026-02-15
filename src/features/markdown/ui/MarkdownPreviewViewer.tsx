@@ -194,6 +194,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
 
   const explorerControls = useMarkdownExplorerControls({
     tokens,
+    storageScopeKey: activeDocumentPath,
     showSidebar,
     onToggleSidebar,
     collapsedHeadingIds: collapsedIds,
