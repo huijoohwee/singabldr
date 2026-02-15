@@ -21,6 +21,7 @@ import {
 } from 'grph-shared/markdown/wikiLinks'
 import type { MarkdownSourceFilesPanelIntegration } from './MarkdownSourceFilesPanel'
 import { useMarkdownExplorerControls } from '@/features/markdown/ui/useMarkdownExplorerControls'
+import { encodeUtf8ToBase64 } from '@/features/markdown/markdownRoundTrip'
 
 export type MarkdownPreviewViewerProps = {
   rootRef: (el: HTMLDivElement | null) => void
@@ -74,6 +75,8 @@ export type MarkdownPreviewViewerProps = {
   sourceFiles?: Array<{ id: string; name: string; text?: string | null; active?: boolean }>
   onSourceFileSelect?: (id: string) => void
   sourceFilesPanelIntegration?: MarkdownSourceFilesPanelIntegration
+  webpageLayoutWireframeAscii?: string | null
+  sourceMarkdownText?: string
 }
 
 export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
@@ -127,7 +130,19 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
     sourceFiles,
     onSourceFileSelect,
     sourceFilesPanelIntegration,
+    webpageLayoutWireframeAscii,
+    sourceMarkdownText,
   } = props
+
+  const embeddedMarkdownBase64 = React.useMemo(() => {
+    const src = typeof sourceMarkdownText === 'string' ? sourceMarkdownText : ''
+    if (!src) return ''
+    try {
+      return encodeUtf8ToBase64(src)
+    } catch {
+      return ''
+    }
+  }, [sourceMarkdownText])
 
   const isRenderMode = annotateDisplayMode === 'render'
   const frontmatterModeEnabled = useGraphStore(s => s.frontmatterModeEnabled || false)
@@ -377,6 +392,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
         onInsertLineAfter={onInsertLineAfter}
         onReorderLineBlock={onReorderLineBlock}
         flashLine={flashLine}
+        webpageLayoutWireframeAscii={webpageLayoutWireframeAscii}
       />
     ),
     [
@@ -402,6 +418,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
       explorerControls.collapsedHeadingIds,
       explorerControls.onToggleCollapse,
       flashLine,
+      webpageLayoutWireframeAscii,
     ],
   )
 
@@ -532,6 +549,11 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
         data-testid="markdown-preview-root"
         aria-label="Markdown Preview Content"
       >
+        {embeddedMarkdownBase64 ? (
+          <script type="application/x-kg-markdown" data-kg-markdown-source="1" data-kg-encoding="base64">
+            {embeddedMarkdownBase64}
+          </script>
+        ) : null}
         {frontmatterBlocks}
         <article
           className={

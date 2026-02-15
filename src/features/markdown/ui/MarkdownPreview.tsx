@@ -90,6 +90,7 @@ type MarkdownPreviewProps = {
   onSourceFileSelect?: (id: string) => void
   sourceFilesPanelIntegration?: MarkdownSourceFilesPanelIntegration
   geoDatasetIntegration?: MarkdownGeoDatasetIntegration
+  webpageLayoutWireframeAscii?: string | null
 }
 
 const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(function MarkdownPreview(
@@ -143,6 +144,7 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
     onSourceFileSelect,
     sourceFilesPanelIntegration,
     geoDatasetIntegration,
+    webpageLayoutWireframeAscii,
   },
   ref,
 ) {
@@ -478,6 +480,7 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
     <MarkdownPreviewViewer
       rootRef={setRootRef}
       tokens={tokens}
+      sourceMarkdownText={markdownText}
       activeDocumentPath={activeDocumentPath}
       highlightedLineRange={highlightedLineRange}
       markdownWordWrap={markdownWordWrap}
@@ -485,6 +488,7 @@ const MarkdownPreview = React.forwardRef<HTMLDivElement, MarkdownPreviewProps>(f
       selectionKind={selectionKind || null}
       uiPanelTextFontClass={uiPanelTextFontClass}
       uiPanelMonospaceTextClass={uiPanelMonospaceTextClass}
+      webpageLayoutWireframeAscii={webpageLayoutWireframeAscii}
       sidebarPosition={sidebarPosition}
       stickyHeadingTopClass={stickyHeadingTopClass}
       stickyHeadingTopPx={stickyHeadingTopPx}

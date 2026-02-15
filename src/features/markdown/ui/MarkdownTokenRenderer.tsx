@@ -53,6 +53,7 @@ export type MarkdownTokenRendererProps = {
   flashLine?: number | null
   geoDatasetIntegration?: MarkdownGeoDatasetIntegration
   blockNestingLevel?: number
+  webpageLayoutWireframeAscii?: string | null
 }
 
 const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: MarkdownTokenRendererProps) {
@@ -90,6 +91,7 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
     flashLine,
     geoDatasetIntegration,
     blockNestingLevel,
+    webpageLayoutWireframeAscii,
   } = props
 
   const nestingLevel = typeof blockNestingLevel === 'number' && Number.isFinite(blockNestingLevel) ? blockNestingLevel : 0
@@ -118,6 +120,7 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
     rootThemeMode,
     previewOverlayScope,
     previewOverlayPortalTarget,
+    webpageLayoutWireframeAscii: webpageLayoutWireframeAscii || null,
     codeAnnotations,
     collapsedIds,
     onToggleCollapse,
@@ -130,6 +133,8 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
     markdownBlockControlsEnabled: blockControlsEnabled,
     markdownBlockGutterEnabled: blockControlsEnabled,
   }
+
+  let injectedWebpageWireframe = false
 
   const baseTextClass = markdownPresentationMode ? 'text-lg leading-relaxed' : 'text-sm leading-normal'
   
@@ -184,19 +189,43 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
 
       switch (tt.type) {
         case 'heading':
-          return (
-            <MarkdownHeadingBlock
-              key={key}
-              token={t}
-              highlightClass={highlightClass}
-              highlightStyle={highlightStyle}
-              opts={opts}
-              fragmentsEnabled={!!fragmentsEnabled}
-              fragmentStep={fragmentStep || 0}
-              fragmentClassNames={fragmentClassNames}
-              fragmentTags={fragmentTags}
-            />
-          )
+          {
+            const headingText = String((t as unknown as { text?: unknown }).text || '').trim()
+            const headingDepth = Math.min(6, Math.max(1, Number((t as unknown as { depth?: unknown }).depth || 1)))
+            const isToc = headingDepth === 2 && /^table\s+of\s+contents$/i.test(headingText.replace(/^📋\s*/i, ''))
+            const shouldInject =
+              !injectedWebpageWireframe &&
+              isToc &&
+              typeof webpageLayoutWireframeAscii === 'string' &&
+              webpageLayoutWireframeAscii.trim().length > 0
+            if (shouldInject) injectedWebpageWireframe = true
+            return (
+              <React.Fragment key={key}>
+                <MarkdownHeadingBlock
+                  token={t}
+                  highlightClass={highlightClass}
+                  highlightStyle={highlightStyle}
+                  opts={opts}
+                  fragmentsEnabled={!!fragmentsEnabled}
+                  fragmentStep={fragmentStep || 0}
+                  fragmentClassNames={fragmentClassNames}
+                  fragmentTags={fragmentTags}
+                />
+                {shouldInject ? (
+                  <section className="my-3">
+                    <pre
+                      className={`overflow-x-auto whitespace-pre ${uiPanelMonospaceTextClass} text-[10px] leading-4 rounded border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} p-3 select-none`}
+                      aria-label="Webpage layout wireframe"
+                      data-kg-webpage-wireframe="1"
+                      data-kg-derived="1"
+                    >
+                      {webpageLayoutWireframeAscii}
+                    </pre>
+                  </section>
+                ) : null}
+              </React.Fragment>
+            )
+          }
         case 'hr':
           return <hr key={key} className={`my-8 border-t-2 ${UI_THEME_TOKENS.panel.divider}`} />
         case 'blockquote':

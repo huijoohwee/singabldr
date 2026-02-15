@@ -443,6 +443,8 @@ export const renderSafeHtmlBlock = (
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
                 sandbox="allow-scripts allow-same-origin allow-presentation"
+                referrerPolicy="no-referrer"
+                loading="lazy"
                 className="w-full h-full rounded border border-gray-200"
               />
             </section>

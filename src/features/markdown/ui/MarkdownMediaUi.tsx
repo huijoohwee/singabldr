@@ -75,7 +75,7 @@ export const MediaIframe = ({
 }) => {
   const [error, setError] = React.useState(false)
   const [loaded, setLoaded] = React.useState<boolean>(() => {
-    return deferLoad === false
+    return deferLoad !== true
   })
   if (!src || error) {
     return <MediaErrorPlaceholder alt={title} />

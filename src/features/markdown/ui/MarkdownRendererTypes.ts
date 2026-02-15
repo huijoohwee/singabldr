@@ -73,4 +73,5 @@ export type RenderOpts = InlineRenderOpts & {
   geoDatasetIntegration?: MarkdownGeoDatasetIntegration
   markdownBlockControlsEnabled?: boolean
   markdownBlockGutterEnabled?: boolean
+  webpageLayoutWireframeAscii?: string | null
 }
