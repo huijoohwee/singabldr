@@ -232,6 +232,9 @@ export const renderInlineTokens = (tokens: Token[] | undefined, opts: InlineRend
         return <React.Fragment key={key}>{''}</React.Fragment>
       }
       const rawLower = raw.toLowerCase()
+      if (/^<\s*\/\s*a\b[^>]*>$/.test(rawLower)) {
+        return <React.Fragment key={key}>{''}</React.Fragment>
+      }
       if (
         rawLower.startsWith('<v-click') ||
         rawLower.startsWith('</v-click') ||

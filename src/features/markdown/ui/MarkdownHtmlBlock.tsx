@@ -51,6 +51,9 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
   const iconSizeClass = getIconSizeClass(uiIconScale)
 
   const html = String((t as unknown as TokensHTML).text || '').trim()
+  if (/^<\s*\/\s*a\b[^>]*>$/i.test(html)) {
+    return <React.Fragment>{''}</React.Fragment>
+  }
   const endLine = t.endLine || t.startLine
   const blockControlsAllowed =
     !opts.markdownPresentationMode &&

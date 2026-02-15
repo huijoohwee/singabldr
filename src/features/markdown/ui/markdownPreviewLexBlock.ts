@@ -146,6 +146,24 @@ export const buildBlockTokens = (mdTokens: MdToken[], lineOffset: number, srcLin
     if (t.type === 'paragraph_open') {
       const inlineTok = mdTokens[i + 1]
       const closeTok = mdTokens[i + 2]
+      const map = t.map || [0, 0]
+      const rawBlock = srcLines.length > 0 ? (srcLines.slice(map[0], map[1]).join('\n') || '') : ''
+      const rawTrimmed = rawBlock.trim()
+      if (
+        rawTrimmed &&
+        /^<a\b[^>]*>\s*<\/a>$/i.test(rawTrimmed) &&
+        !/\bhref\s*=\s*/i.test(rawTrimmed)
+      ) {
+        const { startLine, endLine } = mapLines(t, lineOffset)
+        const h: TokensHTML = {
+          type: 'html',
+          raw: rawBlock,
+          text: rawTrimmed,
+        }
+        out.push(Object.assign({}, h, { startLine, endLine }) as TokenWithLines)
+        i += closeTok && closeTok.type === 'paragraph_close' ? 3 : 1
+        continue
+      }
       const inlineChildren = inlineTok && inlineTok.type === 'inline' ? inlineTok.children : undefined
       const { tokens: inlineTokensRaw, text: textRaw } = buildInlineTokensWithText(inlineChildren)
       const { tokens: inlineTokens, text } = maybeExtractTrailingBlockId(inlineTokensRaw, textRaw)
