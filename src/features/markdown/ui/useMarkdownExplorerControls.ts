@@ -1,5 +1,5 @@
 import React from 'react'
-import { LS_KEYS } from '@/lib/config'
+import { LS_KEYS, getMarkdownCollapsedHeadingIdsStorageKey } from '@/lib/config'
 import { lsBool, lsJson, lsSetBool, lsSetJson } from '@/lib/persistence'
 import { parseStringArray } from '@/lib/persistence.parsers'
 import { slugify } from 'grph-shared/markdown/slugify'
@@ -39,7 +39,7 @@ export function useMarkdownExplorerControls(
     const scope = String(args.storageScopeKey || '').trim()
     if (!scope) return LS_KEYS.markdownCollapsedHeadingIds
     const digest = hashStringToHex(scope).slice(0, 12)
-    return `${LS_KEYS.markdownCollapsedHeadingIds}:${digest}`
+    return getMarkdownCollapsedHeadingIdsStorageKey(digest)
   }, [args.storageScopeKey])
 
   const [localShowSidebar, setLocalShowSidebar] = React.useState<boolean>(() =>
