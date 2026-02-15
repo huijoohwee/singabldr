@@ -166,6 +166,53 @@ export const buildBlockTokens = (mdTokens: MdToken[], lineOffset: number, srcLin
       }
       const inlineChildren = inlineTok && inlineTok.type === 'inline' ? inlineTok.children : undefined
       const { tokens: inlineTokensRaw, text: textRaw } = buildInlineTokensWithText(inlineChildren)
+
+      const maybeStandaloneHtml = (() => {
+        const meaningful = inlineTokensRaw.filter(tok => {
+          const tt = tok as unknown as { type?: unknown; text?: unknown }
+          if (tt.type !== 'text') return true
+          const s = typeof tt.text === 'string' ? tt.text : ''
+          return !/^\s*$/.test(s)
+        })
+        if (meaningful.length < 1) return null
+        const allHtml = meaningful.every(tok => (tok as unknown as { type?: unknown }).type === 'html')
+        if (!allHtml) return null
+        const html = meaningful
+          .map(tok => {
+            const t = tok as unknown as { text?: unknown; raw?: unknown }
+            return String(t.text ?? t.raw ?? '')
+          })
+          .join('')
+          .trim()
+        const lower = html.toLowerCase()
+        if (
+          !(
+            lower.startsWith('<iframe') ||
+            lower.startsWith('<svg') ||
+            lower.startsWith('<video') ||
+            lower.startsWith('<audio') ||
+            lower.startsWith('<img') ||
+            lower.startsWith('<details')
+          )
+        ) {
+          return null
+        }
+        return html
+      })()
+
+      if (maybeStandaloneHtml) {
+        const { startLine, endLine } = mapLines(t, lineOffset)
+        const raw = rawBlock || maybeStandaloneHtml
+        const h: TokensHTML = {
+          type: 'html',
+          raw,
+          text: raw,
+        }
+        out.push(Object.assign({}, h, { startLine, endLine }) as TokenWithLines)
+        i += closeTok && closeTok.type === 'paragraph_close' ? 3 : 1
+        continue
+      }
+
       const { tokens: inlineTokens, text } = maybeExtractTrailingBlockId(inlineTokensRaw, textRaw)
       const { startLine, endLine } = mapLines(t, lineOffset)
       const raw = buildRawLinePlaceholder(t)

@@ -114,7 +114,7 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
   }
 
   // img
-  {
+  if (looksLikeSingleTagBlock(html, 'img')) {
     const srcRaw = extractAttr(html, 'src')
     if (srcRaw && isSafeHref(srcRaw) && isSafeMediaSrc(srcRaw)) {
       const resolved = resolveHref(srcRaw, opts.activeDocumentPath)

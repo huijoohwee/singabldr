@@ -420,6 +420,45 @@ export const renderSafeHtmlBlock = (
         )
       }
 
+      if (tag === 'picture') {
+        const img = el.querySelector('img') as HTMLImageElement | null
+        if (!img) return <React.Fragment key={key}>{children}</React.Fragment>
+        const srcRaw = img.getAttribute('src') || ''
+        if (!srcRaw || !isSafeHref(srcRaw) || !isSafeMediaSrc(srcRaw)) return <React.Fragment key={key}>{''}</React.Fragment>
+        const resolved = resolveHref(srcRaw, opts.activeDocumentPath)
+        const src = applyMediaProxySrc(resolved)
+        const alt = img.getAttribute('alt') || ''
+        const width = parseHtmlNumberAttr(img.getAttribute('width') || '')
+        const height = parseHtmlNumberAttr(img.getAttribute('height') || '')
+        const style: React.CSSProperties = {}
+        if (width) {
+          style.width = `${Math.round(width)}px`
+          style.maxWidth = '100%'
+        }
+        if (height) style.height = `${Math.round(height)}px`
+        return (
+          <img
+            key={key}
+            src={src || undefined}
+            alt={alt}
+            loading="lazy"
+            decoding="async"
+            style={Object.keys(style).length ? style : undefined}
+            className="inline-block max-w-full h-auto rounded border border-gray-200"
+          />
+        )
+      }
+
+      if (tag === 'figure') {
+        const safeClass = sanitizeHtmlClassName(el.getAttribute('class') || '')
+        return <figure key={key} className={safeClass || undefined}>{children}</figure>
+      }
+
+      if (tag === 'figcaption') {
+        const safeClass = sanitizeHtmlClassName(el.getAttribute('class') || '')
+        return <figcaption key={key} className={safeClass || undefined}>{children}</figcaption>
+      }
+
       if (tag === 'video') {
         const srcRaw = el.getAttribute('src') || ''
         const srcCandidate = srcRaw || (el.querySelector('source')?.getAttribute('src') || '')
@@ -428,6 +467,36 @@ export const renderSafeHtmlBlock = (
         const src = applyMediaProxySrc(resolved)
         return (
           <video key={key} controls className="w-full max-w-2xl rounded border border-gray-200" src={src} />
+        )
+      }
+
+      if (tag === 'audio') {
+        const srcRaw = el.getAttribute('src') || ''
+        const srcCandidate = srcRaw || (el.querySelector('source')?.getAttribute('src') || '')
+        if (!srcCandidate || !isSafeHref(srcCandidate) || !isSafeMediaSrc(srcCandidate)) return <React.Fragment key={key}>{''}</React.Fragment>
+        const resolved = resolveHref(srcCandidate, opts.activeDocumentPath)
+        const src = applyMediaProxySrc(resolved)
+        return (
+          <audio key={key} controls className="w-full max-w-2xl" src={src} />
+        )
+      }
+
+      if (tag === 'details') {
+        const open = el.hasAttribute('open')
+        const className = sanitizeHtmlClassName(el.getAttribute('class') || '')
+        return (
+          <details key={key} open={open || undefined} className={className || undefined}>
+            {children}
+          </details>
+        )
+      }
+
+      if (tag === 'summary') {
+        const className = sanitizeHtmlClassName(el.getAttribute('class') || '')
+        return (
+          <summary key={key} className={className || undefined}>
+            {children}
+          </summary>
         )
       }
 
