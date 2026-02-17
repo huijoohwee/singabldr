@@ -44,6 +44,33 @@ function reorderColumnKeys(
   return next
 }
 
+function normalizeColumnOrder(
+  currentOrder: ReadonlyArray<GraphDataTableColumnKey>,
+  orderedVisibleColumnKeys: ReadonlyArray<GraphDataTableColumnKey>,
+): GraphDataTableColumnKey[] {
+  const next: GraphDataTableColumnKey[] = []
+  const seen = new Set<GraphDataTableColumnKey>()
+  for (const key of currentOrder) {
+    if (seen.has(key)) continue
+    seen.add(key)
+    next.push(key)
+  }
+  for (const key of orderedVisibleColumnKeys) {
+    if (seen.has(key)) continue
+    seen.add(key)
+    next.push(key)
+  }
+  return next
+}
+
+function getDefaultColumnWidthPx(columnKey: GraphDataTableColumnKey): number {
+  if (columnKey === 'kind') return 64
+  if (columnKey === 'id') return 208
+  if (columnKey === 'label') return 240
+  if (columnKey === 'properties' || columnKey === 'metadata') return 360
+  return 160
+}
+
 interface GraphDataTableProps {
   listItems: GraphDataTableListItem[]
   orderedVisibleColumnKeys: GraphDataTableColumnKey[]
@@ -194,6 +221,7 @@ export const GraphDataTable = React.memo(function GraphDataTable({
 
   const [reorderFromKey, setReorderFromKey] = React.useState<GraphDataTableColumnKey | null>(null)
   const [dropHint, setDropHint] = React.useState<{ key: GraphDataTableColumnKey; side: 'left' | 'right' } | null>(null)
+  const [selectedColumnKey, setSelectedColumnKey] = React.useState<GraphDataTableColumnKey | null>(null)
 
   const reorderFromKeyRef = React.useRef<GraphDataTableColumnKey | null>(null)
   const dropHintRef = React.useRef<{ key: GraphDataTableColumnKey; side: 'left' | 'right' } | null>(null)
@@ -211,77 +239,169 @@ export const GraphDataTable = React.memo(function GraphDataTable({
     [orderedVisibleColumnKeys.length],
   )
 
-  const handleHeaderReorderStart = React.useCallback(
+  const resolvedColumnWidths = React.useMemo(() => {
+    const next: Partial<Record<GraphDataTableColumnKey, number>> = {}
+    for (const key of orderedVisibleColumnKeys) {
+      const raw = columnWidths[key]
+      const width = typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : getDefaultColumnWidthPx(key)
+      next[key] = width
+    }
+    return next
+  }, [columnWidths, orderedVisibleColumnKeys])
+
+  const handleHeaderReorderPointerDown = React.useCallback(
     (event: React.PointerEvent, key: GraphDataTableColumnKey) => {
       if (event.pointerType === 'mouse' && event.button !== 0) return
-      event.preventDefault()
-      event.stopPropagation()
-      setReorderFromKey(key)
-      setDropHint(null)
-      const previousUserSelect = document.body.style.userSelect
-      document.body.style.userSelect = 'none'
-      try {
-        window.getSelection()?.removeAllRanges()
-      } catch {
-        void 0
-      }
 
-      const handlePointerMove = (e: PointerEvent) => {
-        const fromKey = reorderFromKeyRef.current
-        if (!fromKey) return
-        const el = document.elementFromPoint(e.clientX, e.clientY)
-        const th = el instanceof HTMLElement ? el.closest('th[data-kg-col-key]') : null
-        if (!th) return
-        const rawKey = th.getAttribute('data-kg-col-key')
-        if (!rawKey) return
-        const toKey = rawKey as GraphDataTableColumnKey
-        if (toKey === fromKey) return
-        const rect = th.getBoundingClientRect()
-        const side: 'left' | 'right' = e.clientX - rect.left < rect.width / 2 ? 'left' : 'right'
-        setDropHint(prev => {
-          if (prev && prev.key === toKey && prev.side === side) return prev
-          return { key: toKey, side }
-        })
+      const startClientX = event.clientX
+      const startClientY = event.clientY
+      const pointerId = event.pointerId
+      let didStartReorder = false
+
+      const previousUserSelect = document.body.style.userSelect
+
+      const computeDropHint = (clientX: number, clientY: number, fromKey: GraphDataTableColumnKey) => {
+        const header = headerRef.current
+        const container = scrollContainerRef.current
+        if (!header || !container) return null
+
+        const containerRect = container.getBoundingClientRect()
+        const headerRect = header.getBoundingClientRect()
+        const insideContainerY = clientY >= containerRect.top && clientY <= containerRect.bottom
+        const nearHeaderY = clientY >= headerRect.top - 12 && clientY <= headerRect.bottom + 12
+        if (!insideContainerY && !nearHeaderY) return null
+
+        const ths = Array.from(header.querySelectorAll('th[data-kg-col-key]')) as HTMLElement[]
+        if (ths.length === 0) return null
+
+        const keyedRects: Array<{ key: GraphDataTableColumnKey; rect: DOMRect }> = []
+        for (const th of ths) {
+          const rawKey = th.getAttribute('data-kg-col-key')
+          if (!rawKey) continue
+          keyedRects.push({ key: rawKey as GraphDataTableColumnKey, rect: th.getBoundingClientRect() })
+        }
+        if (keyedRects.length === 0) return null
+
+        let target = keyedRects.find(r => clientX >= r.rect.left && clientX <= r.rect.right)
+        if (!target) {
+          const first = keyedRects[0]
+          const last = keyedRects[keyedRects.length - 1]
+          if (clientX < first.rect.left) target = first
+          else if (clientX > last.rect.right) target = last
+          else {
+            let best: { key: GraphDataTableColumnKey; rect: DOMRect } | null = null
+            let bestDist = Number.POSITIVE_INFINITY
+            for (const r of keyedRects) {
+              const mid = (r.rect.left + r.rect.right) / 2
+              const dist = Math.abs(clientX - mid)
+              if (dist < bestDist) {
+                bestDist = dist
+                best = r
+              }
+            }
+            if (best) target = best
+          }
+        }
+
+        if (!target) return null
+        if (target.key === fromKey) return null
+        const mid = (target.rect.left + target.rect.right) / 2
+        const side: 'left' | 'right' = clientX < mid ? 'left' : 'right'
+        return { key: target.key, side }
       }
 
       const cleanup = () => {
-        window.removeEventListener('pointermove', handlePointerMove)
+        window.removeEventListener('pointermove', handlePointerMove as EventListener)
+        window.removeEventListener('pointerup', handlePointerUp as EventListener)
+        window.removeEventListener('pointercancel', handlePointerCancel as EventListener)
         window.removeEventListener('keydown', handleKeyDown)
         document.body.style.userSelect = previousUserSelect
       }
 
-      const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key !== 'Escape') return
-        setReorderFromKey(null)
+      const startReorder = () => {
+        didStartReorder = true
+        setReorderFromKey(key)
         setDropHint(null)
-        cleanup()
+        document.body.style.userSelect = 'none'
+        try {
+          window.getSelection()?.removeAllRanges()
+        } catch {
+          void 0
+        }
       }
 
-      const handlePointerUp = () => {
-        const fromKey = reorderFromKeyRef.current
+      const handlePointerMove = (e: PointerEvent) => {
+        if (e.pointerId !== pointerId) return
+        const dx = e.clientX - startClientX
+        const dy = e.clientY - startClientY
+        if (!didStartReorder) {
+          if (dx * dx + dy * dy < 25) return
+          startReorder()
+        }
+        try {
+          e.preventDefault()
+          e.stopPropagation()
+        } catch {
+          void 0
+        }
+        const hint = computeDropHint(e.clientX, e.clientY, key)
+        if (!hint) {
+          setDropHint(prev => (prev ? null : prev))
+          return
+        }
+        setDropHint(prev => {
+          if (prev && prev.key === hint.key && prev.side === hint.side) return prev
+          return hint
+        })
+      }
+
+      const finish = (apply: boolean) => {
         const hint = dropHintRef.current
         setReorderFromKey(null)
         setDropHint(null)
         cleanup()
-        if (!fromKey || !hint) return
+        if (!apply) return
+        if (!didStartReorder) return
+        if (!hint) return
+
         const toKey = hint.key
         const currentOrder = Array.isArray(graphDataTableColumnOrder) ? graphDataTableColumnOrder : []
-        const base: GraphDataTableColumnKey[] = currentOrder.length > 0 ? [...currentOrder] : [...orderedVisibleColumnKeys]
-        for (const k of orderedVisibleColumnKeys) {
-          if (!base.includes(k)) base.push(k)
-        }
-        if (!base.includes(fromKey)) return
+        const base: GraphDataTableColumnKey[] = normalizeColumnOrder(
+          currentOrder.length > 0 ? currentOrder : orderedVisibleColumnKeys,
+          orderedVisibleColumnKeys,
+        )
+        if (!base.includes(key)) return
         if (!base.includes(toKey)) return
-        const next = reorderColumnKeys(base, fromKey, toKey, hint.side)
+        const next = reorderColumnKeys(base, key, toKey, hint.side)
         setGraphDataTableColumnOrder(next)
       }
 
-      window.addEventListener('pointermove', handlePointerMove)
-      window.addEventListener('pointerup', handlePointerUp, { once: true })
+      const handlePointerUp = (e: PointerEvent) => {
+        if (e.pointerId !== pointerId) return
+        finish(true)
+      }
+
+      const handlePointerCancel = (e: PointerEvent) => {
+        if (e.pointerId !== pointerId) return
+        finish(false)
+      }
+
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key !== 'Escape') return
+        finish(false)
+      }
+
+      window.addEventListener('pointermove', handlePointerMove as EventListener, { passive: false })
+      window.addEventListener('pointerup', handlePointerUp as EventListener)
+      window.addEventListener('pointercancel', handlePointerCancel as EventListener)
       window.addEventListener('keydown', handleKeyDown)
     },
     [graphDataTableColumnOrder, orderedVisibleColumnKeys, setGraphDataTableColumnOrder],
   )
+
+  const handleSelectColumn = React.useCallback((key: GraphDataTableColumnKey) => {
+    setSelectedColumnKey(prev => (prev === key ? null : key))
+  }, [])
 
   const {
     handleScroll,
@@ -606,7 +726,13 @@ export const GraphDataTable = React.memo(function GraphDataTable({
           style={{ left: frozenAreaDragIndicatorLeft }}
         />
       )}
-      <table className={`w-full border-separate border-spacing-0 ${UI_THEME_TOKENS.table.rowBg}`}>
+      <table className={`min-w-full w-max table-fixed border-separate border-spacing-0 ${UI_THEME_TOKENS.table.rowBg}`}>
+        <colgroup>
+          <col style={{ width: 32 }} />
+          {orderedVisibleColumnKeys.map(columnKey => (
+            <col key={columnKey} style={{ width: resolvedColumnWidths[columnKey] }} />
+          ))}
+        </colgroup>
         <thead ref={headerRef} className={`z-30 ${UI_THEME_TOKENS.table.headerBg}`}>
           <tr className="text-left">
             <th
@@ -630,10 +756,12 @@ export const GraphDataTable = React.memo(function GraphDataTable({
                 freezeFirstDataColumn={freezeFirstDataColumn}
                 isReordering={reorderFromKey === columnKey}
                 dropHint={dropHint?.key === columnKey ? dropHint.side : null}
-                onReorderStart={handleHeaderReorderStart}
+                onReorderPointerDown={handleHeaderReorderPointerDown}
+                isColumnSelected={selectedColumnKey === columnKey}
+                onSelectColumn={handleSelectColumn}
                 showFrozenResizeHandle={columnKey === frozenBoundaryColumnKey}
                 onStartFrozenAreaDrag={handleFrozenAreaDragStart}
-                width={columnWidths[columnKey]}
+                width={resolvedColumnWidths[columnKey]}
                 onStartColumnResize={handleColumnResizeStart}
                 onRequestAddFilter={onRequestAddFilter}
                 onRequestGroupBy={onRequestGroupBy}
@@ -652,7 +780,8 @@ export const GraphDataTable = React.memo(function GraphDataTable({
             bottomSpacerHeight={bottomSpacerHeight}
             effectiveColumnCount={effectiveColumnCount}
             orderedVisibleColumnKeys={orderedVisibleColumnKeys}
-            columnWidths={columnWidths}
+            columnWidths={resolvedColumnWidths}
+            selectedColumnKey={selectedColumnKey}
             columnLabelByKey={columnLabelByKey}
             propertyFieldSettingsByColumnKey={propertyFieldSettingsByColumnKey}
             rowDensity={rowDensity}
@@ -663,7 +792,7 @@ export const GraphDataTable = React.memo(function GraphDataTable({
             monoTextInputClassName={monoTextInputClassName}
             uiPanelKeyValueTextSizeClass={uiPanelKeyValueTextSizeClass}
             uiPanelMonospaceTextClass={uiPanelMonospaceTextClass}
-              panelTypography={panelTypography}
+            panelTypography={panelTypography}
             flashSelectionId={flashSelectionId}
             aggregateVizMode={aggregateVizMode}
             setAggregateVizMode={setAggregateVizMode}

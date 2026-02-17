@@ -23,6 +23,7 @@ interface BodyCellProps {
   isActive: boolean
   rowDensity: GraphDataTableRowDensity
   width?: number
+  isColumnSelected?: boolean
   expandedCellRowId: string | null
   expandedCellColumnKey: GraphDataTableColumnKey | null
   onToggleExpandCell?: (columnKey: GraphDataTableColumnKey, rowId: string) => void
@@ -54,14 +55,6 @@ function parseJsonRecord(text: string): Record<string, JSONValue> | null {
   } catch {
     return null
   }
-}
-
-function getBodyCellLayoutClass(columnKey: GraphDataTableColumnKey): string {
-  if (columnKey === 'kind') return 'w-16'
-  if (columnKey === 'id') return 'w-52'
-  if (columnKey === 'label') return 'w-60'
-  if (columnKey === 'properties' || columnKey === 'metadata') return ''
-  return 'w-40'
 }
 
 function CellJsonEditor({
@@ -100,6 +93,7 @@ export const BodyCell = React.memo(function BodyCell({
   isActive,
   rowDensity,
   width,
+  isColumnSelected,
   expandedCellRowId,
   expandedCellColumnKey,
   onToggleExpandCell,
@@ -119,7 +113,9 @@ export const BodyCell = React.memo(function BodyCell({
 }: BodyCellProps) {
   const widthStyle: React.CSSProperties | undefined =
     width != null ? { width, minWidth: width } : undefined
-  const layoutClassName = getBodyCellLayoutClass(columnKey)
+  const cellStyle: React.CSSProperties | undefined = isColumnSelected
+    ? { ...(widthStyle || {}), backgroundColor: 'rgba(59,130,246,0.08)' }
+    : widthStyle
   const isExpandedCell =
     rowDensity === 'expanded' ||
     (rowDensity === 'compact' &&
@@ -128,12 +124,12 @@ export const BodyCell = React.memo(function BodyCell({
   if (columnKey === 'kind') {
     return (
       <td
-        className={`${bodyCellBaseClassName} ${layoutClassName} ${UI_THEME_TOKENS.text.secondary} ${
+        className={`${bodyCellBaseClassName} ${UI_THEME_TOKENS.text.secondary} ${
           isExpandedCell
             ? 'whitespace-pre-wrap break-words'
             : 'truncate max-w-16 overflow-hidden whitespace-nowrap'
         }`}
-        style={widthStyle}
+        style={cellStyle}
         onClick={() => {
           if (rowDensity === 'compact' && !isActive && onToggleExpandCell) {
             onToggleExpandCell(columnKey, row.id)
@@ -151,11 +147,11 @@ export const BodyCell = React.memo(function BodyCell({
       ? 'whitespace-pre-wrap break-words'
       : 'truncate max-w-52 overflow-hidden whitespace-nowrap'
     const style: React.CSSProperties | undefined = isFrozen
-      ? { ...(widthStyle || {}), left: FROZEN_DATA_COLUMN_LEFT }
-      : widthStyle
+      ? { ...(cellStyle || {}), left: FROZEN_DATA_COLUMN_LEFT }
+      : cellStyle
     return (
       <td
-        className={`${bodyCellBaseClassName} ${layoutClassName} relative ${
+        className={`${bodyCellBaseClassName} relative ${
           isFrozen ? `sticky z-0 ${UI_THEME_TOKENS.panel.bg}` : ''
         } ${uiPanelMonospaceTextClass} ${UI_THEME_TOKENS.text.primary} ${overflowClass}`}
         style={style}
@@ -180,11 +176,11 @@ export const BodyCell = React.memo(function BodyCell({
       ? 'whitespace-pre-wrap break-words'
       : 'truncate overflow-hidden whitespace-nowrap'
     const style: React.CSSProperties | undefined = isFrozen
-      ? { ...(widthStyle || {}), left: FROZEN_DATA_COLUMN_LEFT }
-      : widthStyle
+      ? { ...(cellStyle || {}), left: FROZEN_DATA_COLUMN_LEFT }
+      : cellStyle
     return (
       <td
-        className={`${bodyCellBaseClassName} ${layoutClassName} relative ${
+        className={`${bodyCellBaseClassName} relative ${
           isFrozen ? 'sticky z-0' : ''
         } ${UI_THEME_TOKENS.text.primary} ${UI_THEME_TOKENS.table.cellBorder} ${overflowClass}`}
         style={style}
@@ -221,8 +217,8 @@ export const BodyCell = React.memo(function BodyCell({
       : 'truncate max-w-40 overflow-hidden whitespace-nowrap'
     return (
       <td
-        className={`${bodyCellBaseClassName} ${layoutClassName} ${UI_THEME_TOKENS.text.secondary} ${overflowClass}`}
-        style={widthStyle}
+        className={`${bodyCellBaseClassName} ${UI_THEME_TOKENS.text.secondary} ${overflowClass}`}
+        style={cellStyle}
         onClick={() => {
           if (rowDensity === 'compact' && !isActive && onToggleExpandCell) {
             onToggleExpandCell(columnKey, row.id)
@@ -249,12 +245,12 @@ export const BodyCell = React.memo(function BodyCell({
   if (columnKey === 'source') {
     return (
       <td
-        className={`${bodyCellBaseClassName} ${layoutClassName} ${uiPanelMonospaceTextClass} ${UI_THEME_TOKENS.text.primary} ${
+        className={`${bodyCellBaseClassName} ${uiPanelMonospaceTextClass} ${UI_THEME_TOKENS.text.primary} ${
           isExpandedCell
             ? 'whitespace-pre-wrap break-words'
             : 'truncate max-w-40 overflow-hidden whitespace-nowrap'
         }`}
-        style={widthStyle}
+        style={cellStyle}
         onClick={() => {
           if (rowDensity === 'compact' && !isActive && onToggleExpandCell) {
             onToggleExpandCell(columnKey, row.id)
@@ -282,12 +278,12 @@ export const BodyCell = React.memo(function BodyCell({
   if (columnKey === 'target') {
     return (
       <td
-        className={`${bodyCellBaseClassName} ${layoutClassName} ${uiPanelMonospaceTextClass} ${UI_THEME_TOKENS.text.primary} ${
+        className={`${bodyCellBaseClassName} ${uiPanelMonospaceTextClass} ${UI_THEME_TOKENS.text.primary} ${
           isExpandedCell
             ? 'whitespace-pre-wrap break-words'
             : 'truncate max-w-40 overflow-hidden whitespace-nowrap'
         }`}
-        style={widthStyle}
+        style={cellStyle}
         onClick={() => {
           if (rowDensity === 'compact' && !isActive && onToggleExpandCell) {
             onToggleExpandCell(columnKey, row.id)
@@ -315,12 +311,12 @@ export const BodyCell = React.memo(function BodyCell({
   if (columnKey === 'properties') {
     return (
       <td
-        className={`${bodyCellBaseClassName} ${layoutClassName} ${uiPanelMonospaceTextClass} ${UI_THEME_TOKENS.text.primary} align-top ${
+        className={`${bodyCellBaseClassName} ${uiPanelMonospaceTextClass} ${UI_THEME_TOKENS.text.primary} align-top ${
           isExpandedCell
             ? 'whitespace-pre-wrap break-words'
             : 'truncate max-w-40 overflow-hidden whitespace-nowrap'
         }`}
-        style={widthStyle}
+        style={cellStyle}
         onClick={() => {
           if (rowDensity === 'compact' && !isActive && onToggleExpandCell) {
             onToggleExpandCell(columnKey, row.id)
@@ -350,12 +346,12 @@ export const BodyCell = React.memo(function BodyCell({
   if (columnKey === 'metadata') {
     return (
       <td
-        className={`${bodyCellBaseClassName} ${layoutClassName} ${uiPanelMonospaceTextClass} ${UI_THEME_TOKENS.text.secondary} align-top ${
+        className={`${bodyCellBaseClassName} ${uiPanelMonospaceTextClass} ${UI_THEME_TOKENS.text.secondary} align-top ${
           isExpandedCell
             ? 'whitespace-pre-wrap break-words'
             : 'truncate max-w-40 overflow-hidden whitespace-nowrap'
         }`}
-        style={widthStyle}
+        style={cellStyle}
         onClick={() => {
           if (rowDensity === 'compact' && !isActive && onToggleExpandCell) {
             onToggleExpandCell(columnKey, row.id)
@@ -385,12 +381,12 @@ export const BodyCell = React.memo(function BodyCell({
   if (columnKey === 'codebasePath') {
     return (
       <td
-        className={`${bodyCellBaseClassName} ${layoutClassName} ${uiPanelMonospaceTextClass} ${UI_THEME_TOKENS.text.primary} align-top ${
+        className={`${bodyCellBaseClassName} ${uiPanelMonospaceTextClass} ${UI_THEME_TOKENS.text.primary} align-top ${
           isExpandedCell
             ? 'whitespace-pre-wrap break-words'
             : 'truncate max-w-40 overflow-hidden whitespace-nowrap'
         }`}
-        style={widthStyle}
+        style={cellStyle}
         onClick={() => {
           if (rowDensity === 'compact' && !isActive && onToggleExpandCell) {
             onToggleExpandCell(columnKey, row.id)
@@ -423,12 +419,12 @@ export const BodyCell = React.memo(function BodyCell({
 
       return (
         <td
-          className={`${bodyCellBaseClassName} ${layoutClassName} ${UI_THEME_TOKENS.text.primary} ${
+          className={`${bodyCellBaseClassName} ${UI_THEME_TOKENS.text.primary} ${
             isExpandedCell
               ? 'whitespace-pre-wrap break-words'
               : 'truncate max-w-40 overflow-hidden whitespace-nowrap'
           }`}
-          style={widthStyle}
+          style={cellStyle}
           onClick={() => {
             if (rowDensity === 'compact' && !isActive && onToggleExpandCell) {
               onToggleExpandCell(columnKey, row.id)
@@ -456,12 +452,12 @@ export const BodyCell = React.memo(function BodyCell({
 
   return (
     <td
-      className={`${bodyCellBaseClassName} ${layoutClassName} ${UI_THEME_TOKENS.text.primary} ${
+      className={`${bodyCellBaseClassName} ${UI_THEME_TOKENS.text.primary} ${
         isExpandedCell
           ? 'whitespace-pre-wrap break-words'
           : 'truncate max-w-40 overflow-hidden whitespace-nowrap'
       }`}
-      style={widthStyle}
+      style={cellStyle}
       onClick={() => {
         if (rowDensity === 'compact' && !isActive && onToggleExpandCell) {
           onToggleExpandCell(columnKey, row.id)

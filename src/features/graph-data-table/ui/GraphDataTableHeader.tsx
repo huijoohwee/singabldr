@@ -8,7 +8,7 @@ import {
   type GraphDataTableColumnKey,
 } from '@/features/graph-data-table/graphDataTable'
 
-export const FROZEN_DATA_COLUMN_LEFT = '2.5rem'
+export const FROZEN_DATA_COLUMN_LEFT = '2rem'
 export const FROZEN_RESIZE_TOOLTIP_TEXT = 'Drag to adjust frozen area'
 
 interface FrozenAreaResizeHandleProps {
@@ -41,14 +41,6 @@ export function FrozenAreaResizeHandle({ onStartDrag, panelTypography }: FrozenA
   )
 }
 
-function getHeaderCellLayoutClass(columnKey: GraphDataTableColumnKey): string {
-  if (columnKey === 'kind') return 'w-16'
-  if (columnKey === 'id') return 'w-52'
-  if (columnKey === 'label') return 'w-60'
-  if (columnKey === 'properties' || columnKey === 'metadata') return ''
-  return 'w-40'
-}
-
 function getHeaderCellIcon(columnKey: GraphDataTableColumnKey) {
   if (columnKey === 'id') return Hash
   if (columnKey === 'label') return Text
@@ -69,7 +61,9 @@ interface HeaderCellProps {
   freezeFirstDataColumn: 'none' | 'label' | 'id'
   isReordering?: boolean
   dropHint?: 'left' | 'right' | null
-  onReorderStart?: (event: React.PointerEvent, key: GraphDataTableColumnKey) => void
+  onReorderPointerDown?: (event: React.PointerEvent, key: GraphDataTableColumnKey) => void
+  isColumnSelected?: boolean
+  onSelectColumn?: (key: GraphDataTableColumnKey) => void
   showFrozenResizeHandle: boolean
   onStartFrozenAreaDrag?: (clientX: number) => void
   width?: number
@@ -95,7 +89,9 @@ export const HeaderCell = React.memo(function HeaderCell({
   freezeFirstDataColumn,
   isReordering,
   dropHint,
-  onReorderStart,
+  onReorderPointerDown,
+  isColumnSelected,
+  onSelectColumn,
   showFrozenResizeHandle,
   onStartFrozenAreaDrag,
   width,
@@ -108,7 +104,6 @@ export const HeaderCell = React.memo(function HeaderCell({
   const isSorted = sortKey === columnKey
   const isGroupable = isGraphDataTableGroupableColumnKey(columnKey)
 
-  const widthClass = getHeaderCellLayoutClass(columnKey)
   const isFrozen =
     (freezeFirstDataColumn === 'label' && columnKey === 'label') ||
     (freezeFirstDataColumn === 'id' && columnKey === 'id')
@@ -133,13 +128,13 @@ export const HeaderCell = React.memo(function HeaderCell({
     <th
       ref={cellRef}
       data-kg-col-key={columnKey}
-      className={`${headerCellBaseClassName} sticky top-0 z-30 ${headerHeightClassName} ${widthClass} ${stickyClass} ${panelTypography.microLabelClass} font-normal ${UI_THEME_TOKENS.text.tertiary} ${
+      className={`${headerCellBaseClassName} sticky top-0 z-30 ${UI_THEME_TOKENS.table.headerBg} ${headerHeightClassName} ${stickyClass} ${panelTypography.microLabelClass} font-normal ${UI_THEME_TOKENS.text.tertiary} ${
         dropHint === 'left'
-          ? 'border-l-2 border-blue-400'
+          ? 'shadow-[inset_2px_0_0_0_rgba(96,165,250,0.95)]'
           : dropHint === 'right'
-            ? 'border-r-2 border-blue-400'
+            ? 'shadow-[inset_-2px_0_0_0_rgba(96,165,250,0.95)]'
             : ''
-      } ${isReordering ? 'opacity-60' : ''}`}
+      } ${isReordering ? 'opacity-60' : ''} ${isColumnSelected ? 'shadow-[inset_0_-2px_0_0_rgba(59,130,246,0.9)]' : ''}`}
       style={style}
       onContextMenu={event => {
         event.preventDefault()
@@ -148,16 +143,24 @@ export const HeaderCell = React.memo(function HeaderCell({
     >
       <span
         className="flex items-center justify-between gap-1 px-2 group cursor-grab active:cursor-grabbing touch-none select-none"
-        onPointerDown={event => {
-          if (!onReorderStart) return
+        onClick={event => {
           const target = event.target
           if (target instanceof HTMLElement && target.closest('.kg-col-resize')) return
+          if (target instanceof HTMLElement && target.closest('.kg-col-menu')) return
+          if (isReordering) return
+          onSelectColumn?.(columnKey)
+        }}
+        onPointerDown={event => {
+          if (!onReorderPointerDown) return
+          const target = event.target
+          if (target instanceof HTMLElement && target.closest('.kg-col-resize')) return
+          if (target instanceof HTMLElement && target.closest('.kg-col-menu')) return
           try {
             event.currentTarget.setPointerCapture(event.pointerId)
           } catch {
             void 0
           }
-          onReorderStart(event, columnKey)
+          onReorderPointerDown(event, columnKey)
         }}
       >
         <span className="flex items-center gap-1 min-w-0">
@@ -176,11 +179,26 @@ export const HeaderCell = React.memo(function HeaderCell({
           {isGroupable && (
             <span className={`rounded ${UI_THEME_TOKENS.badge.chip} px-1 ${UI_THEME_TOKENS.text.tertiary}`}>group</span>
           )}
-          <ChevronDown
-            className={`size-3.5 transition-opacity ${UI_THEME_TOKENS.text.tertiary} opacity-0 group-hover:opacity-100 ${
-              isSorted ? `${UI_THEME_TOKENS.text.secondary} opacity-100` : ''
-            }`}
-          />
+          <button
+            type="button"
+            className="kg-col-menu inline-flex items-center"
+            onPointerDown={e => {
+              e.preventDefault()
+              e.stopPropagation()
+            }}
+            onClick={e => {
+              e.preventDefault()
+              e.stopPropagation()
+              setIsMenuOpen(true)
+            }}
+            aria-label="Column menu"
+          >
+            <ChevronDown
+              className={`size-3.5 transition-opacity ${UI_THEME_TOKENS.text.tertiary} opacity-0 group-hover:opacity-100 ${
+                isSorted ? `${UI_THEME_TOKENS.text.secondary} opacity-100` : ''
+              }`}
+            />
+          </button>
         </span>
         <span
           className="absolute inset-y-0 right-0 w-1 cursor-col-resize kg-col-resize"

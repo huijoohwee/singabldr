@@ -36,6 +36,7 @@ export type GraphDataTableRowsProps = {
   effectiveColumnCount: number
   orderedVisibleColumnKeys: GraphDataTableColumnKey[]
   columnWidths: Partial<Record<GraphDataTableColumnKey, number>>
+  selectedColumnKey: GraphDataTableColumnKey | null
   columnLabelByKey: Map<GraphDataTableColumnKey, string>
   propertyFieldSettingsByColumnKey: Map<GraphDataTableColumnKey, GraphFieldSettingsResolved>
   rowDensity: GraphDataTableRowDensity
@@ -82,6 +83,7 @@ export function GraphDataTableRows({
   effectiveColumnCount,
   orderedVisibleColumnKeys,
   columnWidths,
+  selectedColumnKey,
   columnLabelByKey,
   propertyFieldSettingsByColumnKey,
   rowDensity,
@@ -385,6 +387,7 @@ export function GraphDataTableRows({
                 uiPanelMonospaceTextClass={uiPanelMonospaceTextClass}
                 panelTypography={panelTypography}
                 width={columnWidths[columnKey]}
+                isColumnSelected={selectedColumnKey === columnKey}
               />
             ))}
           </tr>
