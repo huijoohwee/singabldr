@@ -67,6 +67,9 @@ interface HeaderCellProps {
   sortKey: GraphDataTableColumnKey
   sortDir: 'asc' | 'desc'
   freezeFirstDataColumn: 'none' | 'label' | 'id'
+  isReordering?: boolean
+  dropHint?: 'left' | 'right' | null
+  onReorderStart?: (event: React.PointerEvent, key: GraphDataTableColumnKey) => void
   showFrozenResizeHandle: boolean
   onStartFrozenAreaDrag?: (clientX: number) => void
   width?: number
@@ -90,6 +93,9 @@ export const HeaderCell = React.memo(function HeaderCell({
   sortKey,
   sortDir,
   freezeFirstDataColumn,
+  isReordering,
+  dropHint,
+  onReorderStart,
   showFrozenResizeHandle,
   onStartFrozenAreaDrag,
   width,
@@ -103,12 +109,10 @@ export const HeaderCell = React.memo(function HeaderCell({
   const isGroupable = isGraphDataTableGroupableColumnKey(columnKey)
 
   const widthClass = getHeaderCellLayoutClass(columnKey)
-  const stickyClass =
-    freezeFirstDataColumn === 'label' && columnKey === 'label'
-      ? `sticky z-10 ${UI_THEME_TOKENS.table.headerBg}`
-      : freezeFirstDataColumn === 'id' && columnKey === 'id'
-        ? `sticky z-10 ${UI_THEME_TOKENS.table.headerBg}`
-        : ''
+  const isFrozen =
+    (freezeFirstDataColumn === 'label' && columnKey === 'label') ||
+    (freezeFirstDataColumn === 'id' && columnKey === 'id')
+  const stickyClass = isFrozen ? `sticky z-40 ${UI_THEME_TOKENS.table.headerBg}` : ''
 
   const cellRef = React.useRef<HTMLTableCellElement>(null)
   const [isMenuOpen, setIsMenuOpen] = React.useState(false)
@@ -128,14 +132,34 @@ export const HeaderCell = React.memo(function HeaderCell({
   return (
     <th
       ref={cellRef}
-      className={`${headerCellBaseClassName} ${headerHeightClassName} ${widthClass} ${stickyClass} ${panelTypography.microLabelClass} font-normal ${UI_THEME_TOKENS.text.tertiary}`}
+      data-kg-col-key={columnKey}
+      className={`${headerCellBaseClassName} sticky top-0 z-30 ${headerHeightClassName} ${widthClass} ${stickyClass} ${panelTypography.microLabelClass} font-normal ${UI_THEME_TOKENS.text.tertiary} ${
+        dropHint === 'left'
+          ? 'border-l-2 border-blue-400'
+          : dropHint === 'right'
+            ? 'border-r-2 border-blue-400'
+            : ''
+      } ${isReordering ? 'opacity-60' : ''}`}
       style={style}
       onContextMenu={event => {
         event.preventDefault()
         setIsMenuOpen(true)
       }}
     >
-      <span className="flex items-center justify-between gap-1 px-2 group">
+      <span
+        className="flex items-center justify-between gap-1 px-2 group cursor-grab active:cursor-grabbing touch-none select-none"
+        onPointerDown={event => {
+          if (!onReorderStart) return
+          const target = event.target
+          if (target instanceof HTMLElement && target.closest('.kg-col-resize')) return
+          try {
+            event.currentTarget.setPointerCapture(event.pointerId)
+          } catch {
+            void 0
+          }
+          onReorderStart(event, columnKey)
+        }}
+      >
         <span className="flex items-center gap-1 min-w-0">
           {stickyClass && <Lock className={`size-3 ${UI_THEME_TOKENS.text.tertiary} shrink-0`} />}
           {Icon && <Icon className={`size-3 ${UI_THEME_TOKENS.text.tertiary} shrink-0`} />}
@@ -159,7 +183,7 @@ export const HeaderCell = React.memo(function HeaderCell({
           />
         </span>
         <span
-          className="absolute inset-y-0 right-0 w-1 cursor-col-resize"
+          className="absolute inset-y-0 right-0 w-1 cursor-col-resize kg-col-resize"
           onMouseDown={event => {
             if (!onStartColumnResize || !cellRef.current) return
             event.preventDefault()

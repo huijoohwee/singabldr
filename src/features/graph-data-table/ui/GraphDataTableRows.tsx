@@ -15,6 +15,7 @@ import {
   AggregateRowVisualization,
 } from '@/features/graph-data-table/ui/GraphDataTableAggregateViz'
 import { BodyCell } from './GraphDataTableBody'
+import { FROZEN_DATA_COLUMN_LEFT } from './GraphDataTableHeader'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { uiPrimaryIconActiveClassName } from '@/features/graph-data-table/ui/GraphDataTableToolbarStyles'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
@@ -34,6 +35,7 @@ export type GraphDataTableRowsProps = {
   bottomSpacerHeight: number
   effectiveColumnCount: number
   orderedVisibleColumnKeys: GraphDataTableColumnKey[]
+  columnWidths: Partial<Record<GraphDataTableColumnKey, number>>
   columnLabelByKey: Map<GraphDataTableColumnKey, string>
   propertyFieldSettingsByColumnKey: Map<GraphDataTableColumnKey, GraphFieldSettingsResolved>
   rowDensity: GraphDataTableRowDensity
@@ -79,6 +81,7 @@ export function GraphDataTableRows({
   bottomSpacerHeight,
   effectiveColumnCount,
   orderedVisibleColumnKeys,
+  columnWidths,
   columnLabelByKey,
   propertyFieldSettingsByColumnKey,
   rowDensity,
@@ -125,33 +128,57 @@ export function GraphDataTableRows({
     <>
       {topSpacerHeight > 0 && (
         <tr aria-hidden="true">
-          <td
-            colSpan={effectiveColumnCount}
-            style={{ height: topSpacerHeight, padding: 0, border: 0 }}
+          <th
+            scope="row"
+            className={`p-0 border-0 sticky left-0 z-10 ${indexColumnWidthClassName} ${UI_THEME_TOKENS.table.headerBg}`}
           />
+          <td colSpan={effectiveColumnCount - 1} style={{ height: topSpacerHeight, padding: 0, border: 0 }} />
         </tr>
       )}
       {listItems.slice(startIndex, endIndex + 1).map((item, index) => {
         const itemIndex = startIndex + index
 
         if (item.kind === 'group') {
+          const showFrozen = freezeFirstDataColumn !== 'none'
+          const restColSpan = Math.max(0, effectiveColumnCount - (showFrozen ? 2 : 1))
           return (
             <tr key={`group:${itemIndex}:${item.id}`} className={UI_THEME_TOKENS.table.headerBg}>
-              <td
-                className={`${bodyCellBaseClassName} font-medium ${UI_THEME_TOKENS.table.text} ${UI_THEME_TOKENS.table.cellBorder}`}
-                colSpan={effectiveColumnCount}
-              >
-                {item.label} ({item.rows.length.toLocaleString()})
-              </td>
+              <th
+                scope="row"
+                className={`p-0 border-b ${UI_THEME_TOKENS.table.cellBorder} border-r ${UI_THEME_TOKENS.table.cellBorder} sticky left-0 z-10 ${indexColumnWidthClassName} ${UI_THEME_TOKENS.table.headerBg}`}
+              />
+              {showFrozen && (
+                <td
+                  className={`${bodyCellBaseClassName} sticky z-0 ${UI_THEME_TOKENS.panel.bg}`}
+                  style={{ left: FROZEN_DATA_COLUMN_LEFT }}
+                />
+              )}
+              {restColSpan > 0 && (
+                <td className={`${bodyCellBaseClassName} font-medium ${UI_THEME_TOKENS.table.text}`} colSpan={restColSpan}>
+                  {item.label} ({item.rows.length.toLocaleString()})
+                </td>
+              )}
             </tr>
           )
         }
         if (item.kind === 'aggregate') {
+          const showFrozen = freezeFirstDataColumn !== 'none'
+          const restColSpan = Math.max(0, effectiveColumnCount - (showFrozen ? 2 : 1))
           return (
             <tr key={`aggregate:${itemIndex}:${item.groupId}`} className={UI_THEME_TOKENS.table.headerBg}>
+              <th
+                scope="row"
+                className={`p-0 border-b ${UI_THEME_TOKENS.table.cellBorder} border-r ${UI_THEME_TOKENS.table.cellBorder} sticky left-0 z-10 ${indexColumnWidthClassName} ${UI_THEME_TOKENS.table.headerBg}`}
+              />
+              {showFrozen && (
+                <td
+                  className={`${bodyCellBaseClassName} sticky z-0 ${UI_THEME_TOKENS.panel.bg}`}
+                  style={{ left: FROZEN_DATA_COLUMN_LEFT }}
+                />
+              )}
               <td
-                className={`${bodyCellBaseClassName} ${uiPanelKeyValueTextSizeClass} ${UI_THEME_TOKENS.table.textSecondary} ${UI_THEME_TOKENS.table.cellBorder}`}
-                colSpan={effectiveColumnCount}
+                className={`${bodyCellBaseClassName} ${uiPanelKeyValueTextSizeClass} ${UI_THEME_TOKENS.table.textSecondary}`}
+                colSpan={showFrozen ? restColSpan : effectiveColumnCount - 1}
               >
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span>
@@ -357,6 +384,7 @@ export function GraphDataTableRows({
                 onToggleExpandCell={onToggleExpandCell}
                 uiPanelMonospaceTextClass={uiPanelMonospaceTextClass}
                 panelTypography={panelTypography}
+                width={columnWidths[columnKey]}
               />
             ))}
           </tr>
@@ -364,15 +392,20 @@ export function GraphDataTableRows({
       })}
       {bottomSpacerHeight > 0 && (
         <tr aria-hidden="true">
-          <td
-            colSpan={effectiveColumnCount}
-            style={{ height: bottomSpacerHeight, padding: 0, border: 0 }}
+          <th
+            scope="row"
+            className={`p-0 border-0 sticky left-0 z-10 ${indexColumnWidthClassName} ${UI_THEME_TOKENS.table.headerBg}`}
           />
+          <td colSpan={effectiveColumnCount - 1} style={{ height: bottomSpacerHeight, padding: 0, border: 0 }} />
         </tr>
       )}
       {isEmpty && (
         <tr>
-          <td className={`px-2 py-10 ${UI_THEME_TOKENS.table.textSecondary} text-center`} colSpan={effectiveColumnCount}>
+          <th
+            scope="row"
+            className={`p-0 sticky left-0 z-10 ${indexColumnWidthClassName} ${UI_THEME_TOKENS.table.headerBg}`}
+          />
+          <td className={`px-2 py-10 ${UI_THEME_TOKENS.table.textSecondary} text-center`} colSpan={effectiveColumnCount - 1}>
             {UI_COPY.graphDataTableNoRowsMatch}
           </td>
         </tr>
