@@ -151,6 +151,8 @@ export function MermaidDiagram({
   overlayPortalTarget,
   variant = 'default',
   enablePanZoom = false,
+  wheelZoomRequiresModifier,
+  wheelZoomBehavior,
 }: {
   code: string
   highlightClass: string
@@ -160,11 +162,20 @@ export function MermaidDiagram({
   overlayPortalTarget?: HTMLElement | null
   variant?: 'default' | 'codeblock'
   enablePanZoom?: boolean
+  wheelZoomRequiresModifier?: boolean
+  wheelZoomBehavior?: 'modifier' | 'always' | 'active'
 }) {
+  const figureRef = React.useRef<HTMLElement | null>(null)
   const containerRef = React.useRef<HTMLElement | null>(null)
+  const codeblockSvgRef = React.useRef<SVGSVGElement | null>(null)
+  const codeblockViewBoxRef = React.useRef<{ x: number; y: number; w: number; h: number; baseW: number; baseH: number } | null>(null)
+  const codeblockPointerRef = React.useRef<{ active: boolean; pointerId: number; startX: number; startY: number; baseX: number; baseY: number } | null>(null)
+  const codeblockWheelActiveRef = React.useRef(false)
   const id = React.useId().replace(/[^a-zA-Z0-9_-]/g, '_')
   const [error, setError] = React.useState<string | null>(null)
   const [svg, setSvg] = React.useState('')
+  const [svgTightSize, setSvgTightSize] = React.useState<{ w: number; h: number } | null>(null)
+  const [codeblockFrameWidthPx, setCodeblockFrameWidthPx] = React.useState<number>(0)
   const [isFullscreenOpen, setIsFullscreenOpen] = React.useState(false)
   const setMermaidFocus = useGraphStore(s => s.setMarkdownPreviewMermaidFocus)
   const dragRef = React.useRef<{ x: number; y: number } | null>(null)
@@ -176,12 +187,173 @@ export function MermaidDiagram({
   )
 
   React.useEffect(() => {
+    if (variant !== 'codeblock') return
+    const el = figureRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => {
+      try {
+        const rect = el.getBoundingClientRect()
+        const w = Number.isFinite(rect.width) ? rect.width : 0
+        setCodeblockFrameWidthPx(prev => (Math.abs(prev - w) < 1 ? prev : w))
+      } catch {
+        void 0
+      }
+    })
+    try {
+      ro.observe(el)
+    } catch {
+      void 0
+    }
+    return () => {
+      try {
+        ro.disconnect()
+      } catch {
+        void 0
+      }
+    }
+  }, [variant])
+
+  const codeblockFrameHeightPx = React.useMemo(() => {
+    if (variant !== 'codeblock') return null
+    const content = svgTightSize
+    const w = Number.isFinite(codeblockFrameWidthPx) ? codeblockFrameWidthPx : 0
+    const maxH = 480
+    const minH = 160
+    if (!content || content.w <= 0 || content.h <= 0 || w <= 0) return maxH
+    const ideal = Math.round((content.h / content.w) * w)
+    return Math.max(minH, Math.min(maxH, ideal))
+  }, [codeblockFrameWidthPx, svgTightSize, variant])
+
+  const applyCodeblockViewBox = React.useCallback((vb: { x: number; y: number; w: number; h: number }) => {
+    const svgEl = codeblockSvgRef.current
+    if (!svgEl) return
+    svgEl.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`)
+    const prev = codeblockViewBoxRef.current
+    if (!prev) return
+    codeblockViewBoxRef.current = { ...prev, x: vb.x, y: vb.y, w: vb.w, h: vb.h }
+  }, [])
+
+  const getCodeblockRect = React.useCallback(() => {
+    const svgEl = codeblockSvgRef.current
+    if (!svgEl) return null
+    const rect = svgEl.getBoundingClientRect()
+    if (!Number.isFinite(rect.width) || !Number.isFinite(rect.height) || rect.width <= 0 || rect.height <= 0) return null
+    return rect
+  }, [])
+
+  const handleCodeblockWheel = React.useCallback(
+    (event: React.WheelEvent) => {
+      if (!(enablePanZoom && variant === 'codeblock')) return
+      const vb = codeblockViewBoxRef.current
+      if (!vb) return
+
+      const isModifierZoom = event.ctrlKey || event.metaKey
+      const behavior = wheelZoomBehavior || (wheelZoomRequiresModifier ? 'modifier' : 'always')
+      const allowZoom =
+        behavior === 'always'
+          ? true
+          : behavior === 'modifier'
+          ? isModifierZoom
+          : codeblockWheelActiveRef.current || isModifierZoom
+      if (!allowZoom) return
+
+      event.preventDefault()
+      try {
+        event.stopPropagation()
+      } catch {
+        void 0
+      }
+
+      const rect = getCodeblockRect()
+      if (!rect) return
+      const sx = (event.clientX - rect.left) / rect.width
+      const sy = (event.clientY - rect.top) / rect.height
+      const focusX = vb.x + sx * vb.w
+      const focusY = vb.y + sy * vb.h
+
+      const wheelSpeed = 0.002
+      const rawFactor = Math.exp(-event.deltaY * wheelSpeed)
+      const nextZoom = Math.max(0.25, Math.min(8, vb.baseW / (vb.w / rawFactor)))
+      const nextW = vb.baseW / nextZoom
+      const nextH = vb.baseH / nextZoom
+      const nextX = focusX - sx * nextW
+      const nextY = focusY - sy * nextH
+      applyCodeblockViewBox({ x: nextX, y: nextY, w: nextW, h: nextH })
+    },
+    [applyCodeblockViewBox, enablePanZoom, getCodeblockRect, variant, wheelZoomBehavior, wheelZoomRequiresModifier],
+  )
+
+  const handleCodeblockPointerDown = React.useCallback(
+    (event: React.PointerEvent) => {
+      if (!(enablePanZoom && variant === 'codeblock')) return
+      if (event.button !== 0) return
+      const vb = codeblockViewBoxRef.current
+      if (!vb) return
+      codeblockWheelActiveRef.current = true
+      codeblockPointerRef.current = {
+        active: true,
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        baseX: vb.x,
+        baseY: vb.y,
+      }
+      try {
+        ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+      } catch {
+        void 0
+      }
+    },
+    [enablePanZoom, variant],
+  )
+
+  const handleCodeblockPointerMove = React.useCallback(
+    (event: React.PointerEvent) => {
+      if (!(enablePanZoom && variant === 'codeblock')) return
+      const st = codeblockPointerRef.current
+      const vb = codeblockViewBoxRef.current
+      if (!st || !st.active || st.pointerId !== event.pointerId || !vb) return
+      const rect = getCodeblockRect()
+      if (!rect) return
+      const dx = event.clientX - st.startX
+      const dy = event.clientY - st.startY
+      if (Math.abs(dx) + Math.abs(dy) >= 3) didDragRef.current = true
+      const unitsPerPxX = vb.w / rect.width
+      const unitsPerPxY = vb.h / rect.height
+      const nextX = st.baseX - dx * unitsPerPxX
+      const nextY = st.baseY - dy * unitsPerPxY
+      applyCodeblockViewBox({ x: nextX, y: nextY, w: vb.w, h: vb.h })
+    },
+    [applyCodeblockViewBox, enablePanZoom, getCodeblockRect, variant],
+  )
+
+  const handleCodeblockPointerUp = React.useCallback(
+    (event: React.PointerEvent) => {
+      if (!(enablePanZoom && variant === 'codeblock')) return
+      const st = codeblockPointerRef.current
+      if (st && st.pointerId === event.pointerId) {
+        codeblockPointerRef.current = null
+      }
+      codeblockWheelActiveRef.current = false
+      try {
+        ;(event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId)
+      } catch {
+        void 0
+      }
+    },
+    [enablePanZoom, variant],
+  )
+
+  React.useEffect(() => {
     let cancelled = false
     const host = containerRef.current
     if (!host) return
     host.innerHTML = ''
     setError(null)
     setSvg('')
+    setSvgTightSize(null)
+    codeblockSvgRef.current = null
+    codeblockViewBoxRef.current = null
     const captureClick = (event: MouseEvent) => {
       try {
         const target = event.target as Element | null
@@ -243,6 +415,62 @@ export function MermaidDiagram({
         const nextSvg = sanitizeMermaidSvg(out.svg)
         host.innerHTML = nextSvg
         setSvg(nextSvg)
+        try {
+          const svgEl = host.querySelector('svg') as SVGSVGElement | null
+          if (svgEl) {
+            codeblockSvgRef.current = svgEl
+            try {
+              svgEl.style.maxWidth = 'none'
+              svgEl.style.maxHeight = 'none'
+              ;(svgEl.style as unknown as { shapeRendering?: string }).shapeRendering = 'geometricPrecision'
+              ;(svgEl.style as unknown as { textRendering?: string }).textRendering = 'geometricPrecision'
+              svgEl.setAttribute('width', '100%')
+              svgEl.setAttribute('height', '100%')
+              svgEl.setAttribute('preserveAspectRatio', 'xMidYMid meet')
+            } catch {
+              void 0
+            }
+            requestAnimationFrame(() => {
+              try {
+                const bbox = svgEl.getBBox()
+                const bw = Number.isFinite(bbox.width) ? bbox.width : 0
+                const bh = Number.isFinite(bbox.height) ? bbox.height : 0
+                const bx = Number.isFinite(bbox.x) ? bbox.x : 0
+                const by = Number.isFinite(bbox.y) ? bbox.y : 0
+
+                const fallbackVb = (() => {
+                  const vb = svgEl.viewBox?.baseVal
+                  if (vb && vb.width > 0 && vb.height > 0) return { x: vb.x, y: vb.y, w: vb.width, h: vb.height }
+                  return null
+                })()
+
+                const raw =
+                  bw > 0 && bh > 0
+                    ? { x: bx, y: by, w: bw, h: bh }
+                    : fallbackVb
+                if (!raw) return
+
+                const pad = Math.max(24, Math.round(Math.max(raw.w, raw.h) * 0.08))
+                let vw = raw.w + pad * 2
+                let vh = raw.h + pad * 2
+                const minW = 360
+                const minH = 240
+                if (vw < minW) vw = minW
+                if (vh < minH) vh = minH
+                const vx = raw.x - (vw - raw.w) / 2
+                const vy = raw.y - (vh - raw.h) / 2
+
+                svgEl.setAttribute('viewBox', `${vx} ${vy} ${vw} ${vh}`)
+                codeblockViewBoxRef.current = { x: vx, y: vy, w: vw, h: vh, baseW: vw, baseH: vh }
+                setSvgTightSize({ w: vw, h: vh })
+              } catch {
+                void 0
+              }
+            })
+          }
+        } catch {
+          void 0
+        }
         if (typeof out.bindFunctions === 'function') {
           try {
             out.bindFunctions(host)
@@ -267,6 +495,7 @@ export function MermaidDiagram({
   }, [code, config, id])
 
   const getSvgSize = React.useCallback((raw: string): { w: number; h: number } => {
+    if (svgTightSize) return svgTightSize
     try {
       const doc = new window.DOMParser().parseFromString(String(raw || ''), 'image/svg+xml')
       const el = doc.querySelector('svg')
@@ -290,7 +519,7 @@ export function MermaidDiagram({
     } catch {
       return { w: 800, h: 600 }
     }
-  }, [])
+  }, [svgTightSize])
 
   if (error) {
     return <ErrorFeedback error={error} code={code} className={highlightClass} />
@@ -376,12 +605,18 @@ export function MermaidDiagram({
   return (
     <>
       <figure
+        ref={figureRef}
         className={[
           variant === 'codeblock'
-            ? 'm-0 p-0 rounded-none border-0 bg-transparent overflow-hidden w-full h-[320px]'
+            ? 'm-0 p-0 rounded-none border-0 bg-transparent overflow-hidden w-full shrink-0'
             : 'mt-3 mb-3 p-3 rounded border border-gray-200 bg-white overflow-auto',
           highlightClass,
         ].filter(Boolean).join(' ')}
+        style={
+          variant === 'codeblock'
+            ? ({ height: `${Math.max(120, Math.floor(codeblockFrameHeightPx ?? 480))}px` } as React.CSSProperties)
+            : undefined
+        }
         onClick={handleClick}
         onDoubleClick={handleDoubleClick}
         onPointerDown={handlePointerDown}
@@ -391,21 +626,17 @@ export function MermaidDiagram({
         role="figure"
         aria-label="Mermaid diagram"
       >
-        {enablePanZoom && variant === 'codeblock' ? (
-          <ZoomPanViewport
-            open={!!svg}
-            storageKey={LS_KEYS.previewZoomPanMermaid}
-            getContentSize={() => getSvgSize(svg)}
-            fitOnOpen
-            showControls={false}
-            frameAspectRatio={null}
-            framePaddingPx={0}
-          >
-            <section ref={containerRef} className="mermaid-container w-full h-full flex items-center justify-center" />
-          </ZoomPanViewport>
-        ) : (
-          <section ref={containerRef} className="mermaid-container w-full h-full flex items-center justify-center" />
-        )}
+        <section
+          ref={containerRef}
+          className="mermaid-container w-full h-full flex items-center justify-center"
+          style={enablePanZoom && variant === 'codeblock' ? ({ touchAction: 'none' } as React.CSSProperties) : undefined}
+          onWheel={enablePanZoom && variant === 'codeblock' ? handleCodeblockWheel : undefined}
+          onPointerDown={enablePanZoom && variant === 'codeblock' ? handleCodeblockPointerDown : undefined}
+          onPointerMove={enablePanZoom && variant === 'codeblock' ? handleCodeblockPointerMove : undefined}
+          onPointerUp={enablePanZoom && variant === 'codeblock' ? handleCodeblockPointerUp : undefined}
+          onPointerCancel={enablePanZoom && variant === 'codeblock' ? handleCodeblockPointerUp : undefined}
+          onPointerLeave={enablePanZoom && variant === 'codeblock' ? (() => { codeblockWheelActiveRef.current = false }) : undefined}
+        />
         <figcaption className="sr-only">Mermaid diagram visualization</figcaption>
       </figure>
       {overlayScope === 'container' && (

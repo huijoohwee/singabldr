@@ -216,7 +216,7 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
       </header>
 
       {isRender ? (
-        <section className={`relative overflow-auto ${UI_THEME_TOKENS.code.bg} ${UI_THEME_TOKENS.code.text}`}>
+        <section className={`relative ${isMermaidLang ? 'overflow-hidden' : 'overflow-auto'} ${UI_THEME_TOKENS.code.bg} ${UI_THEME_TOKENS.code.text}`}>
           {isMermaidLang ? (
             <section className="flex flex-col gap-3 p-3">
               {(() => {
@@ -234,6 +234,8 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
                     overlayPortalTarget={opts.previewOverlayPortalTarget}
                     variant="codeblock"
                     enablePanZoom
+                    wheelZoomRequiresModifier={false}
+                    wheelZoomBehavior="active"
                   />
                 ))
               })()}

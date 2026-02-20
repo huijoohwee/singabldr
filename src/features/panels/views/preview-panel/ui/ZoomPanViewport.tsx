@@ -26,9 +26,14 @@ type ZoomPanViewportProps = {
   getContentSize: () => ContentSize
   children: React.ReactNode
   fitOnOpen?: boolean
+  fitKey?: string | number
   frameAspectRatio?: number | null
   framePaddingPx?: number
   wheelZoomSpeed?: number
+  wheelZoomRequiresModifier?: boolean
+  wheelZoomBehavior?: 'modifier' | 'always' | 'active'
+  fitZoomMin?: number
+  fitZoomMax?: number
   showControls?: boolean
   showZoomIndicator?: boolean
   frameClassName?: string
@@ -42,9 +47,14 @@ export default function ZoomPanViewport({
   getContentSize,
   children,
   fitOnOpen,
+  fitKey,
   frameAspectRatio = 16 / 9,
   framePaddingPx = 16,
   wheelZoomSpeed = 0.002,
+  wheelZoomRequiresModifier = true,
+  wheelZoomBehavior,
+  fitZoomMin,
+  fitZoomMax,
   showControls = true,
   showZoomIndicator = false,
   frameClassName,
@@ -58,6 +68,9 @@ export default function ZoomPanViewport({
   const pendingRef = React.useRef<{ zoom: number; pan: Pan } | null>(null)
   const zoomRef = React.useRef<number>(1)
   const panRef = React.useRef<Pan>({ x: 0, y: 0 })
+  const wheelActiveRef = React.useRef(false)
+  const didUserInteractRef = React.useRef(false)
+  const lastFitKeyRef = React.useRef<string | number | null>(null)
 
   const [viewportSize, setViewportSize] = React.useState<{ w: number; h: number }>({ w: 1, h: 1 })
 
@@ -143,9 +156,15 @@ export default function ZoomPanViewport({
     const size = getContentSize()
     const safeW = Math.max(1, size.w)
     const safeH = Math.max(1, size.h)
-    const nextZoom = clampZoom(Math.min(vw / safeW, vh / safeH))
+    let nextZoom = clampZoom(Math.min(vw / safeW, vh / safeH))
+    if (typeof fitZoomMin === 'number' && Number.isFinite(fitZoomMin)) {
+      nextZoom = Math.max(nextZoom, fitZoomMin)
+    }
+    if (typeof fitZoomMax === 'number' && Number.isFinite(fitZoomMax)) {
+      nextZoom = Math.min(nextZoom, fitZoomMax)
+    }
     scheduleApply({ zoom: nextZoom, pan: { x: 0, y: 0 } })
-  }, [frameSize.h, frameSize.w, getContentSize, scheduleApply])
+  }, [fitZoomMax, fitZoomMin, frameSize.h, frameSize.w, getContentSize, scheduleApply])
 
   React.useEffect(() => {
     if (!open) return
@@ -156,6 +175,16 @@ export default function ZoomPanViewport({
     if (!fitOnOpen) return
     fitToViewport()
   }, [fitOnOpen, fitToViewport, open, autoScaleTo100])
+
+  React.useEffect(() => {
+    if (!open) return
+    if (!fitOnOpen) return
+    if (fitKey == null) return
+    if (didUserInteractRef.current) return
+    if (lastFitKeyRef.current === fitKey) return
+    lastFitKeyRef.current = fitKey
+    fitToViewport()
+  }, [fitKey, fitOnOpen, fitToViewport, open])
 
   return (
     <div className={`w-full h-full flex flex-col ${UI_THEME_TOKENS.panel.bg}`}>
@@ -199,7 +228,16 @@ export default function ZoomPanViewport({
         className={`flex-1 min-h-0 ${UI_THEME_TOKENS.panel.bg} overflow-hidden`}
         onWheel={(e) => {
           const isModifierZoom = e.ctrlKey || e.metaKey
-          if (!isModifierZoom) return
+          const behavior =
+            wheelZoomBehavior || (wheelZoomRequiresModifier ? 'modifier' : 'always')
+          const allowZoom =
+            behavior === 'always'
+              ? true
+              : behavior === 'modifier'
+              ? isModifierZoom
+              : wheelActiveRef.current || isModifierZoom
+          if (!allowZoom) return
+          didUserInteractRef.current = true
           e.preventDefault()
           try {
             e.stopPropagation()
@@ -215,6 +253,8 @@ export default function ZoomPanViewport({
         }}
         onPointerDown={(e) => {
           if (disablePan) return
+          wheelActiveRef.current = true
+          didUserInteractRef.current = true
           try {
             e.currentTarget.setPointerCapture(e.pointerId)
           } catch {
@@ -222,6 +262,9 @@ export default function ZoomPanViewport({
           }
           const prevPan = panRef.current
           dragRef.current = { active: true, startX: e.clientX, startY: e.clientY, baseX: prevPan.x, baseY: prevPan.y }
+        }}
+        onPointerLeave={() => {
+          wheelActiveRef.current = false
         }}
         onPointerMove={(e) => {
           if (disablePan) return
@@ -233,6 +276,7 @@ export default function ZoomPanViewport({
         }}
         onPointerUp={(e) => {
           if (disablePan) return
+          wheelActiveRef.current = false
           try {
             e.currentTarget.releasePointerCapture(e.pointerId)
           } catch {
@@ -255,9 +299,8 @@ export default function ZoomPanViewport({
               <div className="w-full h-full flex items-center justify-center">
                 <div
                   style={{
-                    transform: `translate(${disablePan ? 0 : pan.x}px, ${disablePan ? 0 : pan.y}px) scale(${zoom})`,
+                    transform: `translate(${disablePan ? 0 : Math.round(pan.x)}px, ${disablePan ? 0 : Math.round(pan.y)}px) scale(${zoom})`,
                     transformOrigin: 'center center',
-                    willChange: 'transform',
                   }}
                 >
                   {children}

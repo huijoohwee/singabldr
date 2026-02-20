@@ -51,9 +51,9 @@ export const MarkdownHeadingBlock = React.memo(function MarkdownHeadingBlock({
   const baseSize = getMarkdownHeadingTextSizeClass({ depth, presentation: opts.markdownPresentationMode })
   const size =
     depth === 1 && !opts.markdownPresentationMode
-      ? `${baseSize} pb-1 border-b ${UI_THEME_TOKENS.panel.border}`
+      ? `${baseSize} pb-1`
       : depth === 2 && !opts.markdownPresentationMode
-      ? `${baseSize} pb-0.5 border-b ${UI_THEME_TOKENS.panel.divider}`
+      ? `${baseSize} pb-0.5`
       : baseSize
   
   const color =
