@@ -1,7 +1,8 @@
 import React from 'react'
-import { buildFsUrlForRelPath } from '@/features/panels/hooks/markdownPipelineActions'
+import { buildCodebaseAssetUrlForRelPath, buildFsUrlForRelPath } from '@/features/panels/hooks/markdownPipelineActions'
 import { normalizeGitHubBlobLikeUrl, applyMediaProxySrc as applyMediaProxySrcCore } from '@/lib/url'
 import { uiPrimaryLinkClassName } from '@/features/graph-data-table/ui/GraphDataTableToolbarStyles'
+import { coerceCodebaseRelPath } from '@/lib/codebase/relPath'
 
 const SANITIZED_SRCDOC_CACHE = new Map<string, string>()
 const SANITIZED_SRCDOC_CACHE_MAX = 32
@@ -126,7 +127,8 @@ export const resolveHref = (href: string, activeDocumentPath: string): string =>
     const normalizedAbs = normalizeGitHubBlobLikeUrl(raw) ?? raw
     return normalizedAbs
   }
-  const basePath = String(activeDocumentPath || '').split('#')[0].trim()
+  const baseRaw = String(activeDocumentPath || '').split('#')[0].trim()
+  const basePath = isAbsoluteWebUrl(baseRaw) ? baseRaw : coerceCodebaseRelPath(baseRaw) || baseRaw
   if (basePath && isAbsoluteWebUrl(basePath)) {
     try {
       const resolved = new URL(raw, basePath).toString()
@@ -138,8 +140,9 @@ export const resolveHref = (href: string, activeDocumentPath: string): string =>
   }
   const baseDir = basePath.replace(/\\/g, '/').split('/').slice(0, -1).join('/')
   const asRel = raw.startsWith('/') ? raw.replace(/^\/+/, '') : joinRelPaths(baseDir, raw)
+  const codebaseUrl = buildCodebaseAssetUrlForRelPath(asRel)
   const fsUrl = buildFsUrlForRelPath(asRel)
-  return fsUrl || raw
+  return codebaseUrl || fsUrl || raw
 }
 
 export const getYouTubeId = (href: string): string | null => {

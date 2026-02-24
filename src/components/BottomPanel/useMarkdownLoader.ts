@@ -1,8 +1,9 @@
 import React from 'react'
-import { buildFsUrlForRelPath } from '@/features/panels/hooks/markdownPipelineActions'
+import { buildCodebaseTextUrlForRelPath, buildFsUrlForRelPath } from '@/features/panels/hooks/markdownPipelineActions'
 import { UI_COPY, looksLikeViteDevIndexHtml } from '@/lib/config'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { shouldPreferImportedMarkdown } from './markdownLoaderUtils'
+import { coerceCodebaseRelPath } from '@/lib/codebase/relPath'
 
 export function useMarkdownLoader(
   activeDocumentPath: string,
@@ -27,13 +28,14 @@ export function useMarkdownLoader(
     () => activeDocumentPath.split('#')[0],
     [activeDocumentPath],
   )
+  const coercedBasePath = React.useMemo(() => coerceCodebaseRelPath(basePath) || basePath, [basePath])
   const preferImported = React.useMemo(() => {
     return shouldPreferImportedMarkdown({
-      activeDocumentPath: basePath,
+      activeDocumentPath: coercedBasePath,
       importedMarkdownText: importedText,
       markdownDocumentName: importedName,
     })
-  }, [basePath, importedName, importedText])
+  }, [coercedBasePath, importedName, importedText])
   const allowImportedWhenNoPath = React.useMemo(() => {
     return !activeDocumentPath.trim() && importedText.trim()
   }, [activeDocumentPath, importedText])
@@ -43,7 +45,7 @@ export function useMarkdownLoader(
   React.useEffect(() => {
     if (!activeDocumentPath) return
     let cancelled = false
-    const url = buildFsUrlForRelPath(basePath)
+    const url = buildCodebaseTextUrlForRelPath(coercedBasePath) || buildFsUrlForRelPath(coercedBasePath)
     if (preferImported) {
       setIsLoading(false)
       setLoadError(null)
@@ -92,7 +94,7 @@ export function useMarkdownLoader(
         if (cancelled) return
         const message = err instanceof Error ? err.message : ''
         const canFallbackToImported = shouldPreferImportedMarkdown({
-          activeDocumentPath: basePath,
+          activeDocumentPath: coercedBasePath,
           importedMarkdownText: importedText,
           markdownDocumentName: importedName,
         })
@@ -114,7 +116,7 @@ export function useMarkdownLoader(
     }
   }, [
     activeDocumentPath,
-    basePath,
+    coercedBasePath,
     importedText,
     preferImported,
     setMarkdownDocument,
