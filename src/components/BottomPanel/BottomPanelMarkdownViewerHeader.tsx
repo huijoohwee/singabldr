@@ -453,6 +453,18 @@ export function ViewerHeaderRow(props: ViewerHeaderRowProps) {
                 <Quote className={iconSizeClass} strokeWidth={uiIconStrokeWidth} />
               </IconButton>
             </li>
+            <li className="list-none">
+              <IconButton
+                className={MARKDOWN_TOOLBAR_ICON_BUTTON_CLASSNAME}
+                title="Normalize ASCII blocks"
+                tooltipContent="Normalize ASCII blocks"
+                disabled={!isEditing}
+                onClick={() => onFormatAction('normalizeAsciiBlocks')}
+                showTooltip
+              >
+                <span className="text-[10px] font-semibold">ASCII</span>
+              </IconButton>
+            </li>
           </menu>
         ) : null}
         <span className={MARKDOWN_TOOLBAR_GROUP_CLASSNAME}>

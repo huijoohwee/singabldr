@@ -42,8 +42,8 @@ export function useMarkdownScrollEffect(props: UseMarkdownScrollEffectProps) {
             raf2 = window.requestAnimationFrame(() => run())
           })
         } else {
-          const timer = window.setTimeout(() => run(), 0)
-          return () => window.clearTimeout(timer)
+          const timer = setTimeout(() => run(), 0)
+          return () => clearTimeout(timer)
         }
       } catch {
         run()
@@ -78,8 +78,8 @@ export function useMarkdownScrollEffect(props: UseMarkdownScrollEffectProps) {
             raf2 = window.requestAnimationFrame(() => run())
           })
         } else {
-          const timer = window.setTimeout(() => run(), 0)
-          return () => window.clearTimeout(timer)
+          const timer = setTimeout(() => run(), 0)
+          return () => clearTimeout(timer)
         }
       } catch {
         run()

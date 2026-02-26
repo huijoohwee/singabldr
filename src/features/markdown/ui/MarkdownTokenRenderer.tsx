@@ -14,6 +14,7 @@ import { MarkdownBlockContainer } from './MarkdownBlockContainer'
 import { MarkdownFootnoteBlock } from './MarkdownFootnoteBlock'
 import type { MarkdownGeoDatasetIntegration, RenderOpts } from './MarkdownRendererTypes'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
+import { applyMediaProxySrc, isSafeHref, resolveHref } from '@/features/markdown/ui/markdownPreviewLinks'
 
 export type MarkdownTokenRendererProps = {
   tokens: TokenWithLines[]
@@ -54,6 +55,23 @@ export type MarkdownTokenRendererProps = {
   geoDatasetIntegration?: MarkdownGeoDatasetIntegration
   blockNestingLevel?: number
   webpageLayoutWireframeAscii?: string | null
+}
+
+const CODEBLOCK_BOX_DRAWING_RE = /[┌┐└┘┬┴┼│─╔╗╚╝╦╩╬║═]/
+
+const shouldDisableCodeWrap = (t: TokenWithLines): boolean => {
+  const code = t as unknown as { text?: unknown; lang?: unknown; info?: unknown }
+  const text = String(code.text ?? '')
+  if (CODEBLOCK_BOX_DRAWING_RE.test(text)) return true
+  const lang = String(code.lang ?? '').trim().toLowerCase()
+  if (lang === 'ascii' || lang === 'grid' || lang === 'diagram') return true
+  if (!lang) {
+    const lines = text.split(/\r?\n/)
+    const pipeLines = lines.filter(l => /\s\|\s/.test(l)).length
+    const hasMdHeading = lines.some(l => /^\s*#{1,6}\s+\S/.test(l) || /\|\s*#{1,6}\s+\S/.test(l))
+    if (pipeLines >= 2 && hasMdHeading) return true
+  }
+  return false
 }
 
 const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: MarkdownTokenRendererProps) {
@@ -144,8 +162,37 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
     ? uiPanelTextFontClass.replace(/text-(xs|sm|base|lg|xl)/g, '').trim() 
     : uiPanelTextFontClass
 
+  const isIgnorableHtmlSpacer = (t: TokenWithLines): boolean => {
+    if (t.type !== 'html') return false
+    const raw = String((t as unknown as { text?: unknown; raw?: unknown }).text ?? (t as unknown as { raw?: unknown }).raw ?? '').trim()
+    if (!raw) return true
+    if (/^<!--[\s\S]*-->$/.test(raw)) return true
+    return false
+  }
+
+  const extractSingleImageParagraph = (t: TokenWithLines): { href: string; alt: string } | null => {
+    if (t.type !== 'paragraph') return null
+    const inner = (t as unknown as { tokens?: unknown }).tokens
+    const tokens = Array.isArray(inner) ? (inner as unknown as Array<{ type?: unknown; text?: unknown; href?: unknown }>) : []
+    const meaningful = tokens.filter(tok => {
+      const type = String(tok?.type || '')
+      if (type && type !== 'text') return true
+      const s = typeof tok?.text === 'string' ? tok.text : ''
+      return !!s.trim()
+    })
+    if (meaningful.length !== 1) return null
+    const only = meaningful[0]
+    if (String(only?.type || '') !== 'image') return null
+    const href = typeof only?.href === 'string' ? only.href.trim() : ''
+    const alt = typeof only?.text === 'string' ? only.text : ''
+    if (!href) return null
+    return { href, alt }
+  }
+
   const renderBlockTokens = (list: TokenWithLines[]) => {
-    return list.map((t, i) => {
+    const out: React.ReactNode[] = []
+    for (let i = 0; i < list.length; i += 1) {
+      const t = list[i]
       const tt = t as unknown as TokensGeneric
       const key = `${activeDocumentPath}:${tt.type}:${t.startLine}:${t.endLine || t.startLine}:${i}`
 
@@ -187,6 +234,65 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
         }
       }
 
+      const singleImage = extractSingleImageParagraph(t)
+      if (singleImage) {
+        const images: Array<{ href: string; alt: string }> = [singleImage]
+        const consumed: TokenWithLines[] = [t]
+        let j = i + 1
+        while (j < list.length) {
+          const next = list[j]
+          if (isIgnorableHtmlSpacer(next)) {
+            consumed.push(next)
+            j += 1
+            continue
+          }
+          const nextImg = extractSingleImageParagraph(next)
+          if (!nextImg) break
+          images.push(nextImg)
+          consumed.push(next)
+          j += 1
+        }
+
+        if (images.length >= 2) {
+          const last = consumed[consumed.length - 1]
+          const gridKey = `${activeDocumentPath}:imageGrid:${t.startLine}:${last.endLine || last.startLine || t.startLine}:${i}`
+          const gridColsClass =
+            images.length >= 6 ? 'sm:grid-cols-3 lg:grid-cols-4' : images.length >= 3 ? 'sm:grid-cols-2 lg:grid-cols-3' : 'sm:grid-cols-2'
+          out.push(
+            <MarkdownBlockContainer
+              key={gridKey}
+              as="section"
+              className="my-3"
+              highlightClass={highlightClass}
+              highlightStyle={highlightStyle}
+              startLine={t.startLine}
+              endLine={last.endLine || last.startLine || t.startLine}
+              data-kg-image-grid="1"
+            >
+              <section className={['grid grid-cols-1', gridColsClass, 'gap-3 items-start'].filter(Boolean).join(' ')}>
+                {images.map((img, k) => {
+                  const resolved = isSafeHref(img.href) ? resolveHref(img.href, opts.activeDocumentPath) : ''
+                  const src = resolved ? applyMediaProxySrc(resolved) : ''
+                  const alt = img.alt || ''
+                  return (
+                    <img
+                      key={`${gridKey}:${k}`}
+                      src={src || undefined}
+                      alt={alt}
+                      loading="lazy"
+                      decoding="async"
+                      className={['w-full h-auto rounded border object-contain', UI_THEME_TOKENS.panel.border].filter(Boolean).join(' ')}
+                    />
+                  )
+                })}
+              </section>
+            </MarkdownBlockContainer>,
+          )
+          i = j - 1
+          continue
+        }
+      }
+
       switch (tt.type) {
         case 'heading':
           {
@@ -199,7 +305,7 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
               typeof webpageLayoutWireframeAscii === 'string' &&
               webpageLayoutWireframeAscii.trim().length > 0
             if (shouldInject) injectedWebpageWireframe = true
-            return (
+            out.push(
               <React.Fragment key={key}>
                 <MarkdownHeadingBlock
                   token={t}
@@ -225,11 +331,13 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
                 ) : null}
               </React.Fragment>
             )
+            continue
           }
         case 'hr':
-          return <hr key={key} className={`my-8 border-t-2 ${UI_THEME_TOKENS.panel.divider}`} />
+          out.push(<hr key={key} className={`my-8 border-t-2 ${UI_THEME_TOKENS.panel.divider}`} />)
+          continue
         case 'blockquote':
-          return (
+          out.push(
             <MarkdownBlockquoteBlock
               key={key}
               token={t}
@@ -244,8 +352,9 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
               fragmentTags={fragmentTags}
             />
           )
+          continue
         case 'callout':
-          return (
+          out.push(
             <MarkdownCalloutBlock
               key={key}
               token={t}
@@ -260,8 +369,9 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
               fragmentTags={fragmentTags}
             />
           )
+          continue
         case 'code':
-          return (
+          out.push(
             <MarkdownCodeBlock
               key={key}
               token={t}
@@ -269,15 +379,16 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
               highlightClass={highlightClass}
               highlightStyle={highlightStyle}
               opts={opts}
-              wrapClass={markdownWordWrap ? 'whitespace-pre-wrap break-words' : ''}
+              wrapClass={markdownWordWrap && !shouldDisableCodeWrap(t) ? 'whitespace-pre-wrap break-words' : ''}
               fragmentStep={fragmentStep}
               fragmentsEnabled={!!fragmentsEnabled}
               fragmentClassNames={fragmentClassNames}
               fragmentTags={fragmentTags}
             />
           )
+          continue
         case 'table':
-          return (
+          out.push(
             <MarkdownTableBlock
               key={key}
               token={t}
@@ -290,8 +401,9 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
               fragmentTags={fragmentTags}
             />
           )
+          continue
         case 'list':
-          return (
+          out.push(
             <MarkdownListBlock
               key={key}
               token={t}
@@ -306,8 +418,9 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
               fragmentTags={fragmentTags}
             />
           )
+          continue
         case 'html':
-          return (
+          out.push(
             <MarkdownHtmlBlock
               key={key}
               token={t}
@@ -320,8 +433,9 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
               fragmentTags={fragmentTags}
             />
           )
+          continue
         case 'paragraph':
-          return (
+          out.push(
             <MarkdownParagraphBlock
               key={key}
               token={t}
@@ -336,8 +450,9 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
               fragmentTags={fragmentTags}
             />
           )
+          continue
         case 'footnote_block':
-          return (
+          out.push(
             <MarkdownFootnoteBlock
               key={key}
               token={t}
@@ -346,9 +461,10 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
               opts={opts}
             />
           )
+          continue
         default: {
           const className = ['mt-2 mb-2', baseTextClass, commonBlockClass].filter(Boolean).join(' ')
-          return (
+          out.push(
             <MarkdownBlockContainer
               key={key}
               as="section"
@@ -361,9 +477,11 @@ const MarkdownTokenRenderer = React.memo(function MarkdownTokenRenderer(props: M
               {String((t as unknown as { raw?: unknown }).raw || '')}
             </MarkdownBlockContainer>
           )
+          continue
         }
       }
-    })
+    }
+    return out
   }
 
   return <>{renderBlockTokens(tokens)}</>

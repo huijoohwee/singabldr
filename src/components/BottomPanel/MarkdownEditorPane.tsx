@@ -10,7 +10,6 @@ type MarkdownEditorPaneProps = {
   markdownWordWrap: boolean
   editorPaddingTopPx?: number
   setMarkdownText: (next: string) => void
-  setMarkdownDocument: (name: string | null, text: string) => void
   onShowOnCanvas: (startLine: number, endLine: number) => void
   onShowInViewer: (line: number) => void
   onScrollViewerToLine?: (line: number) => void
@@ -30,7 +29,6 @@ export function MarkdownEditorPane(props: MarkdownEditorPaneProps) {
     markdownWordWrap,
     editorPaddingTopPx,
     setMarkdownText,
-    setMarkdownDocument,
     onShowOnCanvas,
     onShowInViewer,
     onScrollViewerToLine,
@@ -141,7 +139,6 @@ export function MarkdownEditorPane(props: MarkdownEditorPaneProps) {
         className="flex-1 h-full min-w-0"
         onChange={next => {
           setMarkdownText(next)
-          setMarkdownDocument(markdownDocumentName, next)
         }}
         onContextMenuSelection={handleEditorSelection}
         onContextMenu={handleEditorContextMenu}

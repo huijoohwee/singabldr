@@ -5,7 +5,9 @@ export type HighlightedLineRange = { start: number; end: number } | null
 
 export type InlineRenderOpts = {
   activeDocumentPath: string
+  uiPanelTextFontClass: string
   uiPanelMonospaceTextClass: string
+  markdownPresentationMode: boolean
   fragmentOptions?: {
     enabled: boolean
     currentStep: number
@@ -45,8 +47,6 @@ export type MarkdownGeoDatasetIntegration = {
 export type RenderOpts = InlineRenderOpts & {
   highlightedLineRange: HighlightedLineRange
   markdownWordWrap: boolean
-  markdownPresentationMode: boolean
-  uiPanelTextFontClass: string
   stickyHeadingTopClass?: string
   stickyHeadingTopPx?: number
   stickyHeadingCascadeBaseDepth?: number

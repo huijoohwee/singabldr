@@ -193,7 +193,6 @@ export function BottomPanelMarkdownSectionView(
     selectEdge,
     setSelectionSource,
     setMarkdownText,
-    setMarkdownDocument,
     providedTokens,
   })
 
@@ -214,7 +213,6 @@ export function BottomPanelMarkdownSectionView(
       const effectiveText = String(resolvedMarkdownTextForEditor || '')
       if (effectiveText && effectiveText !== markdownText) {
         setMarkdownText(effectiveText)
-        setMarkdownDocument(markdownDocumentName, effectiveText)
       }
       setMarkdownPresentationMode(false)
       setMarkdownLayoutMode('editor')
@@ -287,14 +285,12 @@ export function BottomPanelMarkdownSectionView(
     editorTextAreaRef,
     handleViewerScroll,
     isEditing,
-    markdownDocumentName,
     markdownPresentationMode,
     markdownText,
     resolvedMarkdownTextForEditor,
     presentationSlideState?.activeSlideLine,
     setMarkdownLayoutMode,
     setMarkdownPresentationMode,
-    setMarkdownDocument,
     setMarkdownText,
     syncViewerFromEditor,
     triggerJump,
@@ -350,11 +346,10 @@ export function BottomPanelMarkdownSectionView(
       })
       if (nextText === markdownText) return
       setMarkdownText(nextText)
-      setMarkdownDocument(markdownDocumentName, nextText)
       const raf =
         typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function'
           ? window.requestAnimationFrame
-          : (cb: FrameRequestCallback) => window.setTimeout(() => cb(Date.now()), 0) as unknown as number
+          : (cb: FrameRequestCallback) => setTimeout(() => cb(Date.now()), 0) as unknown as number
       raf(() => {
         raf(() => {
           const h = editorTextAreaRef.current
@@ -364,7 +359,7 @@ export function BottomPanelMarkdownSectionView(
         })
       })
     },
-    [editorTextAreaRef, markdownDocumentName, markdownText, setMarkdownDocument, setMarkdownText],
+    [editorTextAreaRef, markdownText, setMarkdownText],
   )
 
   return (
@@ -470,7 +465,6 @@ export function BottomPanelMarkdownSectionView(
             markdownWordWrap={markdownWordWrap}
             editorPaddingTopPx={editorPaddingTopPx}
             setMarkdownText={setMarkdownText}
-            setMarkdownDocument={setMarkdownDocument}
             onShowOnCanvas={handleShowOnCanvas}
             onShowInViewer={(line) => {
               setMarkdownLayoutMode('viewer')
@@ -481,7 +475,7 @@ export function BottomPanelMarkdownSectionView(
               const raf =
                 typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function'
                   ? window.requestAnimationFrame
-                  : (cb: FrameRequestCallback) => window.setTimeout(() => cb(Date.now()), 0) as unknown as number
+                  : (cb: FrameRequestCallback) => setTimeout(() => cb(Date.now()), 0) as unknown as number
               raf(() => {
                 raf(() => {
                   scrollToLineInViewer(viewerRef.current, line)

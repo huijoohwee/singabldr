@@ -70,7 +70,7 @@ export const MarkdownTableBlock = React.memo(function MarkdownTableBlock({
         startLine={t.startLine}
         endLine={t.endLine}
       >
-        <table className={['min-w-full', opts.markdownPresentationMode ? 'text-lg' : 'text-sm'].join(' ')}>
+        <table className={['min-w-full border-collapse table-auto', opts.markdownPresentationMode ? 'text-lg' : 'text-sm'].join(' ')}>
           <thead className={`${UI_THEME_TOKENS.table.headerBg} ${UI_THEME_TOKENS.table.text}`}>
             <tr>
               {tbl.header.map((cell, j) => (
@@ -80,7 +80,9 @@ export const MarkdownTableBlock = React.memo(function MarkdownTableBlock({
                 >
                   {renderInlineTokens(cell.tokens as unknown as Token[] | undefined, {
                     activeDocumentPath: opts.activeDocumentPath,
+                    uiPanelTextFontClass: opts.uiPanelTextFontClass,
                     uiPanelMonospaceTextClass: opts.uiPanelMonospaceTextClass,
+                    markdownPresentationMode: opts.markdownPresentationMode,
                     fragmentOptions:
                       opts.markdownPresentationMode && fragmentsEnabled
                         ? {
@@ -105,7 +107,9 @@ export const MarkdownTableBlock = React.memo(function MarkdownTableBlock({
                   <td key={cIdx} className={`px-4 py-2 border-b ${UI_THEME_TOKENS.table.cellBorder} align-top`}>
                     {renderInlineTokens(cell.tokens as unknown as Token[] | undefined, {
                       activeDocumentPath: opts.activeDocumentPath,
+                      uiPanelTextFontClass: opts.uiPanelTextFontClass,
                       uiPanelMonospaceTextClass: opts.uiPanelMonospaceTextClass,
+                      markdownPresentationMode: opts.markdownPresentationMode,
                       fragmentOptions:
                         opts.markdownPresentationMode && fragmentsEnabled
                           ? {
@@ -159,7 +163,7 @@ export const MarkdownTableBlock = React.memo(function MarkdownTableBlock({
         labelInsert={UI_COPY.markdownBlockInsertLineLabel}
       />
       <figure className={figureClassName}>
-        <table className={['min-w-full', opts.markdownPresentationMode ? 'text-lg' : 'text-sm'].join(' ')}>
+        <table className={['min-w-full border-collapse table-auto', opts.markdownPresentationMode ? 'text-lg' : 'text-sm'].join(' ')}>
           <thead className={`${UI_THEME_TOKENS.table.headerBg} ${UI_THEME_TOKENS.table.text}`}>
             <tr>
               {tbl.header.map((cell, j) => (
@@ -169,7 +173,9 @@ export const MarkdownTableBlock = React.memo(function MarkdownTableBlock({
                 >
                   {renderInlineTokens(cell.tokens as unknown as Token[] | undefined, {
                     activeDocumentPath: opts.activeDocumentPath,
+                    uiPanelTextFontClass: opts.uiPanelTextFontClass,
                     uiPanelMonospaceTextClass: opts.uiPanelMonospaceTextClass,
+                    markdownPresentationMode: opts.markdownPresentationMode,
                     fragmentOptions:
                       opts.markdownPresentationMode && fragmentsEnabled
                         ? {
@@ -194,7 +200,9 @@ export const MarkdownTableBlock = React.memo(function MarkdownTableBlock({
                   <td key={cIdx} className={`px-4 py-2 border-b ${UI_THEME_TOKENS.table.cellBorder} align-top`}>
                     {renderInlineTokens(cell.tokens as unknown as Token[] | undefined, {
                       activeDocumentPath: opts.activeDocumentPath,
+                      uiPanelTextFontClass: opts.uiPanelTextFontClass,
                       uiPanelMonospaceTextClass: opts.uiPanelMonospaceTextClass,
+                      markdownPresentationMode: opts.markdownPresentationMode,
                       fragmentOptions:
                         opts.markdownPresentationMode && fragmentsEnabled
                           ? {

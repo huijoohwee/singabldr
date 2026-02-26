@@ -8,6 +8,7 @@ import { parseMarkdownFrontmatter, splitMarkdownLines, type MarkdownFrontmatter 
 import { hashText } from '@/features/parsers/hash'
 import { slugify } from 'grph-shared/markdown/slugify'
 import { normalizeMarkdownWikiLinksAndBlockIds } from 'grph-shared/markdown/wikiLinks'
+import { normalizeMarkdownAsciiBlocks } from 'grph-shared/markdown/asciiBlocks'
 import {
   MdToken,
   TokenWithLines,
@@ -34,6 +35,14 @@ const md = new MarkdownIt({
     slugify: (s: string) => slugify(s),
   })
 
+const allowlistedDataImageRe = /^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,/i
+const defaultValidateLink = md.validateLink.bind(md)
+md.validateLink = (url: string) => {
+  const s = String(url || '').trim()
+  if (allowlistedDataImageRe.test(s)) return true
+  return defaultValidateLink(s)
+}
+
 const LARGE_DOC_FAST_MODE_CHARS = 200_000
 
 const mdFast = new MarkdownIt({
@@ -49,6 +58,13 @@ const mdFastHtml = new MarkdownIt({
   typographer: false,
   breaks: false,
 })
+
+const defaultValidateLinkFastHtml = mdFastHtml.validateLink.bind(mdFastHtml)
+mdFastHtml.validateLink = (url: string) => {
+  const s = String(url || '').trim()
+  if (allowlistedDataImageRe.test(s)) return true
+  return defaultValidateLinkFastHtml(s)
+}
 
 export const lexMarkdown = (
   markdownText: string,
@@ -77,13 +93,15 @@ export const lexMarkdownContent = (
 ): { tokens: TokenWithLines[] } => {
   const input = String(markdownText || '')
   const base = input.includes('<v-clicks') ? normalizeVClicksHtmlBlocks(input) : input
-  const content = base.includes('[[') || base.includes('^') ? normalizeMarkdownWikiLinksAndBlockIds(base) : base
+  const asciiNormalized = normalizeMarkdownAsciiBlocks(base)
+  const content =
+    asciiNormalized.includes('[[') || asciiNormalized.includes('^') ? normalizeMarkdownWikiLinksAndBlockIds(asciiNormalized) : asciiNormalized
 
   const largeMode = content.length > LARGE_DOC_FAST_MODE_CHARS
   const srcLines = largeMode ? [] : splitMarkdownLines(content)
   const parser = (() => {
     if (!largeMode) return md
-    const wantsHtml = /<\s*(table|img|iframe|video|audio|svg|v-clicks)\b/i.test(content)
+    const wantsHtml = /<\s*(table|img|picture|iframe|video|audio|svg|v-clicks|div|section|main|article|aside|nav|header|footer|ul|ol|details|figure|pre)\b/i.test(content)
     return wantsHtml ? mdFastHtml : mdFast
   })()
   const mdTokens = parser.parse(content, {}) as unknown as MdToken[]

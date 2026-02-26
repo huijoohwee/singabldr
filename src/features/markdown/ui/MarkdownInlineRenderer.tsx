@@ -17,11 +17,85 @@ import type {
   TokensMark,
   TokensFootnoteRef,
 } from './MarkdownTokens'
-import { applyMediaProxySrc, isAbsoluteWebUrl, isSafeHref, resolveHref, buildAnchorAttrs } from '@/features/markdown/ui/markdownPreviewLinks'
+import {
+  applyMediaProxySrc,
+  isAbsoluteWebUrl,
+  isSafeHref,
+  resolveHref,
+  buildAnchorAttrs,
+  renderSafeHtmlBlock,
+} from '@/features/markdown/ui/markdownPreviewLinks'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import type { InlineRenderOpts } from './MarkdownRendererTypes'
 
 const SAFE_HTML_ID_RE = /^[A-Za-z0-9^][A-Za-z0-9^:._-]{0,255}$/
+const SVG_DATA_URI_BASE64_PREFIX = 'data:image/svg+xml;base64,'
+
+const padBase64 = (raw: string): string => {
+  const s = String(raw || '').trim()
+  if (!s) return ''
+  const mod = s.length % 4
+  if (mod === 0) return s
+  return `${s}${'='.repeat(4 - mod)}`
+}
+
+const decodeBase64ToUtf8 = (b64: string): string => {
+  const raw = padBase64(String(b64 || ''))
+  if (!raw) return ''
+  const anyGlobal = globalThis as unknown as {
+    Buffer?: { from: (input: string, enc: string) => { toString: (enc: string) => string } }
+  }
+  if (anyGlobal.Buffer && typeof anyGlobal.Buffer.from === 'function') {
+    return anyGlobal.Buffer.from(raw, 'base64').toString('utf8')
+  }
+  try {
+    const binary = atob(raw)
+    const bytes = new Uint8Array(binary.length)
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i)
+    return new TextDecoder().decode(bytes)
+  } catch {
+    return ''
+  }
+}
+
+const encodeUtf8ToBase64 = (text: string): string => {
+  const raw = String(text ?? '')
+  const anyGlobal = globalThis as unknown as {
+    Buffer?: { from: (input: string, enc: string) => { toString: (enc: string) => string } }
+  }
+  if (anyGlobal.Buffer && typeof anyGlobal.Buffer.from === 'function') {
+    return anyGlobal.Buffer.from(raw, 'utf8').toString('base64')
+  }
+  const encoder = new TextEncoder()
+  const bytes = encoder.encode(raw)
+  let binary = ''
+  const chunk = 0x8000
+  for (let i = 0; i < bytes.length; i += chunk) {
+    const slice = bytes.subarray(i, Math.min(bytes.length, i + chunk))
+    binary += String.fromCharCode(...Array.from(slice))
+  }
+  return btoa(binary)
+}
+
+const normalizeSvgDataUriForImg = (src: string): string => {
+  const raw = String(src || '').trim()
+  if (!raw.toLowerCase().startsWith(SVG_DATA_URI_BASE64_PREFIX)) return raw
+  const b64Raw = raw.slice(SVG_DATA_URI_BASE64_PREFIX.length)
+  const b64 = padBase64(b64Raw)
+  if (!b64) return raw
+  if (b64.length > 50_000) return raw
+  const decoded = decodeBase64ToUtf8(b64)
+  if (!decoded) return raw
+  const m = decoded.match(/<svg\b([^>]*)>/i)
+  if (!m) return raw
+  const attrs = String(m[1] || '')
+  if (/xmlns\s*=/.test(attrs)) return raw
+  const replacement = `<svg xmlns="http://www.w3.org/2000/svg"${attrs}>`
+  const injected = decoded.replace(m[0], replacement)
+  const nextB64 = encodeUtf8ToBase64(injected)
+  if (!nextB64) return raw
+  return `${SVG_DATA_URI_BASE64_PREFIX}${nextB64}`
+}
 
 const splitPlainUrls = (text: string): Array<{ kind: 'text' | 'url'; value: string }> => {
   const raw = String(text || '')
@@ -43,7 +117,7 @@ const splitPlainUrls = (text: string): Array<{ kind: 'text' | 'url'; value: stri
 }
 
 export const renderInlineTokens = (tokens: Token[] | undefined, opts: InlineRenderOpts): React.ReactNode => {
-  const { activeDocumentPath, uiPanelMonospaceTextClass } = opts
+  const { activeDocumentPath, uiPanelMonospaceTextClass, uiPanelTextFontClass, markdownPresentationMode } = opts
   const fragmentOpts = opts.fragmentOptions || null
   let fragmentIndex = 0
 
@@ -170,9 +244,11 @@ export const renderInlineTokens = (tokens: Token[] | undefined, opts: InlineRend
     if (tt.type === 'image') {
       const img = t as unknown as TokensImage
       const resolved = isSafeHref(img.href) ? resolveHref(img.href, activeDocumentPath) : ''
-      const src = applyMediaProxySrc(resolved)
+      const srcRaw = applyMediaProxySrc(resolved)
+      const src = normalizeSvgDataUriForImg(srcRaw)
       const alt = String(img.text || '')
       const isPdfAsset = src.startsWith('/__pdf_assets/') || /^data:image\//i.test(src)
+      const isSvgImage = /^data:image\/svg\+xml;base64,/i.test(src) || /\.svg(\?|#|$)/i.test(src)
       return (
         <img
           key={key}
@@ -183,6 +259,7 @@ export const renderInlineTokens = (tokens: Token[] | undefined, opts: InlineRend
           className={[
             'max-w-full h-auto rounded border object-contain',
             isPdfAsset ? 'max-h-[80vh]' : '',
+            isSvgImage ? 'bg-black/5 dark:bg-white/5' : '',
             UI_THEME_TOKENS.panel.border,
           ]
             .filter(Boolean)
@@ -232,6 +309,9 @@ export const renderInlineTokens = (tokens: Token[] | undefined, opts: InlineRend
         return <React.Fragment key={key}>{''}</React.Fragment>
       }
       const rawLower = raw.toLowerCase()
+      if (/^<\s*!--[\s\S]*?--\s*>$/.test(rawLower)) {
+        return <React.Fragment key={key}>{''}</React.Fragment>
+      }
       if (/^<\s*\/\s*a\b[^>]*>$/.test(rawLower)) {
         return <React.Fragment key={key}>{''}</React.Fragment>
       }
@@ -259,6 +339,44 @@ export const renderInlineTokens = (tokens: Token[] | undefined, opts: InlineRend
             return <React.Fragment key={key}>{raw}</React.Fragment>
           }
           const tag = el.tagName.toLowerCase()
+          const blockTags = new Set([
+            'div',
+            'section',
+            'main',
+            'article',
+            'aside',
+            'nav',
+            'header',
+            'footer',
+            'ul',
+            'ol',
+            'table',
+            'details',
+            'figure',
+            'img',
+            'picture',
+            'iframe',
+            'video',
+            'audio',
+            'svg',
+          ])
+          if (blockTags.has(tag)) {
+            const lower = rawLower
+            const hasClose = lower.includes(`</${tag}`) || /\/\s*>$/.test(lower)
+            if (hasClose) {
+              const rendered = renderSafeHtmlBlock(raw, {
+                activeDocumentPath,
+                uiPanelTextFontClass,
+                uiPanelMonospaceTextClass,
+                markdownPresentationMode,
+                renderNodeText: (text, k) => <React.Fragment key={k}>{text}</React.Fragment>,
+                fragmentOptions: fragmentOpts,
+              })
+              if (rendered) {
+                return <React.Fragment key={key}>{rendered}</React.Fragment>
+              }
+            }
+          }
           if (fragmentOpts?.enabled) {
             const tagMatch = fragmentOpts.tags.some(name => name.toLowerCase() === tag)
             const classMatch =

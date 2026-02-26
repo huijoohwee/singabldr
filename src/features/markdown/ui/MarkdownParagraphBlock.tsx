@@ -48,6 +48,52 @@ const isStandaloneLinkParagraph = (token: Token): string | null => {
   return href || null
 }
 
+const isBlockHtmlToken = (t: Token): boolean => {
+  const tt = t as unknown as { type?: unknown; text?: unknown; raw?: unknown }
+  if (tt.type !== 'html') return false
+  const raw = String(tt.text ?? tt.raw ?? '').trim()
+  const lower = raw.toLowerCase()
+  if (!lower.startsWith('<') || lower.startsWith('</')) return false
+  const m = /^<\s*([a-z0-9-]+)/i.exec(lower)
+  const tag = m && m[1] ? m[1] : ''
+  if (!tag) return false
+  const blockTags = new Set([
+    'div',
+    'section',
+    'main',
+    'article',
+    'aside',
+    'nav',
+    'header',
+    'footer',
+    'ul',
+    'ol',
+    'table',
+    'pre',
+    'img',
+    'picture',
+    'iframe',
+    'video',
+    'audio',
+    'svg',
+    'details',
+    'figure',
+  ])
+  if (!blockTags.has(tag)) return false
+  if (!lower.includes(`</${tag}`) && !/\/\s*>$/.test(lower)) return false
+  return true
+}
+
+const containsBlockHtml = (tokens: Token[] | undefined): boolean => {
+  const list = Array.isArray(tokens) ? tokens : []
+  for (const t of list) {
+    if (isBlockHtmlToken(t)) return true
+    const nested = (t as unknown as { tokens?: unknown }).tokens
+    if (nested && containsBlockHtml(nested as Token[])) return true
+  }
+  return false
+}
+
 export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock({
   token: t,
   highlightClass,
@@ -101,6 +147,7 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
 
   const p = t as unknown as TokensParagraph
   const endLine = t.endLine || t.startLine
+  const wrapperAs = containsBlockHtml(p.tokens) ? 'section' : 'p'
   const blockControlsAllowed =
     !opts.markdownPresentationMode &&
     !!opts.viewerBlockEditingEnabled &&
@@ -120,7 +167,7 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
     .join(' ')
   return (
     <MarkdownBlockContainer
-      as="p"
+      as={wrapperAs}
       className={`${baseClassName} relative group ${gutterEnabled ? `${MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS} ${MARKDOWN_BLOCK_GUTTER_PADDING_RIGHT_CLASS}` : ''} ${dnd.isDragging ? 'opacity-60' : ''}`}
       highlightClass={highlightClass}
       highlightStyle={highlightStyle}
@@ -148,7 +195,9 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
       )}
       {renderInlineTokens(p.tokens, {
         activeDocumentPath: opts.activeDocumentPath,
+        uiPanelTextFontClass: opts.uiPanelTextFontClass,
         uiPanelMonospaceTextClass: opts.uiPanelMonospaceTextClass,
+        markdownPresentationMode: opts.markdownPresentationMode,
         fragmentOptions:
           opts.markdownPresentationMode && fragmentsEnabled
             ? {

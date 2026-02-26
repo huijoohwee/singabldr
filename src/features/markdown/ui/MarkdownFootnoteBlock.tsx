@@ -90,7 +90,9 @@ export const MarkdownFootnoteBlock = React.memo(function MarkdownFootnoteBlock({
             <span className="inline-block">
               {renderInlineTokens(item.tokens, {
                 activeDocumentPath: opts.activeDocumentPath,
+                uiPanelTextFontClass: opts.uiPanelTextFontClass,
                 uiPanelMonospaceTextClass: opts.uiPanelMonospaceTextClass,
+                markdownPresentationMode: opts.markdownPresentationMode,
               })}
               <a
                 href={`#fnref${item.label}`}

@@ -86,7 +86,9 @@ export const MarkdownHeadingBlock = React.memo(function MarkdownHeadingBlock({
   const cls = ['font-semibold', size, color, opts.uiPanelTextFontClass].filter(Boolean).join(' ')
   const content = renderInlineTokens(h.tokens, {
     activeDocumentPath: opts.activeDocumentPath,
+    uiPanelTextFontClass: opts.uiPanelTextFontClass,
     uiPanelMonospaceTextClass: opts.uiPanelMonospaceTextClass,
+    markdownPresentationMode: opts.markdownPresentationMode,
     fragmentOptions:
       opts.markdownPresentationMode && fragmentsEnabled
         ? {

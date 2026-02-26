@@ -26,6 +26,8 @@ import { AnnotateDisplayModeToggle, AnnotatedRow, type AnnotateDisplayMode } fro
 import { GeoJsonGeoPanelRenderer } from './codeblock/GeoJsonGeoPanelRenderer'
 import { HighlightedCode } from './codeblock/HighlightedCode'
 import { HtmlCodeBlockRenderer } from './codeblock/HtmlCodeBlockRenderer'
+import { parseAsciiBoxTable } from './codeblock/asciiBoxTable'
+import { encodeUtf8ToBase64 } from '@/features/markdown/markdownRoundTrip'
 
 type MarkdownCodeBlockProps = {
   token: TokenWithLines
@@ -79,7 +81,21 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
   const meta = parseCodeInfoMeta(c)
   const lang = String(meta.lang || '').trim().toLowerCase()
   const isMermaidLang = isMermaidCodeFenceLang(lang)
-  const isHtmlLang = lang === 'html' || lang === 'htm' || lang === 'svg'
+  const isSvgOnlyFence =
+    !lang && /<\s*svg\b/i.test(codeText) && /<\/\s*svg\s*>/i.test(codeText)
+  const isHtmlLang = lang === 'html' || lang === 'htm' || lang === 'svg' || isSvgOnlyFence
+  const isSvgFence = lang === 'svg' || isSvgOnlyFence
+  const isAsciiDiagram =
+    lang === 'ascii' ||
+    lang === 'grid' ||
+    lang === 'diagram' ||
+    /[┌┐└┘┬┴┼│─╔╗╚╝╦╩╬║═]/.test(codeText) ||
+    (/(^|\n)\s*\+[-+]{3,}\+\s*(\n|$)/.test(codeText) && /\|/.test(codeText))
+
+  const asciiTable = React.useMemo(() => {
+    if (!isAsciiDiagram) return null
+    return parseAsciiBoxTable(codeText)
+  }, [codeText, isAsciiDiagram])
 
   const highlightLines = React.useMemo(() => {
     const info = c.info || ''
@@ -168,11 +184,11 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
   }, [opts.markdownPresentationMode, opts.uiPanelMonospaceTextClass])
 
   const annotatedRows: AnnotatedCodeRow[] | null = React.useMemo(() => {
-    if (isMermaidLang) return null
+    if (isMermaidLang || isAsciiDiagram) return null
     const rows = parseAnnotatedCode(codeText, lang, t.startLine)
     if (rows.length === 1 && !rows[0].annotation) return null
     return rows
-  }, [codeText, isMermaidLang, lang, t.startLine])
+  }, [codeText, isAsciiDiagram, isMermaidLang, lang, t.startLine])
 
   const endLine = t.endLine || t.startLine
   const blockControlsAllowed =
@@ -191,6 +207,49 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
   })
 
   const figureClassName = `rounded-lg border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} overflow-hidden shadow-sm highlight highlight-source-${lang} transition-shadow duration-200`
+
+  const asciiNode = asciiTable ? (
+    <section className={`relative overflow-auto ${UI_THEME_TOKENS.code.bg} ${UI_THEME_TOKENS.code.text}`}>
+      <figure className={`m-3 overflow-auto max-h-[80vh] rounded-lg border ${UI_THEME_TOKENS.table.cellBorder} shadow-sm`}>
+        <table className={['min-w-full border-collapse table-auto', opts.markdownPresentationMode ? 'text-lg' : 'text-xs'].join(' ')}>
+          {asciiTable.header ? (
+            <thead className={`${UI_THEME_TOKENS.table.headerBg} ${UI_THEME_TOKENS.table.text}`}>
+              <tr>
+                {asciiTable.header.map((cell, j) => (
+                  <th
+                    key={j}
+                    className={`px-3 py-2 text-left font-semibold border-b ${UI_THEME_TOKENS.table.cellBorder} align-top sticky top-0 z-10 ${UI_THEME_TOKENS.table.headerBg}`}
+                  >
+                    {cell}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+          ) : null}
+          <tbody className={UI_THEME_TOKENS.table.text}>
+            {asciiTable.rows.map((row, rIdx) => (
+              <tr
+                key={rIdx}
+                className={`odd:${UI_THEME_TOKENS.table.rowBg} even:${UI_THEME_TOKENS.table.rowBgAlt} ${UI_THEME_TOKENS.table.rowHoverAmber} transition-colors`}
+              >
+                {row.map((cell, cIdx) => (
+                  <td key={cIdx} className={`px-3 py-2 border-b ${UI_THEME_TOKENS.table.cellBorder} align-top`}>
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </figure>
+    </section>
+  ) : (
+    <section className={`relative overflow-auto ${UI_THEME_TOKENS.code.bg} ${UI_THEME_TOKENS.code.text}`}>
+      <pre className={`m-0 p-3 bg-transparent whitespace-pre ${monospaceCodeClass} text-[10px] leading-4`}>
+        {codeText}
+      </pre>
+    </section>
+  )
 
   const contentNode = (
     <>
@@ -215,7 +274,9 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
         </menu>
       </header>
 
-      {isRender ? (
+      {isAsciiDiagram ? (
+        asciiNode
+      ) : isRender ? (
         <section className={`relative ${isMermaidLang ? 'overflow-hidden' : 'overflow-auto'} ${UI_THEME_TOKENS.code.bg} ${UI_THEME_TOKENS.code.text}`}>
           {isMermaidLang ? (
             <section className="flex flex-col gap-3 p-3">
@@ -250,14 +311,107 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
               monospaceCodeClass={monospaceCodeClass}
             />
           ) : isHtmlLang ? (
-            <HtmlCodeBlockRenderer
-              html={codeText}
-              opts={opts}
-              fragmentsEnabled={fragmentsEnabled}
-              fragmentStep={_fragmentStep}
-              fragmentClassNames={fragmentClassNames}
-              fragmentTags={fragmentTags}
-            />
+            (() => {
+              if (!isSvgFence) {
+                return (
+                  <HtmlCodeBlockRenderer
+                    html={codeText}
+                    opts={opts}
+                    fragmentsEnabled={fragmentsEnabled}
+                    fragmentStep={_fragmentStep}
+                    fragmentClassNames={fragmentClassNames}
+                    fragmentTags={fragmentTags}
+                  />
+                )
+              }
+              const svgMatch = codeText.match(/<\s*svg\b[\s\S]*<\/\s*svg\s*>/i)
+              const svgRaw = String(svgMatch?.[0] || '').trim()
+              if (!svgRaw) {
+                return (
+                  <HtmlCodeBlockRenderer
+                    html={codeText}
+                    opts={opts}
+                    fragmentsEnabled={fragmentsEnabled}
+                    fragmentStep={_fragmentStep}
+                    fragmentClassNames={fragmentClassNames}
+                    fragmentTags={fragmentTags}
+                  />
+                )
+              }
+              if (/<\s*use\b/i.test(svgRaw) && /(xlink:href|href)\s*=\s*["']\s*#/.test(svgRaw)) {
+                const idMatch = svgRaw.match(
+                  /<(?:\s*use\b)[^>]*\s(?:xlink:href|href)\s*=\s*["']\s*#([^"'\s>]+)\s*["'][^>]*>/i,
+                )
+                const id = String(idMatch?.[1] || '').trim()
+                const hasSymbol = id
+                  ? new RegExp(
+                      `<\\s*symbol\\b[^>]*\\bid\\s*=\\s*["']\\s*${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*["']`,
+                      'i',
+                    ).test(svgRaw)
+                  : false
+                if (!hasSymbol) {
+                  return (
+                    <HtmlCodeBlockRenderer
+                      html={codeText}
+                      opts={opts}
+                      fragmentsEnabled={fragmentsEnabled}
+                      fragmentStep={_fragmentStep}
+                      fragmentClassNames={fragmentClassNames}
+                      fragmentTags={fragmentTags}
+                    />
+                  )
+                }
+              }
+
+              const sanitizeSvg = (raw: string): string => {
+                try {
+                  const win = (globalThis as unknown as { window?: Window }).window
+                  const DomParserCtor = (globalThis as unknown as { DOMParser?: typeof DOMParser }).DOMParser
+                  if (!win || !DomParserCtor) return raw
+                  const parser = new DomParserCtor()
+                  const doc = parser.parseFromString(raw, 'image/svg+xml')
+                  const root = doc.documentElement
+                  const nodes = root ? root.querySelectorAll('*') : []
+                  for (const node of Array.from(nodes)) {
+                    const tag = node.tagName.toLowerCase()
+                    if (tag === 'script') {
+                      node.remove()
+                      continue
+                    }
+                    for (const name of node.getAttributeNames()) {
+                      const lower = name.toLowerCase()
+                      if (lower.startsWith('on')) node.removeAttribute(name)
+                      if (lower === 'href' || lower === 'xlink:href') {
+                        const v = String(node.getAttribute(name) || '')
+                        if (v && !v.startsWith('#')) node.removeAttribute(name)
+                      }
+                    }
+                  }
+                  const out = new XMLSerializer().serializeToString(root)
+                  return out || raw
+                } catch {
+                  return raw
+                }
+              }
+
+              const sanitizedSvg = sanitizeSvg(svgRaw)
+              const src = `data:image/svg+xml;base64,${encodeUtf8ToBase64(sanitizedSvg)}`
+              const alt = (() => {
+                const m =
+                  sanitizedSvg.match(/\baria-label\s*=\s*["']([^"']+)["']/i) ||
+                  sanitizedSvg.match(/\bdata-icon\s*=\s*["']([^"']+)["']/i)
+                return String(m?.[1] || '').trim()
+              })()
+              return (
+                <section className={`relative overflow-auto p-4 ${UI_THEME_TOKENS.code.bg} ${UI_THEME_TOKENS.code.text}`}>
+                  <img
+                    src={src}
+                    alt={alt}
+                    className="inline-block max-w-full h-auto rounded border border-gray-200"
+                  />
+                </section>
+              )
+            })()
           ) : (
             <section className="relative overflow-auto p-4">
               <pre className={`m-0 p-0 bg-transparent ${wrapClass} ${monospaceCodeClass}`}>

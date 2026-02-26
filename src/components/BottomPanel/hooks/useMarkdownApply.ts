@@ -37,11 +37,11 @@ export function useMarkdownApply(props: UseMarkdownApplyProps) {
 
   React.useEffect(() => {
     if (!applyStatus) return
-    const timer = window.setTimeout(() => {
+    const timer = setTimeout(() => {
       setApplyStatus(null)
     }, 4000)
     return () => {
-      window.clearTimeout(timer)
+      clearTimeout(timer)
     }
   }, [applyStatus])
 

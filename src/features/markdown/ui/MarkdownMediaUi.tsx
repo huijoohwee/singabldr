@@ -67,11 +67,15 @@ export const MediaIframe = ({
   title,
   presentationMode,
   deferLoad,
+  className,
+  style,
 }: {
   src: string
   title: string
   presentationMode: boolean
   deferLoad?: boolean
+  className?: string
+  style?: React.CSSProperties
 }) => {
   const [error, setError] = React.useState(false)
   const [loaded, setLoaded] = React.useState<boolean>(() => {
@@ -91,7 +95,8 @@ export const MediaIframe = ({
           sandbox="allow-scripts allow-same-origin allow-presentation"
           referrerPolicy="no-referrer"
           loading="lazy"
-          className="w-full h-full rounded border border-gray-200"
+          className={['w-full h-full rounded border border-gray-200', className].filter(Boolean).join(' ') || undefined}
+          style={style}
           onError={() => setError(true)}
         />
       ) : (
@@ -119,16 +124,43 @@ export const MediaIframe = ({
   )
 }
 
-export const MediaVideo = ({ src }: { src: string }) => {
+export const MediaVideo = ({
+  src,
+  poster,
+  autoPlay,
+  muted,
+  loop,
+  playsInline,
+  controls,
+  className,
+  style,
+}: {
+  src: string
+  poster?: string
+  autoPlay?: boolean
+  muted?: boolean
+  loop?: boolean
+  playsInline?: boolean
+  controls?: boolean
+  className?: string
+  style?: React.CSSProperties
+}) => {
   const [error, setError] = React.useState(false)
   if (!src || error) {
     return <MediaErrorPlaceholder alt="Video" />
   }
+  const showControls = controls === true ? true : autoPlay || loop ? false : true
   return (
     <video
-      controls
-      className="w-full max-w-2xl rounded border border-gray-200"
+      controls={showControls}
+      className={['w-full max-w-full rounded border border-gray-200', className].filter(Boolean).join(' ') || undefined}
+      style={style}
       src={src}
+      poster={poster || undefined}
+      autoPlay={autoPlay || undefined}
+      muted={muted || undefined}
+      loop={loop || undefined}
+      playsInline={playsInline || undefined}
       onError={() => setError(true)}
     />
   )
@@ -149,14 +181,18 @@ export const MediaImage = ({
   alt,
   width,
   height,
+  className,
+  style: styleProp,
 }: {
   src?: string
   alt: string
   width?: number | null
   height?: number | null
+  className?: string
+  style?: React.CSSProperties
 }) => {
   const [error, setError] = React.useState(false)
-  const style: React.CSSProperties = {}
+  const style: React.CSSProperties = { ...(styleProp || {}) }
   if (width) {
     style.width = `${Math.round(width)}px`
     style.maxWidth = '100%'
@@ -172,7 +208,7 @@ export const MediaImage = ({
       loading="lazy"
       decoding="async"
       style={Object.keys(style).length ? style : undefined}
-      className="max-w-full h-auto rounded border border-gray-200"
+      className={['max-w-full h-auto rounded border border-gray-200', className].filter(Boolean).join(' ') || undefined}
       onError={() => setError(true)}
     />
   )

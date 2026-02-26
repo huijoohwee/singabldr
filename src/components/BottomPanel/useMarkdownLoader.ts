@@ -42,6 +42,15 @@ export function useMarkdownLoader(
 
   const markdownText = preferImported || allowImportedWhenNoPath ? importedText : localMarkdownText
 
+  const inferredDocumentName = React.useMemo(() => {
+    const name = String(importedName || '').trim()
+    if (name) return name
+    if (!basePath.trim()) return ''
+    const raw = basePath.split(/[/\\]/).pop() || ''
+    const trimmed = raw.trim()
+    return trimmed || 'document.md'
+  }, [basePath, importedName])
+
   React.useEffect(() => {
     if (!activeDocumentPath) return
     let cancelled = false
@@ -123,9 +132,15 @@ export function useMarkdownLoader(
     setMarkdownDocumentSourceUrl,
   ])
 
-  const setMarkdownText = React.useCallback((next: string) => {
-    setLocalMarkdownText(next)
-  }, [])
+  const setMarkdownText = React.useCallback(
+    (next: string) => {
+      setLocalMarkdownText(next)
+      const name = String(inferredDocumentName || '').trim()
+      if (!name) return
+      setMarkdownDocument(name, next)
+    },
+    [inferredDocumentName, setMarkdownDocument],
+  )
 
   return { markdownText, setMarkdownText, isLoading, loadError }
 }

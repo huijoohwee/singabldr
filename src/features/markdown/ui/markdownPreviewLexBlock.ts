@@ -192,6 +192,7 @@ export const buildBlockTokens = (mdTokens: MdToken[], lineOffset: number, srcLin
             lower.startsWith('<video') ||
             lower.startsWith('<audio') ||
             lower.startsWith('<img') ||
+            lower.startsWith('<picture') ||
             lower.startsWith('<details')
           )
         ) {
@@ -440,6 +441,13 @@ export const buildBlockTokens = (mdTokens: MdToken[], lineOffset: number, srcLin
           } else {
             j += 1
           }
+        }
+      }
+      const maxCols = Math.max(header.length, ...rows.map(r => r.length))
+      if (Number.isFinite(maxCols) && maxCols > 0) {
+        while (header.length < maxCols) header.push({ text: '', tokens: [] })
+        for (const row of rows) {
+          while (row.length < maxCols) row.push({ text: '', tokens: [] })
         }
       }
       const table: TokensTable = {

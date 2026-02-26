@@ -17,7 +17,7 @@ export function useMarkdownJump() {
     if (!jumpFlash) return
     let timer: number | null = null
     try {
-      timer = window.setTimeout(() => {
+      timer = setTimeout(() => {
         setJumpFlash(current => (current && current.seq === jumpFlash.seq ? null : current))
       }, selectionFlashDurationMs)
     } catch {
@@ -26,7 +26,7 @@ export function useMarkdownJump() {
     return () => {
       if (timer != null) {
         try {
-          window.clearTimeout(timer)
+          clearTimeout(timer)
         } catch {
           void 0
         }

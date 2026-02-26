@@ -191,6 +191,11 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
         const rect = root.getBoundingClientRect()
         const widthPx = Number.isFinite(rect.width) ? Math.max(0, Math.floor(rect.width * 0.8)) : 0
         root.style.setProperty('--kg-viewer-article-width', widthPx ? `${widthPx}px` : '80%')
+        try {
+          ;(window as unknown as { __kgMarkdownViewerWidthPx?: number }).__kgMarkdownViewerWidthPx = widthPx || Math.max(0, Math.floor(rect.width || 0))
+        } catch {
+          void 0
+        }
         const article = articleRef.current
         if (article && !contentClassName) {
           article.style.width = widthPx ? `${widthPx}px` : '80%'

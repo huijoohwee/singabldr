@@ -457,7 +457,7 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
       } catch {
         void 0
       }
-      timer = window.setTimeout(fn, 0)
+      timer = setTimeout(fn, 0)
     }
     const run = () => {
       if (cancelled) return
@@ -475,7 +475,7 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
       cancelled = true
       if (timer != null) {
         try {
-          window.clearTimeout(timer)
+          clearTimeout(timer)
         } catch {
           void 0
         }
@@ -521,7 +521,7 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
     setFlashSelectionId(id)
     let timer: number | null = null
     try {
-      timer = window.setTimeout(() => {
+      timer = setTimeout(() => {
         setFlashSelectionId(current => (current === id ? null : current))
       }, selectionFlashDurationMs)
     } catch {
@@ -530,7 +530,7 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
     return () => {
       if (timer != null) {
         try {
-          window.clearTimeout(timer)
+          clearTimeout(timer)
         } catch {
           void 0
         }
@@ -544,8 +544,8 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
     let timer: number | null = null
     const handler = () => {
       setAutoOpenHighlight(true)
-      if (timer) window.clearTimeout(timer)
-      timer = window.setTimeout(() => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => {
         setAutoOpenHighlight(false)
         timer = null
       }, 1200)
@@ -558,7 +558,7 @@ export function BottomPanelMarkdownSection(props: BottomPanelMarkdownSectionProp
     return () => {
       try {
         window.removeEventListener(BOTTOM_PANEL_MARKDOWN_AUTO_OPEN_EVENT, handler)
-        if (timer) window.clearTimeout(timer)
+        if (timer) clearTimeout(timer)
       } catch {
         void 0
       }

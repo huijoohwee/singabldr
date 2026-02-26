@@ -4,9 +4,12 @@ import type { TokenWithLines } from '@/features/markdown/ui/markdownPreviewLex'
 import {
   applyMediaProxySrc,
   extractAttr,
+  deriveSafeLayoutStyleFromClassAttr,
   isSafeHref,
   isSafeMediaSrc,
   looksLikeSingleTagBlock,
+  parseSafeInlineStyle,
+  pickFirstSrcsetUrl,
   parseHtmlNumberAttr,
   resolveHref,
   renderSafeHtmlBlock,
@@ -51,6 +54,9 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
   const iconSizeClass = getIconSizeClass(uiIconScale)
 
   const html = String((t as unknown as TokensHTML).text || '').trim()
+  if (/^<\s*!--[\s\S]*?--\s*>$/i.test(html)) {
+    return <React.Fragment>{''}</React.Fragment>
+  }
   if (/^<\s*\/\s*a\b[^>]*>$/i.test(html)) {
     return <React.Fragment>{''}</React.Fragment>
   }
@@ -72,7 +78,7 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
   
   // iframe
   if (looksLikeSingleTagBlock(html, 'iframe')) {
-    const srcRaw = extractAttr(html, 'src')
+    const srcRaw = extractAttr(html, 'src') || extractAttr(html, 'data-src')
     if (srcRaw && isSafeHref(srcRaw) && isSafeMediaSrc(srcRaw)) {
       const src = resolveHref(srcRaw, opts.activeDocumentPath)
       return (
@@ -91,12 +97,92 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
     }
   }
 
+  // embed
+  if (looksLikeSingleTagBlock(html, 'embed')) {
+    const srcRaw = extractAttr(html, 'src') || extractAttr(html, 'data-src')
+    if (srcRaw && isSafeHref(srcRaw) && isSafeMediaSrc(srcRaw)) {
+      const src = resolveHref(srcRaw, opts.activeDocumentPath)
+      return (
+        <MediaWrapper
+          type="embed"
+          srcRaw={srcRaw}
+          startLine={t.startLine}
+          endLine={t.endLine || t.startLine}
+          highlightClass={highlightClass}
+          highlightStyle={highlightStyle}
+          opts={opts}
+        >
+          <MediaIframe src={src} title="Embedded content" presentationMode={opts.markdownPresentationMode} />
+        </MediaWrapper>
+      )
+    }
+  }
+
+  // object
+  if (looksLikeSingleTagBlock(html, 'object')) {
+    const dataRaw = extractAttr(html, 'data') || extractAttr(html, 'src') || extractAttr(html, 'data-src')
+    if (dataRaw && isSafeHref(dataRaw) && isSafeMediaSrc(dataRaw)) {
+      const src = resolveHref(dataRaw, opts.activeDocumentPath)
+      return (
+        <MediaWrapper
+          type="object"
+          srcRaw={dataRaw}
+          startLine={t.startLine}
+          endLine={t.endLine || t.startLine}
+          highlightClass={highlightClass}
+          highlightStyle={highlightStyle}
+          opts={opts}
+        >
+          <MediaIframe src={src} title="Embedded content" presentationMode={opts.markdownPresentationMode} />
+        </MediaWrapper>
+      )
+    }
+  }
+
   // video
   if (looksLikeSingleTagBlock(html, 'video')) {
-    const srcRaw = extractAttr(html, 'src')
+    const parsed = (() => {
+      try {
+        if (typeof DOMParser === 'undefined') return null
+        const parser = new DOMParser()
+        const d = parser.parseFromString(html, 'text/html')
+        const video = d.querySelector('video')
+        if (!video) return null
+        const srcRaw = video.getAttribute('src') || video.getAttribute('data-src') || ''
+        const srcFromSource = video.querySelector('source')?.getAttribute('src') || video.querySelector('source')?.getAttribute('data-src') || ''
+        const srcCandidate = String(srcRaw || srcFromSource || '').trim()
+        if (!srcCandidate || !isSafeHref(srcCandidate) || !isSafeMediaSrc(srcCandidate)) return null
+        const posterRaw = video.getAttribute('poster') || video.getAttribute('data-poster') || ''
+        const posterCandidate = String(posterRaw || '').trim()
+        const poster =
+          posterCandidate && isSafeHref(posterCandidate) && isSafeMediaSrc(posterCandidate)
+            ? applyMediaProxySrc(resolveHref(posterCandidate, opts.activeDocumentPath))
+            : undefined
+        const autoPlay = video.hasAttribute('autoplay')
+        const loop = video.hasAttribute('loop')
+        const muted = video.hasAttribute('muted')
+        const playsInline = video.hasAttribute('playsinline')
+        const controls = video.hasAttribute('controls')
+        const classRaw = video.getAttribute('class') || ''
+        const styleRaw = video.getAttribute('style') || ''
+        return { srcCandidate, poster, autoPlay, loop, muted, playsInline, controls, classRaw, styleRaw }
+      } catch {
+        return null
+      }
+    })()
+
+    const srcRaw = parsed?.srcCandidate || extractAttr(html, 'src') || extractAttr(html, 'data-src')
     if (srcRaw && isSafeHref(srcRaw) && isSafeMediaSrc(srcRaw)) {
       const resolved = resolveHref(srcRaw, opts.activeDocumentPath)
       const src = applyMediaProxySrc(resolved)
+      const style = (() => {
+        const classStyle = deriveSafeLayoutStyleFromClassAttr(parsed?.classRaw || extractAttr(html, 'class'))
+        const inlineStyle = parseSafeInlineStyle(parsed?.styleRaw || extractAttr(html, 'style'))
+        if (!classStyle && !inlineStyle) return undefined
+        const merged: React.CSSProperties = { ...(classStyle || {}), ...(inlineStyle || {}) }
+        if (merged.width && !merged.maxWidth) merged.maxWidth = '100%'
+        return Object.keys(merged).length ? merged : undefined
+      })()
       return (
         <MediaWrapper
           type="video"
@@ -107,7 +193,16 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
           highlightStyle={highlightStyle}
           opts={opts}
         >
-          <MediaVideo src={src} />
+          <MediaVideo
+            src={src}
+            poster={parsed?.poster}
+            autoPlay={parsed?.autoPlay}
+            muted={parsed?.muted}
+            loop={parsed?.loop}
+            playsInline={parsed?.playsInline}
+            controls={parsed?.controls}
+            style={style}
+          />
         </MediaWrapper>
       )
     }
@@ -115,25 +210,35 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
 
   // img
   if (looksLikeSingleTagBlock(html, 'img')) {
-    const srcRaw = extractAttr(html, 'src')
-    if (srcRaw && isSafeHref(srcRaw) && isSafeMediaSrc(srcRaw)) {
-      const resolved = resolveHref(srcRaw, opts.activeDocumentPath)
+    const srcRaw = extractAttr(html, 'src') || extractAttr(html, 'data-src')
+    const srcsetRaw = extractAttr(html, 'srcset') || extractAttr(html, 'data-srcset')
+    const srcCandidate = srcRaw || pickFirstSrcsetUrl(srcsetRaw)
+    if (srcCandidate && isSafeHref(srcCandidate) && isSafeMediaSrc(srcCandidate)) {
+      const resolved = resolveHref(srcCandidate, opts.activeDocumentPath)
       const src = applyMediaProxySrc(resolved)
       const alt = extractAttr(html, 'alt')
       const width = parseHtmlNumberAttr(extractAttr(html, 'width'))
       const height = parseHtmlNumberAttr(extractAttr(html, 'height'))
+      const style = (() => {
+        const classStyle = deriveSafeLayoutStyleFromClassAttr(extractAttr(html, 'class'))
+        const inlineStyle = parseSafeInlineStyle(extractAttr(html, 'style'))
+        if (!classStyle && !inlineStyle) return undefined
+        const merged: React.CSSProperties = { ...(classStyle || {}), ...(inlineStyle || {}) }
+        if (merged.width && !merged.maxWidth) merged.maxWidth = '100%'
+        return Object.keys(merged).length ? merged : undefined
+      })()
 
       return (
         <MediaWrapper
           type="image"
-          srcRaw={srcRaw}
+          srcRaw={srcCandidate}
           startLine={t.startLine}
           endLine={t.endLine || t.startLine}
           highlightClass={highlightClass}
           highlightStyle={highlightStyle}
           opts={opts}
         >
-          <MediaImage src={src} alt={alt} width={width} height={height} />
+          <MediaImage src={src} alt={alt} width={width} height={height} style={style} />
         </MediaWrapper>
       )
     }
@@ -162,22 +267,34 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
     }
   }
 
-  const safeHtml = renderSafeHtmlBlock(html, {
-    activeDocumentPath: opts.activeDocumentPath,
-    uiPanelTextFontClass: opts.uiPanelTextFontClass,
-    uiPanelMonospaceTextClass: opts.uiPanelMonospaceTextClass,
-    markdownPresentationMode: opts.markdownPresentationMode,
-    renderNodeText: (text, key) => <React.Fragment key={key}>{text}</React.Fragment>,
-    fragmentOptions:
-      opts.markdownPresentationMode && fragmentsEnabled
-        ? {
-            enabled: true,
-            currentStep: fragmentStep,
-            classNames: fragmentClassNames || [],
-            tags: fragmentTags || [],
-          }
-        : null,
-  })
+  const safeHtml = React.useMemo(() => {
+    return renderSafeHtmlBlock(html, {
+      activeDocumentPath: opts.activeDocumentPath,
+      uiPanelTextFontClass: opts.uiPanelTextFontClass,
+      uiPanelMonospaceTextClass: opts.uiPanelMonospaceTextClass,
+      markdownPresentationMode: opts.markdownPresentationMode,
+      renderNodeText: (text, key) => <React.Fragment key={key}>{text}</React.Fragment>,
+      fragmentOptions:
+        opts.markdownPresentationMode && fragmentsEnabled
+          ? {
+              enabled: true,
+              currentStep: fragmentStep,
+              classNames: fragmentClassNames || [],
+              tags: fragmentTags || [],
+            }
+          : null,
+    })
+  }, [
+    fragmentsEnabled,
+    fragmentClassNames,
+    fragmentStep,
+    fragmentTags,
+    html,
+    opts.activeDocumentPath,
+    opts.markdownPresentationMode,
+    opts.uiPanelMonospaceTextClass,
+    opts.uiPanelTextFontClass,
+  ])
 
   if (safeHtml) {
     return (

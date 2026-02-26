@@ -30,7 +30,6 @@ type UseMarkdownSectionLogicProps = {
   selectEdge: (id: string) => void
   setSelectionSource: (source: 'editor' | 'canvas' | 'table') => void
   setMarkdownText: (next: string) => void
-  setMarkdownDocument: (name: string | null, text: string) => void
   providedTokens?: TokenWithLines[]
 }
 
@@ -49,7 +48,6 @@ export function useMarkdownSectionLogic(props: UseMarkdownSectionLogicProps) {
     selectEdge,
     setSelectionSource,
     setMarkdownText,
-    setMarkdownDocument,
     providedTokens,
   } = props
 
@@ -226,7 +224,7 @@ export function useMarkdownSectionLogic(props: UseMarkdownSectionLogicProps) {
     if (!jumpFlash) return
     let timer: number | null = null
     try {
-      timer = window.setTimeout(() => {
+      timer = setTimeout(() => {
         setJumpFlash(current => (current && current.seq === jumpFlash.seq ? null : current))
       }, selectionFlashDurationMs)
     } catch {
@@ -235,7 +233,7 @@ export function useMarkdownSectionLogic(props: UseMarkdownSectionLogicProps) {
     return () => {
       if (timer != null) {
         try {
-          window.clearTimeout(timer)
+          clearTimeout(timer)
         } catch {
           void 0
         }
@@ -263,8 +261,8 @@ export function useMarkdownSectionLogic(props: UseMarkdownSectionLogicProps) {
             raf2 = window.requestAnimationFrame(() => run())
           })
         } else {
-          const timer = window.setTimeout(() => run(), 0)
-          return () => window.clearTimeout(timer)
+          const timer = setTimeout(() => run(), 0)
+          return () => clearTimeout(timer)
         }
       } catch {
         run()
@@ -299,8 +297,8 @@ export function useMarkdownSectionLogic(props: UseMarkdownSectionLogicProps) {
             raf2 = window.requestAnimationFrame(() => run())
           })
         } else {
-          const timer = window.setTimeout(() => run(), 0)
-          return () => window.clearTimeout(timer)
+          const timer = setTimeout(() => run(), 0)
+          return () => clearTimeout(timer)
         }
       } catch {
         run()
@@ -362,10 +360,9 @@ export function useMarkdownSectionLogic(props: UseMarkdownSectionLogicProps) {
       const newMarkdown = reorderMarkdownHeadings(markdownText, tokens, parentId, fromIndex, toIndex)
       if (newMarkdown !== markdownText) {
         setMarkdownText(newMarkdown)
-        setMarkdownDocument(markdownDocumentName, newMarkdown)
       }
     },
-    [markdownText, tokens, markdownDocumentName, setMarkdownText, setMarkdownDocument],
+    [markdownText, tokens, setMarkdownText],
   )
 
   const handleInsertLineAfter = React.useCallback(
@@ -373,10 +370,9 @@ export function useMarkdownSectionLogic(props: UseMarkdownSectionLogicProps) {
       const next = insertMarkdownLineAfter({ markdownText, afterLine })
       if (next !== markdownText) {
         setMarkdownText(next)
-        setMarkdownDocument(markdownDocumentName, next)
       }
     },
-    [markdownText, markdownDocumentName, setMarkdownText, setMarkdownDocument],
+    [markdownText, setMarkdownText],
   )
 
   const handleReorderLineBlock = React.useCallback(
@@ -414,10 +410,9 @@ export function useMarkdownSectionLogic(props: UseMarkdownSectionLogicProps) {
       const next = remaining.join('\n')
       if (next !== markdownText) {
         setMarkdownText(next)
-        setMarkdownDocument(markdownDocumentName, next)
       }
     },
-    [markdownText, markdownDocumentName, setMarkdownDocument, setMarkdownText],
+    [markdownText, setMarkdownText],
   )
 
   return {

@@ -135,6 +135,106 @@ export const buildInlineTokens = (inlineChildren: MdToken[] | undefined): Token[
     return { merged: htmlTok, nextIndex: endIndex }
   }
 
+  const mergeHtmlBlockLike = (startIndex: number): { merged: TokensHTML | null; nextIndex: number } => {
+    const start = children[startIndex]
+    if (!start || start.type !== 'html_inline') {
+      return { merged: null, nextIndex: startIndex }
+    }
+    const rawOpen = String(start.content || '')
+    const trimmedOpen = rawOpen.trim()
+    const lowerOpen = trimmedOpen.toLowerCase()
+    if (!lowerOpen.startsWith('<') || lowerOpen.startsWith('</')) {
+      return { merged: null, nextIndex: startIndex }
+    }
+    const m = /^<\s*([a-z0-9-]+)/i.exec(trimmedOpen)
+    const tag = m && m[1] ? m[1].toLowerCase() : ''
+    if (!tag) return { merged: null, nextIndex: startIndex }
+    const allowed = new Set([
+      'div',
+      'section',
+      'main',
+      'article',
+      'aside',
+      'nav',
+      'header',
+      'footer',
+      'ul',
+      'ol',
+      'table',
+      'tbody',
+      'thead',
+      'tfoot',
+      'tr',
+      'td',
+      'th',
+      'img',
+      'picture',
+      'iframe',
+      'video',
+      'audio',
+      'svg',
+      'details',
+      'summary',
+      'figure',
+      'figcaption',
+      'pre',
+    ])
+    if (!allowed.has(tag)) {
+      return { merged: null, nextIndex: startIndex }
+    }
+    const isSelfClosing = /\/\s*>$/.test(trimmedOpen)
+    if (isSelfClosing) {
+      const htmlTok: TokensHTML = { type: 'html', raw: rawOpen, text: rawOpen }
+      return { merged: htmlTok, nextIndex: startIndex }
+    }
+
+    const closingTagStart = `</${tag}`
+    const openingTagStart = `<${tag}`
+    const parts: string[] = [rawOpen]
+    let depth = 1
+    let endIndex = -1
+    for (let i = startIndex + 1; i < children.length; i += 1) {
+      const t = children[i]
+      if (t.type === 'html_inline') {
+        const raw = String(t.content || '')
+        const trimmed = raw.trim()
+        const lower = trimmed.toLowerCase()
+        parts.push(raw)
+        if (lower.startsWith(closingTagStart)) {
+          depth -= 1
+          if (depth === 0) {
+            endIndex = i
+            break
+          }
+          continue
+        }
+        if (lower.startsWith(openingTagStart) && !/\/\s*>$/.test(trimmed)) {
+          depth += 1
+        }
+        continue
+      }
+      if (t.type === 'text') {
+        parts.push(String(t.content || ''))
+        continue
+      }
+      if (t.type === 'softbreak' || t.type === 'hardbreak') {
+        parts.push('\n')
+        continue
+      }
+      return { merged: null, nextIndex: startIndex }
+    }
+    if (endIndex < 0) {
+      return { merged: null, nextIndex: startIndex }
+    }
+    const fullRaw = parts.join('')
+    const htmlTok: TokensHTML = {
+      type: 'html',
+      raw: fullRaw,
+      text: fullRaw,
+    }
+    return { merged: htmlTok, nextIndex: endIndex }
+  }
+
   for (let index = 0; index < children.length; index += 1) {
     const t = children[index]
     if (t.type === 'text') {
@@ -180,6 +280,12 @@ export const buildInlineTokens = (inlineChildren: MdToken[] | undefined): Token[
       continue
     }
     if (t.type === 'html_inline') {
+      const mergedBlock = mergeHtmlBlockLike(index)
+      if (mergedBlock.merged) {
+        pushNode(mergedBlock.merged)
+        index = mergedBlock.nextIndex
+        continue
+      }
       const merged = mergeSimpleHtmlSpanLike(index)
       if (merged.merged) {
         pushNode(merged.merged)
