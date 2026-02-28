@@ -21,12 +21,14 @@ import {
   applyMediaProxySrc,
   isAbsoluteWebUrl,
   isSafeHref,
+  isSafeMediaSrc,
   resolveHref,
   buildAnchorAttrs,
   renderSafeHtmlBlock,
 } from '@/features/markdown/ui/markdownPreviewLinks'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import type { InlineRenderOpts } from './MarkdownRendererTypes'
+import { MediaIframe, MediaVideo } from './MarkdownMediaUi'
 
 const SAFE_HTML_ID_RE = /^[A-Za-z0-9^][A-Za-z0-9^:._-]{0,255}$/
 const SVG_DATA_URI_BASE64_PREFIX = 'data:image/svg+xml;base64,'
@@ -247,6 +249,38 @@ export const renderInlineTokens = (tokens: Token[] | undefined, opts: InlineRend
       const srcRaw = applyMediaProxySrc(resolved)
       const src = normalizeSvgDataUriForImg(srcRaw)
       const alt = String(img.text || '')
+      const altNorm = alt.trim().toLowerCase()
+      const isVideo = altNorm.startsWith('video') || /\.(mp4|webm|mov|ogg)(\?|#|$)/i.test(src)
+      const isAudio = altNorm.startsWith('audio') || /\.(mp3|wav|m4a|aac|flac|ogg)(\?|#|$)/i.test(src)
+      const isIframe = altNorm.startsWith('iframe')
+      if (isIframe && resolved && isSafeMediaSrc(resolved)) {
+        return (
+          <MediaIframe
+            key={key}
+            src={resolved}
+            title={alt || 'Embedded content'}
+            presentationMode={opts.markdownPresentationMode}
+          />
+        )
+      }
+      if (isVideo && src && isSafeMediaSrc(src)) {
+        return <MediaVideo key={key} src={src} controls />
+      }
+      if (isAudio && src && isSafeMediaSrc(src)) {
+        return (
+          <audio
+            key={key}
+            controls
+            src={src || undefined}
+            className={[
+              'w-full max-w-xl rounded border',
+              UI_THEME_TOKENS.panel.border,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          />
+        )
+      }
       const isPdfAsset = src.startsWith('/__pdf_assets/') || /^data:image\//i.test(src)
       const isSvgImage = /^data:image\/svg\+xml;base64,/i.test(src) || /\.svg(\?|#|$)/i.test(src)
       return (

@@ -1,5 +1,5 @@
 import React from 'react'
-import type { Token, TokensParagraph, TokensGeneric, TokensLink } from './MarkdownTokens'
+import type { Token, TokensParagraph, TokensGeneric, TokensLink, TokensImage, TokensText } from './MarkdownTokens'
 import type { TokenWithLines } from '@/features/markdown/ui/markdownPreviewLex'
 import {
   applyMediaProxySrc,
@@ -9,8 +9,10 @@ import {
   isVideoUrl,
   resolveHref,
 } from '@/features/markdown/ui/markdownPreviewLinks'
+import { normalizeWebpageLikeUrl } from 'grph-shared/url'
+import { isLikelyImageUrl } from '@/lib/url'
 import { renderInlineTokens } from './MarkdownInlineRenderer'
-import { MediaWrapper, MediaIframe, MediaVideo } from './MarkdownMediaUi'
+import { MediaWrapper, MediaIframe, MediaVideo, MediaImage } from './MarkdownMediaUi'
 import type { RenderOpts } from './MarkdownRendererTypes'
 import { MarkdownBlockContainer } from './MarkdownBlockContainer'
 import { useGraphStore } from '@/hooks/useGraphStore'
@@ -94,6 +96,78 @@ const containsBlockHtml = (tokens: Token[] | undefined): boolean => {
   return false
 }
 
+const getStandaloneMediaImageHref = (
+  tokens: Token[] | undefined,
+): { kind: 'video' | 'audio' | 'iframe'; href: string } | null => {
+  const list = Array.isArray(tokens) ? tokens : []
+  let image: TokensImage | null = null
+  for (const t of list) {
+    const tt = t as unknown as { type?: unknown }
+    const type = String(tt.type || '')
+    if (type === 'image') {
+      if (image) return null
+      image = t as unknown as TokensImage
+      continue
+    }
+    if (type === 'text') {
+      const text = String((t as unknown as TokensText).text || '')
+      if (!text.trim()) continue
+      return null
+    }
+    if (type === 'softbreak' || type === 'br') continue
+    return null
+  }
+  if (!image) return null
+  const href = String(image.href || '').trim()
+  if (!href) return null
+  const altNorm = String(image.text || '').trim().toLowerCase()
+  const looksImage =
+    /^data:image\//i.test(href) ||
+    /\.(png|jpe?g|gif|webp|svg)(\?|#|$)/i.test(href)
+  const looksVideo =
+    isVideoUrl(href) || /\.(mov)(\?|#|$)/i.test(href)
+  const looksAudio =
+    /\.(mp3|wav|m4a|aac|flac|ogg)(\?|#|$)/i.test(href)
+  const resolvedKind: { kind: 'video' | 'audio' | 'iframe'; href: string } | null = (() => {
+    if (altNorm.startsWith('iframe')) return { kind: 'iframe', href }
+    if (altNorm.startsWith('audio') || looksAudio) return { kind: 'audio', href }
+    if (altNorm.startsWith('video') || looksVideo) return { kind: 'video', href }
+    return null
+  })()
+  return resolvedKind
+}
+
+const getStandaloneWebpageHrefFromImageToken = (tokens: Token[] | undefined): string | null => {
+  const list = Array.isArray(tokens) ? tokens : []
+  let image: TokensImage | null = null
+  for (const t of list) {
+    const tt = t as unknown as { type?: unknown }
+    const type = String(tt.type || '')
+    if (type === 'image') {
+      if (image) return null
+      image = t as unknown as TokensImage
+      continue
+    }
+    if (type === 'text') {
+      const text = String((t as unknown as TokensText).text || '')
+      if (!text.trim()) continue
+      return null
+    }
+    if (type === 'softbreak' || type === 'br') continue
+    return null
+  }
+  if (!image) return null
+  const href = String(image.href || '').trim()
+  if (!href) return null
+  if (!/^https?:\/\//i.test(href)) return null
+  const altNorm = String(image.text || '').trim().toLowerCase()
+  if (altNorm.startsWith('iframe') || altNorm.startsWith('video') || altNorm.startsWith('audio')) return null
+  if (/^data:image\//i.test(href)) return null
+  if (/\.(png|jpe?g|gif|webp|svg)(\?|#|$)/i.test(href)) return null
+  if (/\.(mp4|webm|ogg|mov|mp3|wav|m4a|aac|flac)(\?|#|$)/i.test(href)) return null
+  return href
+}
+
 export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock({
   token: t,
   highlightClass,
@@ -126,6 +200,11 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
       </MediaWrapper>
     )
 
+    if (isLikelyImageUrl(standaloneHref)) {
+      const resolved = resolveHref(standaloneHref, opts.activeDocumentPath)
+      return renderStandaloneMedia('image', <MediaImage src={resolved} alt={standaloneHref} />)
+    }
+
     const vimeo = getVimeoId(standaloneHref)
     if (vimeo) {
       return renderStandaloneMedia(
@@ -146,8 +225,74 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
   }
 
   const p = t as unknown as TokensParagraph
+  const standaloneWebpageHref = getStandaloneWebpageHrefFromImageToken(p.tokens)
+  if (standaloneWebpageHref && isSafeHref(standaloneWebpageHref) && isAbsoluteWebUrl(standaloneWebpageHref)) {
+    const normalizedHref = normalizeWebpageLikeUrl(standaloneWebpageHref)
+    return (
+      <MediaWrapper
+        type="webpage"
+        srcRaw={normalizedHref}
+        startLine={t.startLine}
+        endLine={t.endLine || t.startLine}
+        highlightClass={highlightClass}
+        highlightStyle={highlightStyle}
+        opts={opts}
+      >
+        <div className={opts.markdownPresentationMode ? 'w-full' : 'w-full max-w-xl'}>
+          <div className="w-full rounded border border-gray-200 bg-black/5 px-3 py-2 text-xs">
+            <div className="font-medium text-gray-700">Webpage</div>
+            <a className="underline text-gray-700 break-all" href={normalizedHref} target="_blank" rel="noreferrer">
+              {normalizedHref}
+            </a>
+          </div>
+        </div>
+      </MediaWrapper>
+    )
+  }
+  const standaloneMedia = getStandaloneMediaImageHref(p.tokens)
+  if (standaloneMedia && isSafeHref(standaloneMedia.href)) {
+    const resolved = resolveHref(standaloneMedia.href, opts.activeDocumentPath)
+    const renderStandaloneMedia = (type: string, children: React.ReactNode) => (
+      <MediaWrapper
+        type={type}
+        srcRaw={standaloneMedia.href}
+        startLine={t.startLine}
+        endLine={t.endLine || t.startLine}
+        highlightClass={highlightClass}
+        highlightStyle={highlightStyle}
+        opts={opts}
+      >
+        {children}
+      </MediaWrapper>
+    )
+    if (standaloneMedia.kind === 'iframe' && isAbsoluteWebUrl(resolved)) {
+      return renderStandaloneMedia(
+        'iframe',
+        <MediaIframe
+          src={resolved}
+          title="Embedded content"
+          presentationMode={opts.markdownPresentationMode}
+        />,
+      )
+    }
+    if (standaloneMedia.kind === 'video') {
+      const src = applyMediaProxySrc(resolved)
+      return renderStandaloneMedia('video', <MediaVideo src={src} />)
+    }
+    if (standaloneMedia.kind === 'audio') {
+      const src = applyMediaProxySrc(resolved)
+      return renderStandaloneMedia(
+        'audio',
+        <audio
+          controls
+          src={src || undefined}
+          className="w-full max-w-xl rounded border border-gray-200"
+        />,
+      )
+    }
+  }
   const endLine = t.endLine || t.startLine
-  const wrapperAs = containsBlockHtml(p.tokens) ? 'section' : 'p'
+  const wrapperAs = containsBlockHtml(p.tokens) || !!standaloneMedia ? 'section' : 'p'
   const blockControlsAllowed =
     !opts.markdownPresentationMode &&
     !!opts.viewerBlockEditingEnabled &&
