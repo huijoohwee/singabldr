@@ -379,8 +379,13 @@ export const buildInlineTokensWithText = (
   inlineChildren: MdToken[] | undefined,
 ): { tokens: Token[]; text: string } => {
   const tokens = buildInlineTokens(inlineChildren)
-  const text = tokens
-    .map(tt => (tt as { text?: string }).text || '')
-    .join('')
+  const collectText = (t: Token): string => {
+    const anyT = t as unknown as { text?: unknown; alt?: unknown; tokens?: unknown }
+    if (typeof anyT.text === 'string') return anyT.text
+    if (typeof anyT.alt === 'string') return anyT.alt
+    if (Array.isArray(anyT.tokens)) return (anyT.tokens as Token[]).map(collectText).join('')
+    return ''
+  }
+  const text = tokens.map(collectText).join('')
   return { tokens, text }
 }

@@ -45,6 +45,121 @@ md.validateLink = (url: string) => {
 
 const LARGE_DOC_FAST_MODE_CHARS = 200_000
 
+const normalizeAtxHeadingWhitespaceForParser = (text: string): string => {
+  const raw = String(text || '')
+  if (!raw) return raw
+  const needsNormalize = /[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000\uFEFF\u200B\u200C\u200D]/.test(raw) || /^#{1,6}\S/m.test(raw)
+  if (!needsNormalize) return raw
+  const lines = raw.split(/\r?\n/g)
+  let inFence = false
+  let fence = ''
+  let changed = false
+  const out: string[] = []
+  for (const line of lines) {
+    const trimmed = line.trim()
+    const mFence = trimmed.match(/^(```+|~~~+)(.*)$/)
+    if (mFence) {
+      if (!inFence) {
+        inFence = true
+        fence = mFence[1] || '```'
+      } else if (trimmed.startsWith(fence)) {
+        inFence = false
+        fence = ''
+      }
+      out.push(line)
+      continue
+    }
+    if (inFence) {
+      out.push(line)
+      continue
+    }
+    if (/^[ \t]{4,}/.test(line)) {
+      out.push(line)
+      continue
+    }
+    const m = line.match(
+      /^([ \t]{0,3})([\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000\uFEFF\u200B\u200C\u200D]*)(#{1,6})([ \t\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]*)(.*)$/,
+    )
+    if (!m) {
+      out.push(line)
+      continue
+    }
+    const indent = m[1] || ''
+    const prefix = m[2] || ''
+    const hashes = m[3] || '#'
+    const ws = m[4] || ''
+    const rest = m[5] || ''
+    if (rest.trim() === '') {
+      out.push(line)
+      continue
+    }
+    const hadWeirdWs = /[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/.test(ws)
+    const hasAnyWs = ws.length > 0
+    if (prefix || !hasAnyWs || hadWeirdWs) {
+      const next = `${indent}${hashes} ${rest.replace(/^\s+/, '')}`
+      if (next !== line) changed = true
+      out.push(next)
+      continue
+    }
+    out.push(line)
+  }
+  return changed ? out.join('\n') : raw
+}
+
+const normalizeStandaloneHtmlHeadingsToAtx = (text: string): string => {
+  const raw = String(text || '')
+  if (!raw) return raw
+  if (!/<h[1-6]\b/i.test(raw)) return raw
+  const lines = raw.split(/\r?\n/g)
+  let inFence = false
+  let fence = ''
+  let changed = false
+  const out: string[] = []
+  const simplifyInlineHtml = (s: string): string => {
+    let x = String(s || '')
+    x = x.replace(/<\s*br\s*\/?\s*>/gi, '\n')
+    x = x.replace(/<\s*(strong|b)\s*>/gi, '**').replace(/<\s*\/\s*(strong|b)\s*>/gi, '**')
+    x = x.replace(/<\s*(em|i)\s*>/gi, '_').replace(/<\s*\/\s*(em|i)\s*>/gi, '_')
+    x = x.replace(/<[^>]+>/g, '')
+    x = x.replace(/&nbsp;/gi, ' ')
+    x = x.replace(/\s+/g, ' ').trim()
+    return x
+  }
+  for (const line of lines) {
+    const trimmed = line.trim()
+    const mFence = trimmed.match(/^(```+|~~~+)(.*)$/)
+    if (mFence) {
+      if (!inFence) {
+        inFence = true
+        fence = mFence[1] || '```'
+      } else if (trimmed.startsWith(fence)) {
+        inFence = false
+        fence = ''
+      }
+      out.push(line)
+      continue
+    }
+    if (inFence) {
+      out.push(line)
+      continue
+    }
+    const m = trimmed.match(/^<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>\s*$/i)
+    if (!m) {
+      out.push(line)
+      continue
+    }
+    const depth = Number(m[1]) || 1
+    const inner = simplifyInlineHtml(m[2] || '')
+    if (!inner) {
+      out.push(line)
+      continue
+    }
+    out.push(`${'#'.repeat(Math.min(6, Math.max(1, depth)))} ${inner}`)
+    changed = true
+  }
+  return changed ? out.join('\n') : raw
+}
+
 const mdFast = new MarkdownIt({
   html: false,
   linkify: false,
@@ -96,15 +211,16 @@ export const lexMarkdownContent = (
   const asciiNormalized = normalizeMarkdownAsciiBlocks(base)
   const content =
     asciiNormalized.includes('[[') || asciiNormalized.includes('^') ? normalizeMarkdownWikiLinksAndBlockIds(asciiNormalized) : asciiNormalized
+  const normalized = normalizeAtxHeadingWhitespaceForParser(normalizeStandaloneHtmlHeadingsToAtx(content))
 
-  const largeMode = content.length > LARGE_DOC_FAST_MODE_CHARS
-  const srcLines = largeMode ? [] : splitMarkdownLines(content)
+  const largeMode = normalized.length > LARGE_DOC_FAST_MODE_CHARS
+  const srcLines = largeMode ? [] : splitMarkdownLines(normalized)
   const parser = (() => {
     if (!largeMode) return md
-    const wantsHtml = /<\s*(table|img|picture|iframe|video|audio|svg|v-clicks|div|section|main|article|aside|nav|header|footer|ul|ol|details|figure|pre)\b/i.test(content)
+    const wantsHtml = /<\s*(table|img|picture|iframe|video|audio|svg|v-clicks|div|section|main|article|aside|nav|header|footer|ul|ol|details|figure|pre)\b/i.test(normalized)
     return wantsHtml ? mdFastHtml : mdFast
   })()
-  const mdTokens = parser.parse(content, {}) as unknown as MdToken[]
+  const mdTokens = parser.parse(normalized, {}) as unknown as MdToken[]
   const tokens = buildBlockTokens(mdTokens, lineOffset, srcLines)
   return { tokens }
 }

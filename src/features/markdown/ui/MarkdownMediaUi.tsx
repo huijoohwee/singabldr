@@ -5,6 +5,14 @@ import { applyMediaProxySrc, buildMarkdownPreviewMediaKey } from '@/features/mar
 import { buildIframeSrcDocForUrl, buildWebpageProxyUrl, isIframeDirectEmbedUrl } from '@/lib/render/richMediaEmbed'
 import { UI_COPY } from '@/lib/config'
 import type { RenderOpts } from './MarkdownRendererTypes'
+import { getIconSizeClass } from '@/lib/ui'
+import {
+  MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS,
+  MARKDOWN_BLOCK_GUTTER_PADDING_RIGHT_CLASS,
+  MarkdownBlockDropMarkers,
+  MarkdownBlockGutterControls,
+  useMarkdownLineBlockDnD,
+} from './MarkdownBlockGutter'
 
 type MediaWrapperProps = {
   type: string
@@ -30,6 +38,25 @@ export const MediaWrapper = ({
   className,
 }: MediaWrapperProps) => {
   const setMarkdownPreviewActiveMediaKey = useGraphStore(s => s.setMarkdownPreviewActiveMediaKey)
+  const uiIconScale = useGraphStore(s => s.uiIconScale)
+  const uiIconStrokeWidth = useGraphStore(s => s.uiIconStrokeWidth)
+  const iconSizeClass = getIconSizeClass(uiIconScale)
+  const safeEndLine = endLine || startLine
+
+  const blockControlsAllowed =
+    !opts.markdownPresentationMode &&
+    !!opts.viewerBlockEditingEnabled &&
+    opts.markdownBlockControlsEnabled !== false
+  const canInsertLine = blockControlsAllowed && !!opts.onInsertLineAfter && Number.isFinite(safeEndLine)
+  const canReorder = blockControlsAllowed && !!opts.onReorderLineBlock && Number.isFinite(startLine)
+  const gutterEnabled = (canInsertLine || canReorder) && opts.markdownBlockGutterEnabled !== false
+
+  const dnd = useMarkdownLineBlockDnD({
+    enabled: canReorder,
+    targetStartLine: startLine,
+    targetEndLine: safeEndLine,
+    onReorder: (source, target, position) => opts.onReorderLineBlock?.(source, target, position),
+  })
 
   const handleDoubleClick = () => {
     if (opts.previewOverlayScope === 'container') return
@@ -52,12 +79,42 @@ export const MediaWrapper = ({
 
   return (
     <figure
-      className={['mt-4 mb-4', highlightClass, className].filter(Boolean).join(' ')}
+      className={
+        [
+          'mt-4 mb-4 mx-0 relative group',
+          gutterEnabled ? MARKDOWN_BLOCK_GUTTER_PADDING_LEFT_CLASS : '',
+          gutterEnabled ? MARKDOWN_BLOCK_GUTTER_PADDING_RIGHT_CLASS : '',
+          dnd.isDragging ? 'opacity-60' : '',
+          highlightClass,
+          className,
+        ]
+          .filter(Boolean)
+          .join(' ')
+      }
       data-start-line={startLine}
-      data-end-line={endLine || startLine}
+      data-end-line={safeEndLine}
       onDoubleClick={handleDoubleClick}
       style={highlightStyle}
+      onDragOver={dnd.handleDragOver}
+      onDragLeave={dnd.handleDragLeave}
+      onDrop={dnd.handleDrop}
     >
+      {gutterEnabled && (
+        <>
+          <MarkdownBlockDropMarkers dragState={dnd.dragState} />
+          <MarkdownBlockGutterControls
+            canInsertLine={canInsertLine}
+            onInsertLine={() => opts.onInsertLineAfter?.(safeEndLine)}
+            canReorder={canReorder}
+            onDragStart={dnd.handleDragStart}
+            onDragEnd={dnd.handleDragEnd}
+            iconSizeClass={iconSizeClass}
+            iconStrokeWidth={uiIconStrokeWidth}
+            labelReorder={UI_COPY.markdownBlockReorderLineLabel}
+            labelInsert={UI_COPY.markdownBlockInsertLineLabel}
+          />
+        </>
+      )}
       {children}
     </figure>
   )
@@ -277,7 +334,7 @@ export const MediaImage = ({
       loading="lazy"
       decoding="async"
       style={Object.keys(style).length ? style : undefined}
-      className={['max-w-full h-auto rounded border border-gray-200', className].filter(Boolean).join(' ') || undefined}
+      className={['block mx-auto max-w-full h-auto rounded border border-gray-200', className].filter(Boolean).join(' ') || undefined}
       onError={() => {
         if (!useFallback && primarySrc !== src) {
           setUseFallback(true)

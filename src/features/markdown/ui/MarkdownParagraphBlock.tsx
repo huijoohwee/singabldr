@@ -96,9 +96,47 @@ const containsBlockHtml = (tokens: Token[] | undefined): boolean => {
   return false
 }
 
+const tryExtractProxiedInnerUrl = (href: string): string => {
+  const raw = String(href || '').trim()
+  if (!raw) return ''
+  if (!raw.startsWith('/__webpage_asset_proxy') && !raw.startsWith('/__fetch_remote')) return ''
+  try {
+    const base =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'https://example.invalid'
+    const u = new URL(raw, base)
+    const inner = u.searchParams.get('url') || ''
+    if (!inner) return ''
+    const normalizedInner = inner
+      .replace(/&amp;/g, '&')
+      .replace(/&#38;/g, '&')
+      .replace(/&#x26;/gi, '&')
+    try {
+      return decodeURIComponent(normalizedInner)
+    } catch {
+      return normalizedInner
+    }
+  } catch {
+    return ''
+  }
+}
+
+const looksLikeImageHref = (href: string): boolean => {
+  const raw = String(href || '').trim()
+  if (!raw) return false
+  if (/^data:image\//i.test(raw)) return true
+  if (/\.(png|jpe?g|gif|webp|svg)(\?|#|$)/i.test(raw)) return true
+  if (isLikelyImageUrl(raw)) return true
+  const inner = tryExtractProxiedInnerUrl(raw)
+  if (!inner) return false
+  if (/\.(png|jpe?g|gif|webp|svg)(\?|#|$)/i.test(inner)) return true
+  return isLikelyImageUrl(inner)
+}
+
 const getStandaloneMediaImageHref = (
   tokens: Token[] | undefined,
-): { kind: 'video' | 'audio' | 'iframe'; href: string } | null => {
+): { kind: 'image' | 'video' | 'audio' | 'iframe'; href: string } | null => {
   const list = Array.isArray(tokens) ? tokens : []
   let image: TokensImage | null = null
   for (const t of list) {
@@ -121,15 +159,14 @@ const getStandaloneMediaImageHref = (
   const href = String(image.href || '').trim()
   if (!href) return null
   const altNorm = String(image.text || '').trim().toLowerCase()
-  const looksImage =
-    /^data:image\//i.test(href) ||
-    /\.(png|jpe?g|gif|webp|svg)(\?|#|$)/i.test(href)
+  const looksImage = looksLikeImageHref(href)
   const looksVideo =
     isVideoUrl(href) || /\.(mov)(\?|#|$)/i.test(href)
   const looksAudio =
     /\.(mp3|wav|m4a|aac|flac|ogg)(\?|#|$)/i.test(href)
-  const resolvedKind: { kind: 'video' | 'audio' | 'iframe'; href: string } | null = (() => {
+  const resolvedKind: { kind: 'image' | 'video' | 'audio' | 'iframe'; href: string } | null = (() => {
     if (altNorm.startsWith('iframe')) return { kind: 'iframe', href }
+    if (altNorm.startsWith('image') || looksImage) return { kind: 'image', href }
     if (altNorm.startsWith('audio') || looksAudio) return { kind: 'audio', href }
     if (altNorm.startsWith('video') || looksVideo) return { kind: 'video', href }
     return null
@@ -163,7 +200,7 @@ const getStandaloneWebpageHrefFromImageToken = (tokens: Token[] | undefined): st
   const altNorm = String(image.text || '').trim().toLowerCase()
   if (altNorm.startsWith('iframe') || altNorm.startsWith('video') || altNorm.startsWith('audio')) return null
   if (/^data:image\//i.test(href)) return null
-  if (/\.(png|jpe?g|gif|webp|svg)(\?|#|$)/i.test(href)) return null
+  if (looksLikeImageHref(href)) return null
   if (/\.(mp4|webm|ogg|mov|mp3|wav|m4a|aac|flac)(\?|#|$)/i.test(href)) return null
   return href
 }
@@ -200,7 +237,7 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
       </MediaWrapper>
     )
 
-    if (isLikelyImageUrl(standaloneHref)) {
+    if (looksLikeImageHref(standaloneHref)) {
       const resolved = resolveHref(standaloneHref, opts.activeDocumentPath)
       return renderStandaloneMedia('image', <MediaImage src={resolved} alt={standaloneHref} />)
     }
@@ -274,6 +311,9 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
           presentationMode={opts.markdownPresentationMode}
         />,
       )
+    }
+    if (standaloneMedia.kind === 'image') {
+      return renderStandaloneMedia('image', <MediaImage src={resolved} alt={standaloneMedia.href} />)
     }
     if (standaloneMedia.kind === 'video') {
       const src = applyMediaProxySrc(resolved)

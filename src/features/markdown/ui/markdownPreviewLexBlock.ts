@@ -22,6 +22,7 @@ import {
 import {
   buildInlineTokensWithText,
 } from './markdownPreviewLexInline'
+import { slugify } from 'grph-shared/markdown/slugify'
 
 const maybeExtractTrailingBlockId = (tokens: Token[], paragraphText: string): { tokens: Token[]; text: string } => {
   if (!tokens.length) return { tokens, text: paragraphText }
@@ -119,6 +120,27 @@ export const buildBlockTokens = (mdTokens: MdToken[], lineOffset: number, srcLin
     return '\n'.repeat(lineCount - 1)
   }
 
+  const usedHeadingIds = new Set<string>()
+  const headingIdCounters = new Map<string, number>()
+  const allocateUniqueHeadingId = (raw: string): string => {
+    const base = String(raw || '').trim()
+    if (!base) return ''
+    if (!usedHeadingIds.has(base)) {
+      usedHeadingIds.add(base)
+      return base
+    }
+    let n = headingIdCounters.get(base) || 1
+    for (;;) {
+      const candidate = `${base}-${n}`
+      if (!usedHeadingIds.has(candidate)) {
+        headingIdCounters.set(base, n + 1)
+        usedHeadingIds.add(candidate)
+        return candidate
+      }
+      n += 1
+    }
+  }
+
   const out: TokenWithLines[] = []
   let i = 0
   while (i < mdTokens.length) {
@@ -131,11 +153,14 @@ export const buildBlockTokens = (mdTokens: MdToken[], lineOffset: number, srcLin
       const { tokens: inlineTokens, text } = buildInlineTokensWithText(inlineChildren)
       const { startLine, endLine } = mapLines(t, lineOffset)
       const raw = buildRawLinePlaceholder(t)
+      const explicitId = String(getAttr(t, 'id') || '').trim()
+      const slugBase = explicitId || slugify(text || '') || `h${depth}`
+      const id = allocateUniqueHeadingId(slugBase)
       const h: TokensHeading = {
         type: 'heading',
         raw,
         depth,
-        id: getAttr(t, 'id'),
+        id,
         text,
         tokens: inlineTokens,
       }

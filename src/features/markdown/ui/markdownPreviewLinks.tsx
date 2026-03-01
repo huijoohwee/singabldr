@@ -1682,7 +1682,8 @@ export const renderSafeHtmlBlock = (
 
       if (tag === 'figure') {
         const safeClass = filterHtmlPreviewClassName(el.getAttribute('class') || '')
-        return <figure key={key} className={safeClass || undefined}>{children}</figure>
+        const cls = ['mx-0', safeClass].filter(Boolean).join(' ')
+        return <figure key={key} className={cls || undefined}>{children}</figure>
       }
 
       if (tag === 'figcaption') {
