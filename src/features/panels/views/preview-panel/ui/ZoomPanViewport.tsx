@@ -227,7 +227,7 @@ export default function ZoomPanViewport({
         data-kg-canvas-wheel-ignore="true"
         className={`flex-1 min-h-0 ${UI_THEME_TOKENS.panel.bg} overflow-hidden`}
         onWheel={(e) => {
-          const isModifierZoom = e.ctrlKey || e.metaKey
+          const isModifierZoom = e.altKey
           const behavior =
             wheelZoomBehavior || (wheelZoomRequiresModifier ? 'modifier' : 'always')
           const allowZoom =

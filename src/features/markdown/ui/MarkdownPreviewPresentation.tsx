@@ -294,7 +294,7 @@ export function MarkdownPreviewPresentation(props: MarkdownPreviewPresentationPr
   } = getSlideVisualMeta(slideMeta, headMetaRecord, uiPanelTextFontClass)
   const frameVariantRaw = String(slideMeta.frame || headMetaRecord.frame || '').trim().toLowerCase()
   const framePaddingRaw = slideMeta.framePadding ?? headMetaRecord.framePadding
-  const slideStyle = buildBackgroundStyle(backgroundRaw, backgroundSize, backgroundPosition)
+  const slideStyle = buildBackgroundStyle(activeDocumentPath, backgroundRaw, backgroundSize, backgroundPosition)
 
   const slideTransitionStyle: React.CSSProperties = React.useMemo(
     () => buildSlideTransitionStyle(activeTransitionKey, slideTransitionPhase),

@@ -28,6 +28,7 @@ import { HighlightedCode } from './codeblock/HighlightedCode'
 import { HtmlCodeBlockRenderer } from './codeblock/HtmlCodeBlockRenderer'
 import { parseAsciiBoxTable } from './codeblock/asciiBoxTable'
 import { encodeUtf8ToBase64 } from '@/features/markdown/markdownRoundTrip'
+import { useForbidBrowserZoomWheel } from '@/lib/ui/forbidBrowserZoom'
 
 type MarkdownCodeBlockProps = {
   token: TokenWithLines
@@ -71,6 +72,7 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
   const uiIconStrokeWidth = useGraphStore(s => s.uiIconStrokeWidth)
   const iconSizeClass = getIconSizeClass(uiIconScale)
   const containerRef = React.useRef<HTMLElement>(null)
+  useForbidBrowserZoomWheel(containerRef, true)
 
   React.useEffect(() => {
     ensureHljsThemeStyle()
@@ -198,6 +200,7 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
   const canInsertLine = blockControlsAllowed && !!opts.onInsertLineAfter && Number.isFinite(endLine)
   const canReorder = blockControlsAllowed && !!opts.onReorderLineBlock && Number.isFinite(t.startLine)
   const gutterEnabled = (canInsertLine || canReorder) && opts.markdownBlockGutterEnabled !== false
+  const gutterLayoutEnabled = opts.markdownBlockGutterEnabled !== false
 
   const dnd = useMarkdownLineBlockDnD({
     enabled: canReorder,
@@ -443,7 +446,7 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
     </>
   )
 
-  if (!gutterEnabled) {
+  if (!gutterLayoutEnabled) {
     return (
       <MarkdownBlockContainer
         as="figure"
@@ -477,22 +480,26 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
       highlightStyle={highlightStyle}
       startLine={t.startLine}
       endLine={t.endLine}
-      onDragOver={dnd.handleDragOver}
-      onDragLeave={dnd.handleDragLeave}
-      onDrop={dnd.handleDrop}
+      onDragOver={gutterEnabled ? dnd.handleDragOver : undefined}
+      onDragLeave={gutterEnabled ? dnd.handleDragLeave : undefined}
+      onDrop={gutterEnabled ? dnd.handleDrop : undefined}
     >
-      <MarkdownBlockDropMarkers dragState={dnd.dragState} />
-      <MarkdownBlockGutterControls
-        canInsertLine={canInsertLine}
-        onInsertLine={() => opts.onInsertLineAfter?.(endLine)}
-        canReorder={canReorder}
-        onDragStart={dnd.handleDragStart}
-        onDragEnd={dnd.handleDragEnd}
-        iconSizeClass={iconSizeClass}
-        iconStrokeWidth={uiIconStrokeWidth}
-        labelReorder={UI_COPY.markdownBlockReorderLineLabel}
-        labelInsert={UI_COPY.markdownBlockInsertLineLabel}
-      />
+      {gutterEnabled ? (
+        <>
+          <MarkdownBlockDropMarkers dragState={dnd.dragState} />
+          <MarkdownBlockGutterControls
+            canInsertLine={canInsertLine}
+            onInsertLine={() => opts.onInsertLineAfter?.(endLine)}
+            canReorder={canReorder}
+            onDragStart={dnd.handleDragStart}
+            onDragEnd={dnd.handleDragEnd}
+            iconSizeClass={iconSizeClass}
+            iconStrokeWidth={uiIconStrokeWidth}
+            labelReorder={UI_COPY.markdownBlockReorderLineLabel}
+            labelInsert={UI_COPY.markdownBlockInsertLineLabel}
+          />
+        </>
+      ) : null}
       <figure className={figureClassName}>{contentNode}</figure>
     </MarkdownBlockContainer>
   )

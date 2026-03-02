@@ -169,14 +169,6 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
     articleRef.current = el
     if (!el) return
     if (contentClassName) return
-    try {
-      el.style.width = '80%'
-      el.style.marginLeft = 'auto'
-      el.style.marginRight = 'auto'
-      el.style.boxSizing = 'border-box'
-    } catch {
-      void 0
-    }
   }, [contentClassName])
 
   React.useEffect(() => {
@@ -195,13 +187,6 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
           ;(window as unknown as { __kgMarkdownViewerWidthPx?: number }).__kgMarkdownViewerWidthPx = widthPx || Math.max(0, Math.floor(rect.width || 0))
         } catch {
           void 0
-        }
-        const article = articleRef.current
-        if (article && !contentClassName) {
-          article.style.width = widthPx ? `${widthPx}px` : '80%'
-          article.style.marginLeft = 'auto'
-          article.style.marginRight = 'auto'
-          article.style.boxSizing = 'border-box'
         }
       } catch {
         void 0
@@ -510,6 +495,8 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
     if (!yaml && !mermaid) return null
 
     const wrapClass = markdownWordWrap ? 'whitespace-pre-wrap break-words' : ''
+    const widthWrapperClassName =
+      contentClassName || getMarkdownViewerWidthWrapperClassName(markdownViewerWidthMode || 'standard')
 
     const opts: RenderOpts = {
       activeDocumentPath,
@@ -571,11 +558,12 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
       )
     }
 
-    return <section className="mb-8">{blocks}</section>
+    return <section className={`${widthWrapperClassName} mb-8`}>{blocks}</section>
   }, [
     activeDocumentPath,
     annotateDisplayMode,
     codeAnnotations,
+    contentClassName,
     explorerControls.collapsedHeadingIds,
     effectiveStickyHeadingTopPx,
     frontmatterMermaidCode,
@@ -584,6 +572,7 @@ export function MarkdownPreviewViewer(props: MarkdownPreviewViewerProps) {
     geoDatasetIntegration,
     explorerControls.onToggleCollapse,
     highlightedLineRange,
+    markdownViewerWidthMode,
     markdownWordWrap,
     mermaidFrontmatterConfig,
     previewOverlayPortalTarget,

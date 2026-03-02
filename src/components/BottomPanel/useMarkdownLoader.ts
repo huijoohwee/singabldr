@@ -91,14 +91,18 @@ export function useMarkdownLoader(
           return trimmed || 'document.md'
         })()
         setLocalMarkdownText(text)
-        setMarkdownDocument(baseName, text)
         try {
           const state = useGraphStore.getState()
-          state.setJsonSourceDocument(baseName, null)
+          void state.setActiveMarkdownDocument({
+            name: baseName,
+            text,
+            normalizeMermaidMmd: false,
+            sourceUrl: null,
+            jsonSourceText: null,
+          })
         } catch {
           void 0
         }
-        setMarkdownDocumentSourceUrl(null)
       } catch (err: unknown) {
         if (cancelled) return
         const message = err instanceof Error ? err.message : ''
@@ -137,7 +141,12 @@ export function useMarkdownLoader(
       setLocalMarkdownText(next)
       const name = String(inferredDocumentName || '').trim()
       if (!name) return
-      setMarkdownDocument(name, next)
+      try {
+        const state = useGraphStore.getState()
+        void state.setActiveMarkdownDocument({ name, text: next, normalizeMermaidMmd: false })
+      } catch {
+        setMarkdownDocument(name, next)
+      }
     },
     [inferredDocumentName, setMarkdownDocument],
   )

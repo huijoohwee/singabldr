@@ -13,8 +13,8 @@ export type TocItem = MarkdownTocItem
 export function getMarkdownViewerWidthWrapperClassName(
   mode: 'standard' | 'wide' = 'wide',
 ): string {
-  if (mode === 'standard') return 'max-w-none mx-auto min-w-0 px-8 box-border'
-  return 'max-w-none mx-auto min-w-0 px-8 box-border'
+  if (mode === 'standard') return 'w-[var(--kg-viewer-article-width,80%)] max-w-none mx-auto min-w-0 px-8 box-border'
+  return 'w-[var(--kg-viewer-article-width,80%)] max-w-none mx-auto min-w-0 px-8 box-border'
 }
 
 export function getDefaultStickyHeadingTopPx(providedTopPx: number | undefined): number {

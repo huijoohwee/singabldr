@@ -1,6 +1,7 @@
 import React from 'react'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import { applyMediaProxySrc } from '@/lib/url'
+import { resolveHref } from '@/features/markdown/ui/markdownPreviewLinks'
 
 export type SlideVisualMeta = {
   slideClass: string
@@ -32,6 +33,7 @@ const getThemeBaseSlideClass = (themeStyle: string) => {
 }
 
 export const buildBackgroundStyle = (
+  activeDocumentPath: string,
   raw: string,
   size: string,
   position: string,
@@ -49,7 +51,8 @@ export const buildBackgroundStyle = (
   ) {
     style.background = value
   } else {
-    style.backgroundImage = `url(${applyMediaProxySrc(value)})`
+    const resolved = resolveHref(value, activeDocumentPath)
+    style.backgroundImage = `url(${applyMediaProxySrc(resolved)})`
     style.backgroundSize = size
     style.backgroundPosition = position
   }

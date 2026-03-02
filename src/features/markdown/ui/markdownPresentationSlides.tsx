@@ -406,6 +406,7 @@ export const buildSlidePreview = (args: BuildSlidePreviewArgs): React.ReactNode 
   const stickyHeadingTopClass = 'top-0'
   const stickyHeadingTopPx = 0
   const slideStylePreview = buildBackgroundStyle(
+    activeDocumentPath,
     backgroundRawPreview,
     backgroundSizePreview,
     backgroundPositionPreview,

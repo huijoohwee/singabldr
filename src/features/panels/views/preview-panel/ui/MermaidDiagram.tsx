@@ -247,7 +247,7 @@ export function MermaidDiagram({
       const vb = codeblockViewBoxRef.current
       if (!vb) return
 
-      const isModifierZoom = event.ctrlKey || event.metaKey
+      const isModifierZoom = event.altKey
       const behavior = wheelZoomBehavior || (wheelZoomRequiresModifier ? 'modifier' : 'always')
       const allowZoom =
         behavior === 'always'

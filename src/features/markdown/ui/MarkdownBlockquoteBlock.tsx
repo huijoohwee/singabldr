@@ -56,6 +56,7 @@ export const MarkdownBlockquoteBlock = React.memo(function MarkdownBlockquoteBlo
   const canInsertLine = blockControlsAllowed && !!opts.onInsertLineAfter && Number.isFinite(endLine)
   const canReorder = blockControlsAllowed && !!opts.onReorderLineBlock && Number.isFinite(t.startLine)
   const gutterEnabled = (canInsertLine || canReorder) && opts.markdownBlockGutterEnabled !== false
+  const gutterLayoutEnabled = opts.markdownBlockGutterEnabled !== false
 
   const dnd = useMarkdownLineBlockDnD({
     enabled: canReorder,
@@ -74,7 +75,7 @@ export const MarkdownBlockquoteBlock = React.memo(function MarkdownBlockquoteBlo
     .filter(Boolean)
     .join(' ')
 
-  if (!gutterEnabled) {
+  if (!gutterLayoutEnabled) {
     return (
       <MarkdownBlockContainer
         as="blockquote"
@@ -114,6 +115,10 @@ export const MarkdownBlockquoteBlock = React.memo(function MarkdownBlockquoteBlo
   ]
     .filter(Boolean)
     .join(' ')
+
+  const quoteInnerClassName = quoteClassName
+    .replace(/^mt-4 mb-4\s+/, '')
+
   return (
     <MarkdownBlockContainer
       as="section"
@@ -122,23 +127,27 @@ export const MarkdownBlockquoteBlock = React.memo(function MarkdownBlockquoteBlo
       highlightStyle={highlightStyle}
       startLine={t.startLine}
       endLine={t.endLine}
-      onDragOver={dnd.handleDragOver}
-      onDragLeave={dnd.handleDragLeave}
-      onDrop={dnd.handleDrop}
+      onDragOver={gutterEnabled ? dnd.handleDragOver : undefined}
+      onDragLeave={gutterEnabled ? dnd.handleDragLeave : undefined}
+      onDrop={gutterEnabled ? dnd.handleDrop : undefined}
     >
-      <MarkdownBlockDropMarkers dragState={dnd.dragState} />
-      <MarkdownBlockGutterControls
-        canInsertLine={canInsertLine}
-        onInsertLine={() => opts.onInsertLineAfter?.(endLine)}
-        canReorder={canReorder}
-        onDragStart={dnd.handleDragStart}
-        onDragEnd={dnd.handleDragEnd}
-        iconSizeClass={iconSizeClass}
-        iconStrokeWidth={uiIconStrokeWidth}
-        labelReorder={UI_COPY.markdownBlockReorderLineLabel}
-        labelInsert={UI_COPY.markdownBlockInsertLineLabel}
-      />
-      <blockquote className={quoteClassName.replace(/^mt-4 mb-4\s+/, '')}>
+      {gutterEnabled ? (
+        <>
+          <MarkdownBlockDropMarkers dragState={dnd.dragState} />
+          <MarkdownBlockGutterControls
+            canInsertLine={canInsertLine}
+            onInsertLine={() => opts.onInsertLineAfter?.(endLine)}
+            canReorder={canReorder}
+            onDragStart={dnd.handleDragStart}
+            onDragEnd={dnd.handleDragEnd}
+            iconSizeClass={iconSizeClass}
+            iconStrokeWidth={uiIconStrokeWidth}
+            labelReorder={UI_COPY.markdownBlockReorderLineLabel}
+            labelInsert={UI_COPY.markdownBlockInsertLineLabel}
+          />
+        </>
+      ) : null}
+      <blockquote className={quoteInnerClassName}>
         <MarkdownTokenRenderer
           tokens={addLineRangesToTokens(bq.tokens as unknown as Token[], 0)}
           blockNestingLevel={1}
