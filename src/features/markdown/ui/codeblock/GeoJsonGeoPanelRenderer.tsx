@@ -1,5 +1,5 @@
 import React from 'react'
-import { Database, Map, Network } from 'lucide-react'
+import { Database, Map as MapIcon, Network } from 'lucide-react'
 import type { RenderOpts } from '@/features/markdown/ui/MarkdownRendererTypes'
 import { uiPrimaryIconActiveClassName } from '@/features/graph-data-table/ui/GraphDataTableToolbarStyles'
 import IconButton from '@/components/IconButton'
@@ -8,6 +8,25 @@ import { ErrorFeedback } from '@/components/ui/ErrorFeedback'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import { UI_COPY } from '@/lib/config'
 import { HighlightedCode } from './HighlightedCode'
+
+const AUTO_REGISTER_TTL_MS = 20 * 60 * 1000
+const AUTO_REGISTER_MAX_KEYS = 800
+const autoRegisterKeyToMs = new globalThis.Map<string, number>()
+
+const markAutoRegisterKey = (key: string): boolean => {
+  const now = Date.now()
+  const prev = autoRegisterKeyToMs.get(key)
+  if (typeof prev === 'number' && now - prev <= AUTO_REGISTER_TTL_MS) return false
+  autoRegisterKeyToMs.set(key, now)
+  if (autoRegisterKeyToMs.size > AUTO_REGISTER_MAX_KEYS) {
+    const entries = Array.from(autoRegisterKeyToMs.entries()).sort((a, b) => a[1] - b[1])
+    for (let i = 0; i < Math.ceil(AUTO_REGISTER_MAX_KEYS / 4); i += 1) {
+      const k = entries[i]?.[0]
+      if (k) autoRegisterKeyToMs.delete(k)
+    }
+  }
+  return true
+}
 
 const buildGeoReq = (args: {
   activeDocumentPath: string
@@ -69,6 +88,49 @@ export function GeoJsonGeoPanelRenderer(props: {
   const canAttemptRegister = shouldTreatAsGeoJson && !!trimmed && typeof register === 'function'
   const canAttemptLoadGraph = shouldTreatAsGeoJson && !!trimmed && typeof loadGraphData === 'function'
   const canOpenPanel = typeof requestOpen === 'function'
+
+  const geospatialModeOn = React.useMemo(() => {
+    if (typeof integration?.isGeospatialModeEnabled !== 'function') return false
+    try {
+      return integration.isGeospatialModeEnabled() === true
+    } catch {
+      return false
+    }
+  }, [integration])
+
+  const autoRegisterKey = React.useMemo(() => {
+    const head = trimmed.slice(0, 128)
+    return `${opts.activeDocumentPath}|${lang}|${startLine}|${endLine}|${trimmed.length}|${head}`
+  }, [endLine, lang, opts.activeDocumentPath, startLine, trimmed])
+
+  React.useEffect(() => {
+    if (!geospatialModeOn) return
+    if (!canAttemptRegister) return
+    if (datasetState !== 'idle') return
+    if (!markAutoRegisterKey(autoRegisterKey)) return
+
+    setDatasetState('registering')
+    setDatasetError(null)
+    Promise.resolve(register?.(req))
+      .then(res => {
+        if (res && res.ok) {
+          setDatasetState('registered')
+          return
+        }
+        setDatasetState('error')
+        setDatasetError(res && typeof res.error === 'string' && res.error.trim() ? res.error.trim() : 'Registration failed')
+      })
+      .catch(err => {
+        setDatasetState('error')
+        if (err && typeof err === 'object' && 'message' in err) {
+          const msg = (err as { message?: unknown }).message
+          setDatasetError(String(msg || 'Registration failed'))
+          return
+        }
+        setDatasetError('Registration failed')
+      })
+  }, [autoRegisterKey, canAttemptRegister, datasetState, geospatialModeOn, register, req])
+
   const handleRegisterDataset = React.useCallback(() => {
     if (!canAttemptRegister) return
     setDatasetState('registering')
@@ -273,7 +335,7 @@ export function GeoJsonGeoPanelRenderer(props: {
               disabled={!canOpenPanel}
               showTooltip
             >
-              <Map className="w-4 h-4 LaunchButton__icon" aria-hidden="true" strokeWidth={1.5} />
+              <MapIcon className="w-4 h-4 LaunchButton__icon" aria-hidden="true" strokeWidth={1.5} />
             </IconButton>
           </menu>
         </section>
