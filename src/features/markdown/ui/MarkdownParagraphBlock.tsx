@@ -3,7 +3,9 @@ import type { Token, TokensParagraph, TokensGeneric, TokensLink, TokensImage, To
 import type { TokenWithLines } from '@/features/markdown/ui/markdownPreviewLex'
 import {
   applyMediaProxySrc,
+  buildYouTubeEmbedUrl,
   getVimeoId,
+  getTwitterStatusId,
   isAbsoluteWebUrl,
   isSafeHref,
   isVideoUrl,
@@ -42,12 +44,38 @@ type MarkdownParagraphBlockProps = {
 const isStandaloneLinkParagraph = (token: Token): string | null => {
   const p = token as unknown as TokensParagraph
   const inner = Array.isArray(p.tokens) ? p.tokens : []
-  if (inner.length !== 1) return null
-  const only = inner[0] as unknown as TokensGeneric
+  const meaningful = inner.filter(t => {
+    const tt = t as unknown as { type?: unknown; text?: unknown }
+    const type = String(tt.type || '')
+    if (type === 'space' || type === 'br' || type === 'softbreak') return false
+    if (type === 'text') return String((t as unknown as TokensText).text || '').trim().length > 0
+    return true
+  })
+  if (meaningful.length !== 1) return null
+  const only = meaningful[0] as unknown as TokensGeneric
   if (only.type !== 'link') return null
   const link = only as unknown as TokensLink
   const href = String(link.href || '').trim()
   return href || null
+}
+
+const isStandaloneTextUrlParagraph = (token: Token): string | null => {
+  const p = token as unknown as TokensParagraph
+  const inner = Array.isArray(p.tokens) ? p.tokens : []
+  const nonTrivial = inner.filter(t => {
+    const tt = t as unknown as { type?: unknown; text?: unknown }
+    const type = String(tt.type || '')
+    if (type === 'softbreak' || type === 'br') return false
+    if (type === 'text') return String((t as unknown as TokensText).text || '').trim().length > 0
+    return true
+  })
+  if (nonTrivial.length !== 1) return null
+  const only = nonTrivial[0] as unknown as TokensGeneric
+  if (only.type !== 'text') return null
+  const raw = String((only as unknown as TokensText).text || '').trim()
+  if (!raw) return null
+  if (!/^https?:\/\//i.test(raw)) return null
+  return raw
 }
 
 const isBlockHtmlToken = (t: Token): boolean => {
@@ -221,14 +249,31 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
   const uiIconStrokeWidth = useGraphStore(s => s.uiIconStrokeWidth)
   const iconSizeClass = getIconSizeClass(uiIconScale)
 
-  const standaloneHref = isStandaloneLinkParagraph(t as unknown as Token)
+  const p = t as unknown as TokensParagraph
+  const endLine = t.endLine || t.startLine
+  const blockControlsAllowed =
+    !opts.markdownPresentationMode &&
+    !!opts.viewerBlockEditingEnabled &&
+    opts.markdownBlockControlsEnabled !== false
+  const canInsertLine = blockControlsAllowed && !!opts.onInsertLineAfter && Number.isFinite(endLine)
+  const canReorder = blockControlsAllowed && !!opts.onReorderLineBlock && Number.isFinite(t.startLine)
+  const gutterEnabled = (canInsertLine || canReorder) && opts.markdownBlockGutterEnabled !== false
+
+  const dnd = useMarkdownLineBlockDnD({
+    enabled: canReorder,
+    targetStartLine: t.startLine,
+    targetEndLine: endLine,
+    onReorder: (source, target, position) => opts.onReorderLineBlock?.(source, target, position),
+  })
+
+  const standaloneHref = isStandaloneLinkParagraph(t as unknown as Token) || isStandaloneTextUrlParagraph(t as unknown as Token)
   if (standaloneHref && isSafeHref(standaloneHref) && isAbsoluteWebUrl(standaloneHref)) {
     const renderStandaloneMedia = (type: string, children: React.ReactNode) => (
       <MediaWrapper
         type={type}
         srcRaw={standaloneHref}
         startLine={t.startLine}
-        endLine={t.endLine || t.startLine}
+        endLine={endLine}
         highlightClass={highlightClass}
         highlightStyle={highlightStyle}
         opts={opts}
@@ -236,6 +281,32 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
         {children}
       </MediaWrapper>
     )
+
+    const youtube = buildYouTubeEmbedUrl(standaloneHref)
+    if (youtube) {
+      return renderStandaloneMedia(
+        'youtube',
+        <MediaIframe
+          src={youtube}
+          title="YouTube"
+          presentationMode={opts.markdownPresentationMode}
+        />,
+      )
+    }
+
+    const tweetId = getTwitterStatusId(standaloneHref)
+    if (tweetId) {
+      const theme = String(opts.rootThemeMode || '').toLowerCase() === 'dark' ? 'dark' : 'light'
+      const src = `https://platform.twitter.com/embed/Tweet.html?id=${tweetId}&theme=${theme}`
+      return renderStandaloneMedia(
+        'tweet',
+        <MediaIframe
+          src={src}
+          title="X"
+          presentationMode={opts.markdownPresentationMode}
+        />,
+      )
+    }
 
     if (looksLikeImageHref(standaloneHref)) {
       const resolved = resolveHref(standaloneHref, opts.activeDocumentPath)
@@ -259,12 +330,63 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
       const src = applyMediaProxySrc(resolved)
       return renderStandaloneMedia('video', <MediaVideo src={src} />)
     }
+
+    const normalizedHref = normalizeWebpageLikeUrl(standaloneHref)
+    return renderStandaloneMedia(
+      'webpage',
+      <MediaIframe
+        src={normalizedHref}
+        title="Webpage"
+        presentationMode={opts.markdownPresentationMode}
+      />,
+    )
   }
 
-  const p = t as unknown as TokensParagraph
   const standaloneWebpageHref = getStandaloneWebpageHrefFromImageToken(p.tokens)
   if (standaloneWebpageHref && isSafeHref(standaloneWebpageHref) && isAbsoluteWebUrl(standaloneWebpageHref)) {
     const normalizedHref = normalizeWebpageLikeUrl(standaloneWebpageHref)
+    const youtube = buildYouTubeEmbedUrl(normalizedHref)
+    if (youtube) {
+      return (
+        <MediaWrapper
+          type="youtube"
+          srcRaw={normalizedHref}
+          startLine={t.startLine}
+          endLine={t.endLine || t.startLine}
+          highlightClass={highlightClass}
+          highlightStyle={highlightStyle}
+          opts={opts}
+        >
+          <MediaIframe
+            src={youtube}
+            title="YouTube"
+            presentationMode={opts.markdownPresentationMode}
+          />
+        </MediaWrapper>
+      )
+    }
+    const tweetId = getTwitterStatusId(normalizedHref)
+    if (tweetId) {
+      const theme = String(opts.rootThemeMode || '').toLowerCase() === 'dark' ? 'dark' : 'light'
+      const src = `https://platform.twitter.com/embed/Tweet.html?id=${tweetId}&theme=${theme}`
+      return (
+        <MediaWrapper
+          type="tweet"
+          srcRaw={normalizedHref}
+          startLine={t.startLine}
+          endLine={t.endLine || t.startLine}
+          highlightClass={highlightClass}
+          highlightStyle={highlightStyle}
+          opts={opts}
+        >
+          <MediaIframe
+            src={src}
+            title="X"
+            presentationMode={opts.markdownPresentationMode}
+          />
+        </MediaWrapper>
+      )
+    }
     return (
       <MediaWrapper
         type="webpage"
@@ -275,14 +397,11 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
         highlightStyle={highlightStyle}
         opts={opts}
       >
-        <div className={opts.markdownPresentationMode ? 'w-full' : 'w-full max-w-xl'}>
-          <div className="w-full rounded border border-gray-200 bg-black/5 px-3 py-2 text-xs">
-            <div className="font-medium text-gray-700">Webpage</div>
-            <a className="underline text-gray-700 break-all" href={normalizedHref} target="_blank" rel="noreferrer">
-              {normalizedHref}
-            </a>
-          </div>
-        </div>
+        <MediaIframe
+          src={normalizedHref}
+          title="Webpage"
+          presentationMode={opts.markdownPresentationMode}
+        />
       </MediaWrapper>
     )
   }
@@ -331,22 +450,7 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
       )
     }
   }
-  const endLine = t.endLine || t.startLine
   const wrapperAs = containsBlockHtml(p.tokens) || !!standaloneMedia ? 'section' : 'p'
-  const blockControlsAllowed =
-    !opts.markdownPresentationMode &&
-    !!opts.viewerBlockEditingEnabled &&
-    opts.markdownBlockControlsEnabled !== false
-  const canInsertLine = blockControlsAllowed && !!opts.onInsertLineAfter && Number.isFinite(endLine)
-  const canReorder = blockControlsAllowed && !!opts.onReorderLineBlock && Number.isFinite(t.startLine)
-  const gutterEnabled = (canInsertLine || canReorder) && opts.markdownBlockGutterEnabled !== false
-
-  const dnd = useMarkdownLineBlockDnD({
-    enabled: canReorder,
-    targetStartLine: t.startLine,
-    targetEndLine: endLine,
-    onReorder: (source, target, position) => opts.onReorderLineBlock?.(source, target, position),
-  })
   const baseClassName = ['mt-2 mb-2', baseTextClass, commonBlockClass]
     .filter(Boolean)
     .join(' ')

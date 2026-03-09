@@ -208,6 +208,51 @@ export const getYouTubeId = (href: string): string | null => {
   return null
 }
 
+const parseYouTubeStartSeconds = (href: string): number | null => {
+  const parseChunk = (raw: string): number | null => {
+    const s = String(raw || '').trim()
+    if (!s) return null
+    if (/^\d+$/.test(s)) return Number(s)
+    const m = s.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/i)
+    if (!m) return null
+    const h = m[1] ? Number(m[1]) : 0
+    const mm = m[2] ? Number(m[2]) : 0
+    const sec = m[3] ? Number(m[3]) : 0
+    const out = h * 3600 + mm * 60 + sec
+    return out > 0 && Number.isFinite(out) ? out : null
+  }
+  try {
+    const u = new URL(href)
+    const fromQuery = u.searchParams.get('t') || u.searchParams.get('start') || ''
+    const fromHash = u.hash ? new URLSearchParams(u.hash.replace(/^#/, '')).get('t') || '' : ''
+    return parseChunk(fromQuery) ?? parseChunk(fromHash)
+  } catch {
+    return null
+  }
+}
+
+export const buildYouTubeEmbedUrl = (href: string): string | null => {
+  const id = getYouTubeId(href)
+  if (!id) return null
+  const start = parseYouTubeStartSeconds(href)
+  const q = start != null ? `?start=${start}` : ''
+  return `https://www.youtube.com/embed/${id}${q}`
+}
+
+export const getTwitterStatusId = (href: string): string | null => {
+  try {
+    const u = new URL(href)
+    const host = u.hostname.toLowerCase()
+    if (!(host === 'x.com' || host.endsWith('.x.com') || host === 'twitter.com' || host.endsWith('.twitter.com'))) {
+      return null
+    }
+    const m = u.pathname.match(/\/status\/(\d+)(?:\/|$)/)
+    return m && m[1] ? m[1] : null
+  } catch {
+    return null
+  }
+}
+
 export const getVimeoId = (href: string): string | null => {
   try {
     const url = new URL(href)

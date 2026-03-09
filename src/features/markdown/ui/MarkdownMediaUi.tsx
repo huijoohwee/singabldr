@@ -120,7 +120,7 @@ export const MediaWrapper = ({
   )
 }
 
-export const MediaIframe = ({
+export const MediaIframe = React.memo(function MediaIframe({
   src,
   title,
   presentationMode,
@@ -134,7 +134,7 @@ export const MediaIframe = ({
   deferLoad?: boolean
   className?: string
   style?: React.CSSProperties
-}) => {
+}) {
   const [error, setError] = React.useState(false)
   const [loaded, setLoaded] = React.useState<boolean>(() => {
     return deferLoad !== true
@@ -145,7 +145,7 @@ export const MediaIframe = ({
   const rawSrc = String(src || '').trim()
   const isDirectEmbed = isIframeDirectEmbedUrl(rawSrc)
   const iframeSrc = (() => {
-    return buildWebpageProxyUrl(src)
+    return isDirectEmbed ? rawSrc : buildWebpageProxyUrl(rawSrc)
   })()
 
   const [srcDoc, setSrcDoc] = React.useState<string | null>(null)
@@ -188,7 +188,7 @@ export const MediaIframe = ({
             title={title}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
-            sandbox="allow-scripts allow-same-origin allow-presentation"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation"
             referrerPolicy="no-referrer"
             loading="lazy"
             className={['w-full h-full rounded border border-gray-200', className].filter(Boolean).join(' ') || undefined}
@@ -236,7 +236,7 @@ export const MediaIframe = ({
       )}
     </div>
   )
-}
+})
 
 export const MediaVideo = ({
   src,
