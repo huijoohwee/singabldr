@@ -91,7 +91,7 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
           highlightStyle={highlightStyle}
           opts={opts}
         >
-          <MediaIframe src={src} title="Embedded content" presentationMode={opts.markdownPresentationMode} />
+          <MediaIframe src={src} title="Embedded content" presentationMode={opts.markdownPresentationMode} embedMode="direct" />
         </MediaWrapper>
       )
     }
@@ -112,7 +112,7 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
           highlightStyle={highlightStyle}
           opts={opts}
         >
-          <MediaIframe src={src} title="Embedded content" presentationMode={opts.markdownPresentationMode} />
+          <MediaIframe src={src} title="Embedded content" presentationMode={opts.markdownPresentationMode} embedMode="direct" />
         </MediaWrapper>
       )
     }
@@ -133,7 +133,7 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
           highlightStyle={highlightStyle}
           opts={opts}
         >
-          <MediaIframe src={src} title="Embedded content" presentationMode={opts.markdownPresentationMode} />
+          <MediaIframe src={src} title="Embedded content" presentationMode={opts.markdownPresentationMode} embedMode="direct" />
         </MediaWrapper>
       )
     }

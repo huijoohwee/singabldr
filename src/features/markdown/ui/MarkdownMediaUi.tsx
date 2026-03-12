@@ -125,6 +125,7 @@ export const MediaIframe = React.memo(function MediaIframe({
   title,
   presentationMode,
   deferLoad,
+  embedMode,
   className,
   style,
 }: {
@@ -132,6 +133,7 @@ export const MediaIframe = React.memo(function MediaIframe({
   title: string
   presentationMode: boolean
   deferLoad?: boolean
+  embedMode?: 'auto' | 'direct'
   className?: string
   style?: React.CSSProperties
 }) {
@@ -143,7 +145,7 @@ export const MediaIframe = React.memo(function MediaIframe({
     return <MediaErrorPlaceholder alt={title} />
   }
   const rawSrc = String(src || '').trim()
-  const isDirectEmbed = isIframeDirectEmbedUrl(rawSrc)
+  const isDirectEmbed = embedMode === 'direct' ? true : isIframeDirectEmbedUrl(rawSrc)
   const iframeSrc = (() => {
     return isDirectEmbed ? rawSrc : buildWebpageProxyUrl(rawSrc)
   })()

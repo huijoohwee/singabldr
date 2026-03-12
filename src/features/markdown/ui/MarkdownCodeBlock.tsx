@@ -26,7 +26,6 @@ import { AnnotateDisplayModeToggle, AnnotatedRow, type AnnotateDisplayMode } fro
 import { GeoJsonGeoPanelRenderer } from './codeblock/GeoJsonGeoPanelRenderer'
 import { HighlightedCode } from './codeblock/HighlightedCode'
 import { HtmlCodeBlockRenderer } from './codeblock/HtmlCodeBlockRenderer'
-import { parseAsciiBoxTable } from './codeblock/asciiBoxTable'
 import { encodeUtf8ToBase64 } from '@/features/markdown/markdownRoundTrip'
 import { useForbidBrowserZoomWheel } from '@/lib/ui/forbidBrowserZoom'
 
@@ -93,11 +92,6 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
     lang === 'diagram' ||
     /[┌┐└┘┬┴┼│─╔╗╚╝╦╩╬║═]/.test(codeText) ||
     (/(^|\n)\s*\+[-+]{3,}\+\s*(\n|$)/.test(codeText) && /\|/.test(codeText))
-
-  const asciiTable = React.useMemo(() => {
-    if (!isAsciiDiagram) return null
-    return parseAsciiBoxTable(codeText)
-  }, [codeText, isAsciiDiagram])
 
   const highlightLines = React.useMemo(() => {
     const info = c.info || ''
@@ -211,42 +205,7 @@ export const MarkdownCodeBlock = React.memo(function MarkdownCodeBlock({
 
   const figureClassName = `rounded-lg border ${UI_THEME_TOKENS.panel.border} ${UI_THEME_TOKENS.panel.bg} overflow-hidden shadow-sm highlight highlight-source-${lang} transition-shadow duration-200`
 
-  const asciiNode = asciiTable ? (
-    <section className={`relative overflow-auto ${UI_THEME_TOKENS.code.bg} ${UI_THEME_TOKENS.code.text}`}>
-      <figure className={`m-3 overflow-auto max-h-[80vh] rounded-lg border ${UI_THEME_TOKENS.table.cellBorder} shadow-sm`}>
-        <table className={['min-w-full border-collapse table-auto', opts.markdownPresentationMode ? 'text-lg' : 'text-xs'].join(' ')}>
-          {asciiTable.header ? (
-            <thead className={`${UI_THEME_TOKENS.table.headerBg} ${UI_THEME_TOKENS.table.text}`}>
-              <tr>
-                {asciiTable.header.map((cell, j) => (
-                  <th
-                    key={j}
-                    className={`px-3 py-2 text-left font-semibold border-b ${UI_THEME_TOKENS.table.cellBorder} align-top sticky top-0 z-10 ${UI_THEME_TOKENS.table.headerBg}`}
-                  >
-                    {cell}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-          ) : null}
-          <tbody className={UI_THEME_TOKENS.table.text}>
-            {asciiTable.rows.map((row, rIdx) => (
-              <tr
-                key={rIdx}
-                className={`odd:${UI_THEME_TOKENS.table.rowBg} even:${UI_THEME_TOKENS.table.rowBgAlt} ${UI_THEME_TOKENS.table.rowHoverAmber} transition-colors`}
-              >
-                {row.map((cell, cIdx) => (
-                  <td key={cIdx} className={`px-3 py-2 border-b ${UI_THEME_TOKENS.table.cellBorder} align-top`}>
-                    {cell}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </figure>
-    </section>
-  ) : (
+  const asciiNode = (
     <section className={`relative overflow-auto ${UI_THEME_TOKENS.code.bg} ${UI_THEME_TOKENS.code.text}`}>
       <pre className={`m-0 p-3 bg-transparent whitespace-pre ${monospaceCodeClass} text-[10px] leading-4`}>
         {codeText}
