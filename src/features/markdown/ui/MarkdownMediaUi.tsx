@@ -2,7 +2,7 @@ import React from 'react'
 import { MAIN_PANEL_OPEN_EVENT } from '@/features/panels/utils/useMainPanelRect'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { applyMediaProxySrc, buildMarkdownPreviewMediaKey } from '@/features/markdown/ui/markdownPreviewLinks'
-import { buildIframeSrcDocForUrl, buildWebpageProxyUrl, isIframeDirectEmbedUrl } from '@/lib/render/richMediaEmbed'
+import { buildWebpageProxyUrl, isIframeDirectEmbedUrl } from '@/lib/render/richMediaEmbed'
 import { UI_COPY } from '@/lib/config'
 import type { RenderOpts } from './MarkdownRendererTypes'
 import { getIconSizeClass } from '@/lib/ui'
@@ -145,76 +145,55 @@ export const MediaIframe = React.memo(function MediaIframe({
     return <MediaErrorPlaceholder alt={title} />
   }
   const rawSrc = String(src || '').trim()
+
+  const inferredKind = (() => {
+    try {
+      const u = rawSrc
+      if (!u) return ''
+      if (/^data:image\//i.test(u)) return /^data:image\/svg\+xml/i.test(u) ? 'svg' : 'image'
+      const noHash = (u.split('#')[0] || u).split('?')[0] || u
+      const lower = String(noHash).toLowerCase()
+      if (lower.endsWith('.svg')) return 'svg'
+      if (lower.endsWith('.png') || lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.gif') || lower.endsWith('.webp')) return 'image'
+      if (lower.endsWith('.mp4') || lower.endsWith('.webm') || lower.endsWith('.mov') || lower.endsWith('.m4v')) return 'video'
+      if (lower.endsWith('.mp3') || lower.endsWith('.wav') || lower.endsWith('.m4a') || lower.endsWith('.ogg')) return 'audio'
+      return ''
+    } catch {
+      return ''
+    }
+  })()
+
+  if (inferredKind === 'image' || inferredKind === 'svg') {
+    return <MediaImage src={rawSrc} alt={title} className={className} style={style} />
+  }
+  if (inferredKind === 'video') {
+    return <MediaVideo src={rawSrc} className={className} style={style} />
+  }
+
   const isDirectEmbed = embedMode === 'direct' ? true : isIframeDirectEmbedUrl(rawSrc)
   const iframeSrc = (() => {
     return isDirectEmbed ? rawSrc : buildWebpageProxyUrl(rawSrc)
   })()
 
-  const [srcDoc, setSrcDoc] = React.useState<string | null>(null)
-  const [loading, setLoading] = React.useState(false)
-
-  React.useEffect(() => {
-    if (!loaded) return
-    if (isDirectEmbed) return
-    if (!/^https?:\/\//i.test(rawSrc)) return
-    let cancelled = false
-    const ctrl = new AbortController()
-    setLoading(true)
-    setSrcDoc(null)
-    buildIframeSrcDocForUrl({ url: rawSrc, signal: ctrl.signal })
-      .then(({ srcDoc }) => {
-        if (cancelled) return
-        setSrcDoc(srcDoc)
-        setLoading(false)
-      })
-      .catch(() => {
-        if (cancelled) return
-        setLoading(false)
-      })
-    return () => {
-      cancelled = true
-      try {
-        ctrl.abort()
-      } catch {
-        void 0
-      }
-    }
-  }, [isDirectEmbed, loaded, rawSrc])
-
   return (
     <div className={presentationMode ? 'aspect-video w-full' : 'aspect-video w-full max-w-xl'}>
       {loaded ? (
-        isDirectEmbed ? (
-          <iframe
-            src={iframeSrc}
-            title={title}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-presentation"
-            referrerPolicy="no-referrer"
-            loading="lazy"
-            className={['w-full h-full rounded border border-gray-200', className].filter(Boolean).join(' ') || undefined}
-            style={style}
-            onError={() => setError(true)}
-          />
-        ) : srcDoc ? (
-          <iframe
-            srcDoc={srcDoc}
-            title={title}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-            sandbox="allow-scripts allow-presentation"
-            referrerPolicy="no-referrer"
-            loading="lazy"
-            className={['w-full h-full rounded border border-gray-200', className].filter(Boolean).join(' ') || undefined}
-            style={style}
-            onError={() => setError(true)}
-          />
-        ) : (
-          <div className="w-full h-full rounded border border-gray-200 bg-black/5 flex items-center justify-center">
-            <div className="text-xs text-gray-600">{loading ? 'Loading webpage…' : UI_COPY.markdownMediaErrorPrefix}</div>
-          </div>
-        )
+        <iframe
+          src={iframeSrc}
+          title={title}
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          allowFullScreen
+          sandbox={
+            isDirectEmbed
+              ? 'allow-scripts allow-same-origin allow-forms allow-popups allow-presentation'
+              : 'allow-scripts allow-presentation'
+          }
+          referrerPolicy="no-referrer"
+          loading="lazy"
+          className={['w-full h-full rounded border border-gray-200', className].filter(Boolean).join(' ') || undefined}
+          style={style}
+          onError={() => setError(true)}
+        />
       ) : (
         <div className="w-full h-full rounded border border-gray-200 bg-black/5 flex items-center justify-center">
           <div className="flex items-center gap-2">
