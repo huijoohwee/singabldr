@@ -319,6 +319,9 @@ export const MediaVideoSnapshot = React.memo(function MediaVideoSnapshot({
 
   return (
     <div className={presentationMode ? 'w-full' : 'w-full max-w-xl'} data-kg-video-snapshot="1" data-src={normalizedUrl}>
+      <a className="sr-only" href={normalizedUrl} target="_blank" rel="noreferrer">
+        {normalizedUrl}
+      </a>
       <div className={containerClassName || (presentationMode ? 'aspect-video w-full' : 'aspect-video w-full')} style={containerStyle}>
         <div
           className={

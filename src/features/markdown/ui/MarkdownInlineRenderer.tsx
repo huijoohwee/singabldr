@@ -30,6 +30,7 @@ import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import type { InlineRenderOpts } from './MarkdownRendererTypes'
 import { resolveIframeEmbed } from 'grph-shared/rich-media/iframe'
 import { MediaIframe, MediaVideo, MediaWebpageSnapshot } from './MarkdownMediaUi'
+import { useGraphStore } from '@/hooks/useGraphStore'
 
 const SAFE_HTML_ID_RE = /^[A-Za-z0-9^][A-Za-z0-9^:._-]{0,255}$/
 const SVG_DATA_URI_BASE64_PREFIX = 'data:image/svg+xml;base64,'
@@ -409,6 +410,32 @@ export const renderInlineTokens = (tokens: Token[] | undefined, opts: InlineRend
             const lower = rawLower
             const hasClose = lower.includes(`</${tag}`) || /\/\s*>$/.test(lower)
             if (hasClose) {
+              if (tag === 'iframe') {
+                const srcRaw = el.getAttribute('src') || el.getAttribute('data-src') || ''
+                if (srcRaw && isSafeHref(srcRaw) && isSafeMediaSrc(srcRaw)) {
+                  const src = resolveHref(srcRaw, activeDocumentPath)
+                  const mode = useGraphStore.getState().richMediaPanelMode
+                  const preferEmbed = mode === 'embed'
+                  if (!preferEmbed && /^https?:/i.test(src)) {
+                    return (
+                      <MediaWebpageSnapshot
+                        key={key}
+                        url={src}
+                        title={el.getAttribute('title') || 'Embedded content'}
+                        presentationMode={opts.markdownPresentationMode}
+                      />
+                    )
+                  }
+                  return (
+                    <MediaIframe
+                      key={key}
+                      src={src}
+                      title={el.getAttribute('title') || 'Embedded content'}
+                      presentationMode={opts.markdownPresentationMode}
+                    />
+                  )
+                }
+              }
               const rendered = renderSafeHtmlBlock(raw, {
                 activeDocumentPath,
                 uiPanelTextFontClass,
