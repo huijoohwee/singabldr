@@ -16,7 +16,7 @@
       "maplibre-gl": ["../knowgrph/canvas/node_modules/maplibre-gl"],
       "maplibre-gl/*": ["../knowgrph/canvas/node_modules/maplibre-gl/*"]
     },
-    "types": ["node", "vite/client"]
+    "types": []
   },
   "include": ["src"]
 }

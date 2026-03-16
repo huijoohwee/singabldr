@@ -139,7 +139,7 @@ export function useBottomPanelMarkdownSplitView(args: {
         window.cancelAnimationFrame(id)
         return
       }
-      clearTimeout(id as unknown as NodeJS.Timeout)
+      clearTimeout(id)
     }
     let raf = 0
     let attempts = 0
@@ -236,7 +236,7 @@ export function useBottomPanelMarkdownSplitView(args: {
         window.cancelAnimationFrame(id)
         return
       }
-      clearTimeout(id as unknown as NodeJS.Timeout)
+      clearTimeout(id)
     }
 
     dragStateRef.current = {

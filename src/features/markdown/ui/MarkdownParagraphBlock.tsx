@@ -4,17 +4,17 @@ import type { TokenWithLines } from '@/features/markdown/ui/markdownPreviewLex'
 import {
   applyMediaProxySrc,
   buildYouTubeEmbedUrl,
-  getVimeoId,
-  getTwitterStatusId,
   isAbsoluteWebUrl,
   isSafeHref,
   isVideoUrl,
   resolveHref,
 } from '@/features/markdown/ui/markdownPreviewLinks'
 import { normalizeWebpageLikeUrl } from 'grph-shared/url'
+import { resolveIframeEmbed } from 'grph-shared/rich-media/iframe'
+import { buildBilibiliEmbedUrl, buildTwitterEmbedUrl, buildVimeoEmbedUrl } from 'grph-shared/rich-media/providers'
 import { isLikelyImageUrl } from '@/lib/url'
 import { renderInlineTokens } from './MarkdownInlineRenderer'
-import { MediaWrapper, MediaIframe, MediaVideo, MediaImage } from './MarkdownMediaUi'
+import { MediaWrapper, MediaIframe, MediaVideo, MediaImage, MediaWebpageSnapshot } from './MarkdownMediaUi'
 import type { RenderOpts } from './MarkdownRendererTypes'
 import { MarkdownBlockContainer } from './MarkdownBlockContainer'
 import { useGraphStore } from '@/hooks/useGraphStore'
@@ -294,10 +294,10 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
       )
     }
 
-    const tweetId = getTwitterStatusId(standaloneHref)
-    if (tweetId) {
+    const tweet = buildTwitterEmbedUrl(standaloneHref)
+    if (tweet) {
       const theme = String(opts.rootThemeMode || '').toLowerCase() === 'dark' ? 'dark' : 'light'
-      const src = `https://platform.twitter.com/embed/Tweet.html?id=${tweetId}&theme=${theme}`
+      const src = `${tweet}&theme=${theme}`
       return renderStandaloneMedia(
         'tweet',
         <MediaIframe
@@ -313,13 +313,25 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
       return renderStandaloneMedia('image', <MediaImage src={resolved} alt={standaloneHref} />)
     }
 
-    const vimeo = getVimeoId(standaloneHref)
+    const vimeo = buildVimeoEmbedUrl(standaloneHref)
     if (vimeo) {
       return renderStandaloneMedia(
         'vimeo',
         <MediaIframe
-          src={`https://player.vimeo.com/video/${vimeo}`}
+          src={vimeo}
           title="Vimeo"
+          presentationMode={opts.markdownPresentationMode}
+        />,
+      )
+    }
+
+    const bilibili = buildBilibiliEmbedUrl(standaloneHref)
+    if (bilibili) {
+      return renderStandaloneMedia(
+        'bilibili',
+        <MediaIframe
+          src={bilibili}
+          title="Bilibili"
           presentationMode={opts.markdownPresentationMode}
         />,
       )
@@ -334,11 +346,7 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
     const normalizedHref = normalizeWebpageLikeUrl(standaloneHref)
     return renderStandaloneMedia(
       'webpage',
-      <MediaIframe
-        src={normalizedHref}
-        title="Webpage"
-        presentationMode={opts.markdownPresentationMode}
-      />,
+      <MediaWebpageSnapshot url={normalizedHref} title="Webpage" presentationMode={opts.markdownPresentationMode} />,
     )
   }
 
@@ -365,10 +373,10 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
         </MediaWrapper>
       )
     }
-    const tweetId = getTwitterStatusId(normalizedHref)
-    if (tweetId) {
+    const tweet = buildTwitterEmbedUrl(normalizedHref)
+    if (tweet) {
       const theme = String(opts.rootThemeMode || '').toLowerCase() === 'dark' ? 'dark' : 'light'
-      const src = `https://platform.twitter.com/embed/Tweet.html?id=${tweetId}&theme=${theme}`
+      const src = `${tweet}&theme=${theme}`
       return (
         <MediaWrapper
           type="tweet"
@@ -387,6 +395,27 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
         </MediaWrapper>
       )
     }
+
+    const bilibili = buildBilibiliEmbedUrl(normalizedHref)
+    if (bilibili) {
+      return (
+        <MediaWrapper
+          type="bilibili"
+          srcRaw={normalizedHref}
+          startLine={t.startLine}
+          endLine={t.endLine || t.startLine}
+          highlightClass={highlightClass}
+          highlightStyle={highlightStyle}
+          opts={opts}
+        >
+          <MediaIframe
+            src={bilibili}
+            title="Bilibili"
+            presentationMode={opts.markdownPresentationMode}
+          />
+        </MediaWrapper>
+      )
+    }
     return (
       <MediaWrapper
         type="webpage"
@@ -397,11 +426,7 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
         highlightStyle={highlightStyle}
         opts={opts}
       >
-        <MediaIframe
-          src={normalizedHref}
-          title="Webpage"
-          presentationMode={opts.markdownPresentationMode}
-        />
+        <MediaWebpageSnapshot url={normalizedHref} title="Webpage" presentationMode={opts.markdownPresentationMode} />
       </MediaWrapper>
     )
   }
@@ -422,13 +447,14 @@ export const MarkdownParagraphBlock = React.memo(function MarkdownParagraphBlock
       </MediaWrapper>
     )
     if (standaloneMedia.kind === 'iframe' && isAbsoluteWebUrl(resolved)) {
+      const embed = resolveIframeEmbed({ url: resolved })
       return renderStandaloneMedia(
         'iframe',
-        <MediaIframe
-          src={resolved}
-          title="Embedded content"
-          presentationMode={opts.markdownPresentationMode}
-        />,
+        embed.direct ? (
+          <MediaIframe src={resolved} title="Embedded content" presentationMode={opts.markdownPresentationMode} />
+        ) : (
+          <MediaWebpageSnapshot url={resolved} title="Embedded content" presentationMode={opts.markdownPresentationMode} />
+        ),
       )
     }
     if (standaloneMedia.kind === 'image') {

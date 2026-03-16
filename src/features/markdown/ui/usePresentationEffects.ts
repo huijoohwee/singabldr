@@ -28,7 +28,7 @@ export function usePresentationEffects(props: UsePresentationEffectsProps) {
   const [slideTransitionPhase, setSlideTransitionPhase] = React.useState<'from' | 'to'>('to')
   const [isSidebarHovered, setIsSidebarHovered] = React.useState(false)
 
-  const sidebarHoverTimeoutRef = React.useRef<NodeJS.Timeout | null>(null)
+  const sidebarHoverTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const handleSidebarMouseEnter = React.useCallback(() => {
     if (sidebarHoverTimeoutRef.current) {

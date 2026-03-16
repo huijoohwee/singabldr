@@ -139,7 +139,7 @@ export function MarkdownPanelLayout(props: MarkdownPanelLayoutProps) {
           window.cancelAnimationFrame(id)
           return
         }
-        clearTimeout(id as unknown as NodeJS.Timeout)
+        clearTimeout(id)
       }
       startPointerDrag({
         ev: e.nativeEvent,

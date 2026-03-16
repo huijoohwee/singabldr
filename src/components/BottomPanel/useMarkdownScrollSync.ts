@@ -124,7 +124,7 @@ const getCancelRaf = () => {
   }
   const g = globalThis as unknown as { cancelAnimationFrame?: (id: number) => void }
   if (g.cancelAnimationFrame) return g.cancelAnimationFrame
-  return (id: number) => clearTimeout(id as unknown as NodeJS.Timeout)
+  return (id: number) => clearTimeout(id)
 }
 
 export function useMarkdownScrollSync(config: MarkdownScrollSyncConfig) {

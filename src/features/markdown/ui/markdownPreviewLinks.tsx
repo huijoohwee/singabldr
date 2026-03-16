@@ -4,6 +4,18 @@ import { normalizeGitHubBlobLikeUrl, applyMediaProxySrc as applyMediaProxySrcCor
 import { uiPrimaryLinkClassName } from '@/features/graph-data-table/ui/GraphDataTableToolbarStyles'
 import { coerceCodebaseRelPath } from '@/lib/codebase/relPath'
 import { parseAsciiBoxTable } from './codeblock/asciiBoxTable'
+import {
+  buildYouTubeEmbedUrl as buildYouTubeEmbedUrlShared,
+  getTwitterStatusId as getTwitterStatusIdShared,
+  getVimeoId as getVimeoIdShared,
+  getYouTubeId as getYouTubeIdShared,
+} from 'grph-shared/rich-media/providers'
+import {
+  extractHtmlAttr,
+  looksLikeSingleTagBlock as looksLikeSingleTagBlockShared,
+  parseHtmlNumberAttr as parseHtmlNumberAttrShared,
+  pickFirstSrcsetUrl as pickFirstSrcsetUrlShared,
+} from 'grph-shared/markdown/mediaHtml'
 
 const SANITIZED_SRCDOC_CACHE = new Map<string, string>()
 const SANITIZED_SRCDOC_CACHE_MAX = 32
@@ -97,6 +109,7 @@ export const isSafeHref = (href: string): boolean => {
   if (trimmed.startsWith('#')) return true
   if (/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(trimmed)) return true
   if (/^data:image\/svg\+xml;base64,/i.test(trimmed)) return true
+  if (trimmed.startsWith('//')) return true
   if (trimmed.startsWith('/')) return true
   if (trimmed.startsWith('./') || trimmed.startsWith('../')) return true
   if (isAbsoluteWebUrl(trimmed)) return true
@@ -111,6 +124,7 @@ export const isSafeMediaSrc = (href: string): boolean => {
   if (/^(javascript|data):/i.test(trimmed)) return false
   if (trimmed.startsWith('#')) return false
   if (/^mailto:/i.test(trimmed)) return false
+  if (trimmed.startsWith('//')) return true
   if (trimmed.startsWith('/')) return true
   if (trimmed.startsWith('./') || trimmed.startsWith('../')) return true
   if (isAbsoluteWebUrl(trimmed)) return true
@@ -191,111 +205,30 @@ export const resolveHref = (href: string, activeDocumentPath: string): string =>
   return codebaseUrl || fsUrl || input
 }
 
-export const getYouTubeId = (href: string): string | null => {
-  try {
-    const url = new URL(href)
-    if (url.hostname === 'youtu.be') {
-      const id = url.pathname.replace(/^\/+/, '').trim()
-      return id || null
-    }
-    if (url.hostname.endsWith('youtube.com')) {
-      const id = url.searchParams.get('v') || ''
-      return id.trim() || null
-    }
-  } catch {
-    return null
-  }
-  return null
-}
-
-const parseYouTubeStartSeconds = (href: string): number | null => {
-  const parseChunk = (raw: string): number | null => {
-    const s = String(raw || '').trim()
-    if (!s) return null
-    if (/^\d+$/.test(s)) return Number(s)
-    const m = s.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/i)
-    if (!m) return null
-    const h = m[1] ? Number(m[1]) : 0
-    const mm = m[2] ? Number(m[2]) : 0
-    const sec = m[3] ? Number(m[3]) : 0
-    const out = h * 3600 + mm * 60 + sec
-    return out > 0 && Number.isFinite(out) ? out : null
-  }
-  try {
-    const u = new URL(href)
-    const fromQuery = u.searchParams.get('t') || u.searchParams.get('start') || ''
-    const fromHash = u.hash ? new URLSearchParams(u.hash.replace(/^#/, '')).get('t') || '' : ''
-    return parseChunk(fromQuery) ?? parseChunk(fromHash)
-  } catch {
-    return null
-  }
-}
+export const getYouTubeId = (href: string): string | null => getYouTubeIdShared(href)
 
 export const buildYouTubeEmbedUrl = (href: string): string | null => {
-  const id = getYouTubeId(href)
-  if (!id) return null
-  const start = parseYouTubeStartSeconds(href)
-  const q = start != null ? `?start=${start}` : ''
-  return `https://www.youtube.com/embed/${id}${q}`
-}
-
-export const getTwitterStatusId = (href: string): string | null => {
-  try {
-    const u = new URL(href)
-    const host = u.hostname.toLowerCase()
-    if (!(host === 'x.com' || host.endsWith('.x.com') || host === 'twitter.com' || host.endsWith('.twitter.com'))) {
+  const origin = (() => {
+    try {
+      return typeof window !== 'undefined' && window.location?.origin ? window.location.origin : null
+    } catch {
       return null
     }
-    const m = u.pathname.match(/\/status\/(\d+)(?:\/|$)/)
-    return m && m[1] ? m[1] : null
-  } catch {
-    return null
-  }
+  })()
+  return buildYouTubeEmbedUrlShared(href, { noCookie: true, includeOrigin: true, origin })
 }
 
-export const getVimeoId = (href: string): string | null => {
-  try {
-    const url = new URL(href)
-    if (!url.hostname.endsWith('vimeo.com')) return null
-    const parts = url.pathname.split('/').filter(Boolean)
-    const last = parts[parts.length - 1] || ''
-    return /^\d+$/.test(last) ? last : null
-  } catch (e) {
-    throw e
-  }
-}
+export const getTwitterStatusId = (href: string): string | null => getTwitterStatusIdShared(href)
+
+export const getVimeoId = (href: string): string | null => getVimeoIdShared(href)
 
 export const isVideoUrl = (href: string): boolean =>
   /\.(mp4|webm|ogg)(\?|#|$)/i.test(href)
 
-export const looksLikeSingleTagBlock = (html: string, tag: 'iframe' | 'video' | 'img' | 'embed' | 'object'): boolean => {
-  const raw = String(html || '').trim()
-  if (!raw) return false
-  if (tag === 'img' || tag === 'embed') return new RegExp(`^<${tag}\\b[^>]*\\/?>$`, 'i').test(raw)
-  return new RegExp(`^<${tag}\\b[\\s\\S]*>(?:[\\s\\S]*<\\/${tag}>\\s*)?$`, 'i').test(raw)
-}
-
-export const extractAttr = (html: string, attr: string): string => {
-  const re = new RegExp(`${attr}\\s*=\\s*(?:"([^"]+)"|'([^']+)'|([^\\s>]+))`, 'i')
-  const m = String(html || '').match(re)
-  return String(m?.[1] ?? m?.[2] ?? m?.[3] ?? '').trim()
-}
-
-export const pickFirstSrcsetUrl = (srcsetRaw: string): string => {
-  const raw = String(srcsetRaw || '').trim()
-  if (!raw) return ''
-  const firstChunk = raw.split(',')[0] || ''
-  const urlPart = firstChunk.trim().split(/\s+/)[0] || ''
-  return urlPart.trim()
-}
-
-export const parseHtmlNumberAttr = (raw: string): number | null => {
-  const s = String(raw || '').trim()
-  if (!s) return null
-  const n = Number.parseFloat(s)
-  if (!Number.isFinite(n) || n <= 0) return null
-  return n
-}
+export const looksLikeSingleTagBlock = looksLikeSingleTagBlockShared
+export const extractAttr = extractHtmlAttr
+export const pickFirstSrcsetUrl = pickFirstSrcsetUrlShared
+export const parseHtmlNumberAttr = parseHtmlNumberAttrShared
 
 const sanitizeHtmlClassName = (raw: string): string => {
   const value = String(raw || '').trim()

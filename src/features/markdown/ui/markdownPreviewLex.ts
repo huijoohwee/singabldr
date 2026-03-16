@@ -9,6 +9,7 @@ import { hashText } from '@/features/parsers/hash'
 import { slugify } from 'grph-shared/markdown/slugify'
 import { normalizeMarkdownWikiLinksAndBlockIds } from 'grph-shared/markdown/wikiLinks'
 import { normalizeMarkdownAsciiBlocks } from 'grph-shared/markdown/asciiBlocks'
+import { normalizeHtmlHrefLikeValue } from 'grph-shared/markdown/mediaHtml'
 import {
   MdToken,
   TokenWithLines,
@@ -160,6 +161,79 @@ const normalizeStandaloneHtmlHeadingsToAtx = (text: string): string => {
   return changed ? out.join('\n') : raw
 }
 
+const normalizeRedditEmbedHtmlBlocks = (text: string): string => {
+  const raw = String(text || '')
+  if (!raw) return raw
+  if (!/reddit-embed-bq|embed\.reddit\.com\/widgets\.js/i.test(raw)) return raw
+
+  const lines = raw.split(/\r?\n/g)
+  let inFence = false
+  let fence = ''
+  const out: string[] = []
+
+  const extractFirstAbsoluteAnchorHref = (html: string): string => {
+    const m = String(html || '').match(/<a\b[^>]*\bhref\s*=\s*("([^"]+)"|'([^']+)'|([^\s>]+))/i)
+    const href = normalizeHtmlHrefLikeValue(String(m?.[2] ?? m?.[3] ?? m?.[4] ?? '').trim())
+    if (!href) return ''
+    if (/^https?:\/\//i.test(href)) return href
+    if (/^\/\//.test(href)) return `https:${href}`
+    if (/^www\./i.test(href)) return `https://${href}`
+    if (href.startsWith('/')) return `https://www.reddit.com${href}`
+    return ''
+  }
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] ?? ''
+    const trimmed = line.trim()
+    const mFence = trimmed.match(/^(```+|~~~+)(.*)$/)
+    if (mFence) {
+      if (!inFence) {
+        inFence = true
+        fence = mFence[1] || '```'
+      } else if (trimmed.startsWith(fence)) {
+        inFence = false
+        fence = ''
+      }
+      out.push(line)
+      continue
+    }
+    if (inFence) {
+      out.push(line)
+      continue
+    }
+
+    if (/<\s*blockquote\b/i.test(line) && /reddit-embed-bq/i.test(line)) {
+      let buf = line
+      let j = i
+      while (j + 1 < lines.length && !/<\s*\/\s*blockquote\b/i.test(buf)) {
+        j += 1
+        buf += `\n${lines[j] ?? ''}`
+      }
+
+      let k = j
+      while (k + 1 < lines.length) {
+        const nextLine = String(lines[k + 1] ?? '')
+        if (!/<\s*script\b/i.test(nextLine) || !/embed\.reddit\.com\/widgets\.js/i.test(nextLine)) break
+        k += 1
+        buf += `\n${lines[k] ?? ''}`
+        if (/<\s*\/\s*script\b/i.test(nextLine)) break
+      }
+
+      const href = extractFirstAbsoluteAnchorHref(buf)
+      if (href) {
+        out.push(href)
+      }
+      i = k
+      continue
+    }
+
+    out.push(line)
+  }
+
+  const next = out.join('\n')
+  return next === raw ? raw : next
+}
+
 const mdFast = new MarkdownIt({
   html: false,
   linkify: false,
@@ -207,7 +281,8 @@ export const lexMarkdownContent = (
   lineOffset: number,
 ): { tokens: TokenWithLines[] } => {
   const input = String(markdownText || '')
-  const base = input.includes('<v-clicks') ? normalizeVClicksHtmlBlocks(input) : input
+  const base0 = input.includes('<v-clicks') ? normalizeVClicksHtmlBlocks(input) : input
+  const base = /reddit-embed-bq|embed\.reddit\.com\/widgets\.js/i.test(base0) ? normalizeRedditEmbedHtmlBlocks(base0) : base0
   const asciiNormalized = normalizeMarkdownAsciiBlocks(base)
   const content =
     asciiNormalized.includes('[[') || asciiNormalized.includes('^') ? normalizeMarkdownWikiLinksAndBlockIds(asciiNormalized) : asciiNormalized

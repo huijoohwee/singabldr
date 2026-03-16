@@ -28,7 +28,8 @@ import {
 } from '@/features/markdown/ui/markdownPreviewLinks'
 import { UI_THEME_TOKENS } from '@/lib/ui/theme-tokens'
 import type { InlineRenderOpts } from './MarkdownRendererTypes'
-import { MediaIframe, MediaVideo } from './MarkdownMediaUi'
+import { resolveIframeEmbed } from 'grph-shared/rich-media/iframe'
+import { MediaIframe, MediaVideo, MediaWebpageSnapshot } from './MarkdownMediaUi'
 
 const SAFE_HTML_ID_RE = /^[A-Za-z0-9^][A-Za-z0-9^:._-]{0,255}$/
 const SVG_DATA_URI_BASE64_PREFIX = 'data:image/svg+xml;base64,'
@@ -254,13 +255,23 @@ export const renderInlineTokens = (tokens: Token[] | undefined, opts: InlineRend
       const isAudio = altNorm.startsWith('audio') || /\.(mp3|wav|m4a|aac|flac|ogg)(\?|#|$)/i.test(src)
       const isIframe = altNorm.startsWith('iframe')
       if (isIframe && resolved && isSafeMediaSrc(resolved)) {
+        const embed = resolveIframeEmbed({ url: resolved })
         return (
-          <MediaIframe
-            key={key}
-            src={resolved}
-            title={alt || 'Embedded content'}
-            presentationMode={opts.markdownPresentationMode}
-          />
+          embed.direct ? (
+            <MediaIframe
+              key={key}
+              src={resolved}
+              title={alt || 'Embedded content'}
+              presentationMode={opts.markdownPresentationMode}
+            />
+          ) : (
+            <MediaWebpageSnapshot
+              key={key}
+              url={resolved}
+              title={alt || 'Embedded content'}
+              presentationMode={opts.markdownPresentationMode}
+            />
+          )
         )
       }
       if (isVideo && src && isSafeMediaSrc(src)) {

@@ -14,7 +14,8 @@ import {
   resolveHref,
   renderSafeHtmlBlock,
 } from '@/features/markdown/ui/markdownPreviewLinks'
-import { MediaWrapper, MediaIframe, MediaVideo, MediaImage } from './MarkdownMediaUi'
+import { extractScriptEmbedAnchorHref, normalizeHtmlHrefLikeValue } from 'grph-shared/markdown/mediaHtml'
+import { MediaWrapper, MediaIframe, MediaVideo, MediaVideoSnapshot, MediaImage, MediaWebpageSnapshot } from './MarkdownMediaUi'
 import type { RenderOpts } from './MarkdownRendererTypes'
 import { MarkdownBlockContainer } from './MarkdownBlockContainer'
 import { useGraphStore } from '@/hooks/useGraphStore'
@@ -52,6 +53,7 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
   const uiIconScale = useGraphStore(s => s.uiIconScale)
   const uiIconStrokeWidth = useGraphStore(s => s.uiIconStrokeWidth)
   const iconSizeClass = getIconSizeClass(uiIconScale)
+  const richMediaPanelMode = useGraphStore(s => s.richMediaPanelMode)
 
   const html = String((t as unknown as TokensHTML).text || '').trim()
   if (/^<\s*!--[\s\S]*?--\s*>$/i.test(html)) {
@@ -81,6 +83,19 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
     const srcRaw = extractAttr(html, 'src') || extractAttr(html, 'data-src')
     if (srcRaw && isSafeHref(srcRaw) && isSafeMediaSrc(srcRaw)) {
       const src = resolveHref(srcRaw, opts.activeDocumentPath)
+      const w = parseHtmlNumberAttr(extractAttr(html, 'width'))
+      const h = parseHtmlNumberAttr(extractAttr(html, 'height'))
+      const maxWidthPx = w != null ? Math.max(160, Math.min(960, Math.floor(w))) : null
+      const heightPx = h != null ? Math.max(140, Math.min(1400, Math.floor(h))) : null
+      const containerStyle =
+        maxWidthPx != null || heightPx != null
+          ? {
+              width: '100%',
+              maxWidth: maxWidthPx != null ? `${maxWidthPx}px` : undefined,
+              height: heightPx != null ? `${heightPx}px` : undefined,
+              maxHeight: heightPx != null ? '80vh' : undefined,
+            }
+          : undefined
       return (
         <MediaWrapper
           type="iframe"
@@ -91,7 +106,23 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
           highlightStyle={highlightStyle}
           opts={opts}
         >
-          <MediaIframe src={src} title="Embedded content" presentationMode={opts.markdownPresentationMode} embedMode="direct" />
+          {!/^https?:/i.test(src) ? (
+            <MediaIframe
+              src={src}
+              title="Embedded content"
+              presentationMode={opts.markdownPresentationMode}
+              containerClassName={containerStyle ? 'w-full' : undefined}
+              containerStyle={containerStyle}
+            />
+          ) : (
+            <MediaWebpageSnapshot
+              url={src}
+              title="Embedded content"
+              presentationMode={opts.markdownPresentationMode}
+              containerClassName={containerStyle ? 'w-full' : undefined}
+              containerStyle={containerStyle}
+            />
+          )}
         </MediaWrapper>
       )
     }
@@ -102,6 +133,19 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
     const srcRaw = extractAttr(html, 'src') || extractAttr(html, 'data-src')
     if (srcRaw && isSafeHref(srcRaw) && isSafeMediaSrc(srcRaw)) {
       const src = resolveHref(srcRaw, opts.activeDocumentPath)
+      const w = parseHtmlNumberAttr(extractAttr(html, 'width'))
+      const h = parseHtmlNumberAttr(extractAttr(html, 'height'))
+      const maxWidthPx = w != null ? Math.max(160, Math.min(960, Math.floor(w))) : null
+      const heightPx = h != null ? Math.max(140, Math.min(1400, Math.floor(h))) : null
+      const containerStyle =
+        maxWidthPx != null || heightPx != null
+          ? {
+              width: '100%',
+              maxWidth: maxWidthPx != null ? `${maxWidthPx}px` : undefined,
+              height: heightPx != null ? `${heightPx}px` : undefined,
+              maxHeight: heightPx != null ? '80vh' : undefined,
+            }
+          : undefined
       return (
         <MediaWrapper
           type="embed"
@@ -112,7 +156,23 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
           highlightStyle={highlightStyle}
           opts={opts}
         >
-          <MediaIframe src={src} title="Embedded content" presentationMode={opts.markdownPresentationMode} embedMode="direct" />
+          {!/^https?:/i.test(src) ? (
+            <MediaIframe
+              src={src}
+              title="Embedded content"
+              presentationMode={opts.markdownPresentationMode}
+              containerClassName={containerStyle ? 'w-full' : undefined}
+              containerStyle={containerStyle}
+            />
+          ) : (
+            <MediaWebpageSnapshot
+              url={src}
+              title="Embedded content"
+              presentationMode={opts.markdownPresentationMode}
+              containerClassName={containerStyle ? 'w-full' : undefined}
+              containerStyle={containerStyle}
+            />
+          )}
         </MediaWrapper>
       )
     }
@@ -123,6 +183,19 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
     const dataRaw = extractAttr(html, 'data') || extractAttr(html, 'src') || extractAttr(html, 'data-src')
     if (dataRaw && isSafeHref(dataRaw) && isSafeMediaSrc(dataRaw)) {
       const src = resolveHref(dataRaw, opts.activeDocumentPath)
+      const w = parseHtmlNumberAttr(extractAttr(html, 'width'))
+      const h = parseHtmlNumberAttr(extractAttr(html, 'height'))
+      const maxWidthPx = w != null ? Math.max(160, Math.min(960, Math.floor(w))) : null
+      const heightPx = h != null ? Math.max(140, Math.min(1400, Math.floor(h))) : null
+      const containerStyle =
+        maxWidthPx != null || heightPx != null
+          ? {
+              width: '100%',
+              maxWidth: maxWidthPx != null ? `${maxWidthPx}px` : undefined,
+              height: heightPx != null ? `${heightPx}px` : undefined,
+              maxHeight: heightPx != null ? '80vh' : undefined,
+            }
+          : undefined
       return (
         <MediaWrapper
           type="object"
@@ -133,7 +206,23 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
           highlightStyle={highlightStyle}
           opts={opts}
         >
-          <MediaIframe src={src} title="Embedded content" presentationMode={opts.markdownPresentationMode} embedMode="direct" />
+          {!/^https?:/i.test(src) ? (
+            <MediaIframe
+              src={src}
+              title="Embedded content"
+              presentationMode={opts.markdownPresentationMode}
+              containerClassName={containerStyle ? 'w-full' : undefined}
+              containerStyle={containerStyle}
+            />
+          ) : (
+            <MediaWebpageSnapshot
+              url={src}
+              title="Embedded content"
+              presentationMode={opts.markdownPresentationMode}
+              containerClassName={containerStyle ? 'w-full' : undefined}
+              containerStyle={containerStyle}
+            />
+          )}
         </MediaWrapper>
       )
     }
@@ -193,16 +282,25 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
           highlightStyle={highlightStyle}
           opts={opts}
         >
-          <MediaVideo
-            src={src}
-            poster={parsed?.poster}
-            autoPlay={parsed?.autoPlay}
-            muted={parsed?.muted}
-            loop={parsed?.loop}
-            playsInline={parsed?.playsInline}
-            controls={parsed?.controls}
-            style={style}
-          />
+          {richMediaPanelMode === 'embed' ? (
+            <MediaVideo
+              src={src}
+              poster={parsed?.poster}
+              autoPlay={parsed?.autoPlay}
+              muted={parsed?.muted}
+              loop={parsed?.loop}
+              playsInline={parsed?.playsInline}
+              controls={parsed?.controls}
+              style={style}
+            />
+          ) : (
+            <MediaVideoSnapshot
+              url={resolved}
+              title="Video"
+              presentationMode={opts.markdownPresentationMode}
+              style={style}
+            />
+          )}
         </MediaWrapper>
       )
     }
@@ -242,6 +340,71 @@ export const MarkdownHtmlBlock = React.memo(function MarkdownHtmlBlock({
         </MediaWrapper>
       )
     }
+  }
+
+  const extractFirstAbsoluteAnchorHref = (rawHtml: string): string => {
+    const raw = String(rawHtml || '').trim()
+    if (!raw) return ''
+    const m = raw.match(/<a\b[^>]*\bhref\s*=\s*("([^"]+)"|'([^']+)'|([^\s>]+))/i)
+    const href = normalizeHtmlHrefLikeValue(String(m?.[2] ?? m?.[3] ?? m?.[4] ?? '').trim())
+    if (!href) return ''
+    if (/^https?:\/\//i.test(href)) return href
+    if (/^\/\//.test(href)) return `https:${href}`
+    if (/^www\./i.test(href)) return `https://${href}`
+    if (href.startsWith('/')) return `https://www.reddit.com${href}`
+    return ''
+  }
+
+  const scriptEmbedHref = extractScriptEmbedAnchorHref(html)
+
+  if (scriptEmbedHref) {
+    return (
+      <MediaWrapper
+        type="webpage"
+        srcRaw={scriptEmbedHref}
+        startLine={t.startLine}
+        endLine={t.endLine || t.startLine}
+        highlightClass={highlightClass}
+        highlightStyle={highlightStyle}
+        opts={opts}
+      >
+        <MediaWebpageSnapshot
+          url={resolveHref(scriptEmbedHref, opts.activeDocumentPath)}
+          title="Embedded content"
+          presentationMode={opts.markdownPresentationMode}
+        />
+      </MediaWrapper>
+    )
+  }
+
+  const isRedditEmbedBlockquote = /<\s*blockquote\b[^>]*\bclass\s*=\s*("[^"]*reddit-embed-bq[^"]*"|'[^']*reddit-embed-bq[^']*'|[^\s>]*reddit-embed-bq[^\s>]*)/i.test(
+    html,
+  )
+  if (isRedditEmbedBlockquote) {
+    const href = extractFirstAbsoluteAnchorHref(html)
+    if (href) {
+      return (
+        <MediaWrapper
+          type="webpage"
+          srcRaw={href}
+          startLine={t.startLine}
+          endLine={t.endLine || t.startLine}
+          highlightClass={highlightClass}
+          highlightStyle={highlightStyle}
+          opts={opts}
+        >
+          <MediaWebpageSnapshot
+            url={resolveHref(href, opts.activeDocumentPath)}
+            title="Embedded content"
+            presentationMode={opts.markdownPresentationMode}
+          />
+        </MediaWrapper>
+      )
+    }
+  }
+
+  if (!/<\s*blockquote\b/i.test(html) && /<\s*script\b/i.test(html) && /embed\.reddit\.com\/widgets\.js/i.test(html)) {
+    return <React.Fragment>{''}</React.Fragment>
   }
 
   // Safe HTML or Raw Code
