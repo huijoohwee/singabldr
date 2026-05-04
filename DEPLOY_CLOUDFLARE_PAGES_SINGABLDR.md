@@ -1,9 +1,9 @@
 # Singabldr → Cloudflare Pages (airvio.co/singabldr)
 
 This local repo checkout (`singabldr`, backed by `https://github.com/huijoohwee/singabldr`) is the **SSOT** for:
-- board JSON (`singabldr.json`, `singabldr.assets.json`, `singabldr.elements.json`)
+- board JSON (`data/boards/singabldr.json`, `data/boards/singabldr.assets.json`, `data/boards/singabldr.elements.json`)
 - board GeoJSON (`singabldr.geojson`) for external tooling / validation
-- demo scripts (`script-0000.json`, `script-singabuildr-0000.json`)
+- demo scripts (`data/scripts/script-0000.json`, `data/scripts/script-singabuildr-0000.json`)
 
 Production hosting is served from the **publish repo**:
 - `huijoohwee/content/singabldr` (Cloudflare Pages)
@@ -12,6 +12,8 @@ The sync/release flow is intentionally **copy → commit** (no direct deploy fro
 
 Companion topology directive: `docs/documents/singabldr-cross-repo-publish-topology.md`
 Companion inspection checklist: `docs/documents/singabldr-cloudflare-routing-inspection-checklist.md`
+Companion deploy verification checklist: `docs/documents/deploy-verification-checklist.md`
+Companion canonical/runtime reference: `data/README.md#canonical-vs-runtime`
 
 ---
 
@@ -39,11 +41,11 @@ Attach the custom domain `airvio.co` (or the intended domain) to the Pages proje
 
 ### A) Update SSOT content (this repo)
 Edit any of:
-- `singabldr.json`
-- `singabldr.assets.json`
-- `singabldr.elements.json`
-- `script-0000.json`
-- `script-singabuildr-0000.json`
+- `data/boards/singabldr.json`
+- `data/boards/singabldr.assets.json`
+- `data/boards/singabldr.elements.json`
+- `data/scripts/script-0000.json`
+- `data/scripts/script-singabuildr-0000.json`
 
 ### B) Sync into the Pages publish directory (local)
 From this repo root:
@@ -62,8 +64,7 @@ This copies SSOT files into:
 - `../huijoohwee/content/singabldr/**` (or `../../huijoohwee/...` depending on checkout layout)
 
 Notes:
-- The publish repo uses **stable versioned filenames** (e.g. `singabldr.board.v2.json`, `script-singabuildr-0000.v2.json`)
-  to avoid collisions with any legacy placeholders. `_redirects` rewrites keep legacy URLs working.
+- The publish repo uses **stable versioned filenames** (e.g. `singabldr.board.v2.json`, `script-singabuildr-0000.v2.json`) as generated runtime outputs copied from canonical `data/...` sources; `_redirects` rewrites keep legacy URLs working and do not change SSOT ownership.
 - Legacy board/script URLs are served via `_redirects` + `assets/boot.js` URL aliasing, so the runtime never depends on
   unreadable/placeholder legacy files (max-security + correctness).
 

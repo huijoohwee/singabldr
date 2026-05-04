@@ -4,6 +4,9 @@ import type { GraphDataTableScope as HostGraphDataTableScope } from '@/hooks/sto
 import { LS_KEYS } from '@/lib/config'
 import { lsSetJsonCoalesced } from '@/lib/persistence'
 import type { GraphNode, GraphEdge, GraphData } from '@/lib/graph/types'
+import { getCachedGraphLookup } from '@/lib/graph/lookupCache'
+import { buildScopedGraphSemanticKey } from '@/lib/graph/semanticKey'
+import { hashSignatureParts, hashStringArraySignature } from '@/lib/hash/signature'
 import {
   type GraphDataTableColumnKey,
   type GraphDataTableColumnVisibilityByKey,
@@ -173,23 +176,34 @@ export function useBottomPanelCuratorState(
     [setGraphDataTableAggregateKeys, graphDataTableAggregateKeys],
   )
 
-  const nodeById = React.useMemo(() => {
-    const map = new Map<string, GraphNode>()
-    for (let i = 0; i < nodes.length; i++) {
-      const n = nodes[i]
-      map.set(n.id, n)
-    }
-    return map
-  }, [nodes])
-
-  const edgeById = React.useMemo(() => {
-    const map = new Map<string, GraphEdge>()
-    for (let i = 0; i < edges.length; i++) {
-      const e = edges[i]
-      map.set(e.id, e)
-    }
-    return map
-  }, [edges])
+  const lookupGraphData = React.useMemo<GraphData>(() => ({ type: 'Graph', nodes, edges }), [edges, nodes])
+  const lookupFallbackSemanticKey = React.useMemo(() => {
+    if ((graphDataRevision || 0) > 0) return ''
+    return hashSignatureParts([
+      'bottom-panel-curator-state-graph',
+      hashStringArraySignature(nodes.map(node => String(node.id || ''))),
+      hashStringArraySignature(edges.map(edge => String(edge.id || ''))),
+    ])
+  }, [edges, graphDataRevision, nodes])
+  const lookupGraphSemanticKey = React.useMemo(() => {
+    return buildScopedGraphSemanticKey('bottom-panel-curator-state-graph', {
+      graphData: lookupGraphData,
+      graphRevision: graphDataRevision,
+      graphSemanticKey: lookupFallbackSemanticKey,
+    })
+  }, [graphDataRevision, lookupFallbackSemanticKey, lookupGraphData])
+  const graphLookup = React.useMemo(
+    () =>
+      getCachedGraphLookup({
+        cacheScope: 'bottom-panel-curator-state-graph',
+        graphData: lookupGraphData,
+        graphRevision: graphDataRevision,
+        graphSemanticKey: lookupGraphSemanticKey,
+      }),
+    [graphDataRevision, lookupGraphData, lookupGraphSemanticKey],
+  )
+  const nodeById = React.useMemo(() => graphLookup?.nodeById ?? new Map<string, GraphNode>(), [graphLookup])
+  const edgeById = React.useMemo(() => graphLookup?.edgeById ?? new Map<string, GraphEdge>(), [graphLookup])
 
   const appendGraphDataTableFilterCondition = React.useCallback(
     (key: GraphDataTableColumnKey) => {

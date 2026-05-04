@@ -7,7 +7,7 @@ import { useActiveGraphRenderData } from '@/hooks/useActiveGraphData'
 import { usePanelTypography } from '@/lib/ui/panelTypography'
 import { buildScopedGraphSemanticKey } from '@/lib/graph/semanticKey'
 import { getCachedGraphLookup } from '@/lib/graph/lookupCache'
-import { hashScopedStringArraySignature, normalizeStringArrayForSignature } from '@/lib/hash/signature'
+import { useStableStringArray } from '@/lib/hash/useStableStringArray'
 import {
   type GraphDataTableColumnKey,
   type GraphDataTableAggregateVizMode,
@@ -223,22 +223,12 @@ export const GraphDataTable = React.memo(function GraphDataTable({
   const [reorderFromKey, setReorderFromKey] = React.useState<GraphDataTableColumnKey | null>(null)
   const [dropHint, setDropHint] = React.useState<{ key: GraphDataTableColumnKey; side: 'left' | 'right' } | null>(null)
   const [selectedColumnKey, setSelectedColumnKey] = React.useState<GraphDataTableColumnKey | null>(null)
-  const selectedNodeIdsSignature = React.useMemo(
-    () => hashScopedStringArraySignature('graph-data-table:selected-node-ids', selectedNodeIds),
-    [selectedNodeIds],
-  )
-  const selectedEdgeIdsSignature = React.useMemo(
-    () => hashScopedStringArraySignature('graph-data-table:selected-edge-ids', selectedEdgeIds),
-    [selectedEdgeIds],
-  )
-  const selectedNodeIdsSnapshot = React.useMemo(
-    () => normalizeStringArrayForSignature(selectedNodeIds),
-    [selectedNodeIdsSignature],
-  )
-  const selectedEdgeIdsSnapshot = React.useMemo(
-    () => normalizeStringArrayForSignature(selectedEdgeIds),
-    [selectedEdgeIdsSignature],
-  )
+  const selectedNodeIdsState = useStableStringArray('graph-data-table:selected-node-ids', selectedNodeIds)
+  const selectedEdgeIdsState = useStableStringArray('graph-data-table:selected-edge-ids', selectedEdgeIds)
+  const selectedNodeIdsSignature = selectedNodeIdsState.signature
+  const selectedEdgeIdsSignature = selectedEdgeIdsState.signature
+  const selectedNodeIdsSnapshot = selectedNodeIdsState.value
+  const selectedEdgeIdsSnapshot = selectedEdgeIdsState.value
   const tableGraphSemanticKey = React.useMemo(
     () => buildScopedGraphSemanticKey('graph-data-table', { graphData, graphRevision: graphDataRevision }),
     [graphData, graphDataRevision],

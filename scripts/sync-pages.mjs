@@ -14,6 +14,7 @@ import {
 } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
+import { getSingabldrJsonPaths } from "./singabldr-json-paths.mjs";
 
 function ensureDir(path) {
   mkdirSync(path, { recursive: true });
@@ -200,20 +201,21 @@ if (!pagesSingabldrDir) {
 
 const pagesRepoRoot = resolve(pagesSingabldrDir, "..", "..");
 const pagesShellDir = resolve(pagesRepoRoot, "singabldr");
+const jsonPaths = getSingabldrJsonPaths(repoRoot);
 
 const syncPairs = [
-  [resolve(repoRoot, "script-singabuildr-0000.json"), resolve(pagesSingabldrDir, "script-singabuildr-0000.v2.json")],
-  [resolve(repoRoot, "script-0000.json"), resolve(pagesSingabldrDir, "script-0000.json")],
-  [resolve(repoRoot, "script-mobility-pwa.v1.json"), resolve(pagesSingabldrDir, "script-mobility-pwa.v1.json")],
-  [resolve(repoRoot, "script-mobility-pwa.v1.json"), resolve(pagesShellDir, "script-mobility-pwa.v1.json")],
-  [resolve(repoRoot, "singabldr.json"), resolve(pagesSingabldrDir, "boards", "singabldr.board.v2.json")],
-  [resolve(repoRoot, "singabldr.json"), resolve(pagesShellDir, "boards", "singabldr.board.v2.json")],
+  [jsonPaths.swarmLoopScript, resolve(pagesSingabldrDir, "script-singabuildr-0000.v2.json")],
+  [jsonPaths.demoScript, resolve(pagesSingabldrDir, "script-0000.json")],
+  [jsonPaths.mobilityScript, resolve(pagesSingabldrDir, "script-mobility-pwa.v1.json")],
+  [jsonPaths.mobilityScript, resolve(pagesShellDir, "script-mobility-pwa.v1.json")],
+  [jsonPaths.board, resolve(pagesSingabldrDir, "boards", "singabldr.board.v2.json")],
+  [jsonPaths.board, resolve(pagesShellDir, "boards", "singabldr.board.v2.json")],
   [resolve(repoRoot, "singabldr.geojson"), resolve(pagesSingabldrDir, "boards", "singabldr.landmarks.v2.geojson")],
   [resolve(repoRoot, "singabldr.geojson"), resolve(pagesShellDir, "boards", "singabldr.landmarks.v2.geojson")],
-  [resolve(repoRoot, "singabldr.assets.json"), resolve(pagesSingabldrDir, "boards", "singabldr.assets.v2.json")],
-  [resolve(repoRoot, "singabldr.assets.json"), resolve(pagesShellDir, "boards", "singabldr.assets.v2.json")],
-  [resolve(repoRoot, "singabldr.elements.json"), resolve(pagesSingabldrDir, "boards", "singabldr.elements.v2.json")],
-  [resolve(repoRoot, "singabldr.elements.json"), resolve(pagesShellDir, "boards", "singabldr.elements.v2.json")],
+  [jsonPaths.boardAssets, resolve(pagesSingabldrDir, "boards", "singabldr.assets.v2.json")],
+  [jsonPaths.boardAssets, resolve(pagesShellDir, "boards", "singabldr.assets.v2.json")],
+  [jsonPaths.boardElements, resolve(pagesSingabldrDir, "boards", "singabldr.elements.v2.json")],
+  [jsonPaths.boardElements, resolve(pagesShellDir, "boards", "singabldr.elements.v2.json")],
   [resolve(localShellDir, "index.html"), resolve(pagesShellDir, "index.html")],
   [resolve(localShellDir, "manifest.webmanifest"), resolve(pagesShellDir, "manifest.webmanifest")],
   [resolve(localShellDir, "manifest.webmanifest"), resolve(pagesSingabldrDir, "manifest.webmanifest")],
@@ -221,10 +223,10 @@ const syncPairs = [
   [resolve(localShellDir, "sw.js"), resolve(pagesSingabldrDir, "sw.js")],
   [resolve(localShellDir, "favicon.ico"), resolve(pagesShellDir, "favicon.ico")],
   [resolve(localShellDir, "favicon.ico"), resolve(pagesSingabldrDir, "favicon.ico")],
-  [resolve(localShellDir, "flowinfish.prompts.json"), resolve(pagesShellDir, "flowinfish.prompts.json")],
-  [resolve(localShellDir, "flowinfish.prompts.json"), resolve(pagesSingabldrDir, "flowinfish.prompts.json")],
-  [resolve(localShellDir, "flowinfish.domains.json"), resolve(pagesShellDir, "flowinfish.domains.json")],
-  [resolve(localShellDir, "flowinfish.domains.json"), resolve(pagesSingabldrDir, "flowinfish.domains.json")],
+  [jsonPaths.flowinfishPrompts, resolve(pagesShellDir, "flowinfish.prompts.json")],
+  [jsonPaths.flowinfishPrompts, resolve(pagesSingabldrDir, "flowinfish.prompts.json")],
+  [jsonPaths.flowinfishDomains, resolve(pagesShellDir, "flowinfish.domains.json")],
+  [jsonPaths.flowinfishDomains, resolve(pagesSingabldrDir, "flowinfish.domains.json")],
 ];
 
 for (const [src, dst] of syncPairs) {

@@ -3,6 +3,7 @@ import { readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve, sep } from "node:path";
 import net from "node:net";
+import { getSingabldrDevJsonRouteEntries } from "./singabldr-json-paths.mjs";
 
 function hasSingabldrAppBundle(dir) {
   // The shell's index.html expects this stable entry (generated in publish repo).
@@ -22,6 +23,7 @@ function findFirstExistingDir(candidates, { requireAppBundle = false } = {}) {
 const repoRoot = process.cwd();
 const localShellDir = resolve(repoRoot, "singabldr");
 const localShellAssetsDir = resolve(localShellDir, "assets");
+const jsonRouteEntries = getSingabldrDevJsonRouteEntries(repoRoot);
 const localShellEnabled = existsSync(localShellDir);
 const devBezelSsoTEnabled = String(process.env.SINGABLDR_DEV_ENFORCE_BEZEL || "").trim() === "1";
 const devProxyOrigin = String(process.env.SINGABLR_PROXY_ORIGIN || "https://airvio.co").trim().replace(/\/+$/, "");
@@ -450,46 +452,10 @@ const server = createServer(async (req, res) => {
     ) {
       if (await tryServePath(res, resolve(localShellAssetsDir, "overrides.css"))) return;
     }
-    if (normalizedPathname === "/script-mobility-pwa.v1.json") {
-      const localMobilityScript = resolve(repoRoot, "script-mobility-pwa.v1.json");
-      if (await tryServePath(res, localMobilityScript)) return;
-    }
-
-    // Serve board-related SSOT directly from the dev repo (singabldr).
-    // Rationale:
-    // - the publish directory may contain empty/permission-locked placeholder files
-    // - local dev should always reflect the SSOT JSON in this repo
-    if (
-      normalizedPathname === "/boards/singabldr.json" ||
-      normalizedPathname === "/boards/singabldr.board.json" ||
-      normalizedPathname === "/boards/singabldr.board.v2.json" ||
-      normalizedPathname === "/singabldr.json"
-    ) {
-      const ssot = resolve(repoRoot, "singabldr.json");
-      if (existsSync(ssot)) {
-        await serveFile(res, ssot, { cacheControl: "no-store" });
-        return;
-      }
-    }
-
-    if (
-      normalizedPathname === "/boards/singabldr.assets.json" ||
-      normalizedPathname === "/boards/singabldr.assets.v2.json"
-    ) {
-      const ssot = resolve(repoRoot, "singabldr.assets.json");
-      if (existsSync(ssot)) {
-        await serveFile(res, ssot, { cacheControl: "no-store" });
-        return;
-      }
-    }
-
-    if (
-      normalizedPathname === "/boards/singabldr.elements.json" ||
-      normalizedPathname === "/boards/singabldr.elements.v2.json"
-    ) {
-      const ssot = resolve(repoRoot, "singabldr.elements.json");
-      if (existsSync(ssot)) {
-        await serveFile(res, ssot, { cacheControl: "no-store" });
+    for (const entry of jsonRouteEntries) {
+      if (!entry.requestPaths.includes(normalizedPathname)) continue;
+      if (existsSync(entry.source)) {
+        await serveFile(res, entry.source, { cacheControl: "no-store" });
         return;
       }
     }

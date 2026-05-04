@@ -4,10 +4,10 @@ import { readSelectionSubgraphMembershipForAnchorIds } from '@/lib/graph/file'
 import { useSelectionAnchorIds } from '@/components/GraphCanvas/highlight'
 import { buildScopedGraphSemanticKey } from '@/lib/graph/semanticKey'
 import {
-  hashScopedStringArraySignature,
   hashSignatureParts,
-  normalizeStringArrayForSignature,
+  hashStringArraySignature,
 } from '@/lib/hash/signature'
+import { useStableStringArray } from '@/lib/hash/useStableStringArray'
 
 interface UseBottomPanelCuratorSelectionNeighborhoodParams {
   nodes: GraphNode[]
@@ -30,42 +30,62 @@ export function useBottomPanelCuratorSelectionNeighborhood({
   selectedNodeIds,
   selectedEdgeIds,
 }: UseBottomPanelCuratorSelectionNeighborhoodParams) {
+  const selectionInputNodeIdsState = useStableStringArray(
+    'bottom-panel-curator-selection-input-node-ids',
+    selectedNodeIds,
+  )
+  const selectionInputEdgeIdsState = useStableStringArray(
+    'bottom-panel-curator-selection-input-edge-ids',
+    selectedEdgeIds,
+  )
   const selectionAnchorIds = useSelectionAnchorIds({
     selectedNodeId,
     selectedEdgeId,
-    selectedNodeIds,
-    selectedEdgeIds,
+    selectedNodeIds: selectionInputNodeIdsState.value,
+    selectedEdgeIds: selectionInputEdgeIdsState.value,
   })
   const currentGraphData = React.useMemo<GraphData>(() => ({ type: 'Graph', nodes, edges }), [edges, nodes])
+  const fallbackBaseGraphIdentityKey = React.useMemo(() => {
+    if (graphDataRevision > 0) return ''
+    return hashSignatureParts([
+      'bottom-panel-curator-selection-base-graph',
+      hashStringArraySignature(nodes.map(node => String(node.id || ''))),
+      hashStringArraySignature(edges.map(edge => String(edge.id || ''))),
+    ])
+  }, [
+    edges,
+    graphDataRevision,
+    nodes,
+  ])
   const graphDataSemanticKey = React.useMemo(() => {
     return buildScopedGraphSemanticKey('bottom-panel-curator-selection-base-graph', {
       graphData: currentGraphData,
       graphRevision: graphDataRevision,
+      graphSemanticKey: fallbackBaseGraphIdentityKey,
     })
-  }, [currentGraphData, graphDataRevision])
-  const graphData = React.useMemo<GraphData>(() => currentGraphData, [currentGraphData, graphDataSemanticKey])
-  const selectionNodeIdsSignature = React.useMemo(
-    () =>
-      hashScopedStringArraySignature(
-        'bottom-panel-curator-selection-node-ids',
-        selectionAnchorIds.selectionNodeIds,
-      ),
-    [selectionAnchorIds.selectionNodeIds],
+  }, [currentGraphData, fallbackBaseGraphIdentityKey, graphDataRevision])
+  const graphDataSnapshotRef = React.useRef<StableGraphSnapshot | null>(null)
+  if (!graphDataSnapshotRef.current || graphDataSnapshotRef.current.semanticKey !== graphDataSemanticKey) {
+    graphDataSnapshotRef.current = {
+      semanticKey: graphDataSemanticKey,
+      value: currentGraphData,
+    }
+  }
+  const graphData = graphDataSnapshotRef.current.value
+  const selectionNodeIdsState = useStableStringArray(
+    'bottom-panel-curator-selection-node-ids',
+    selectionAnchorIds.selectionNodeIds,
   )
-  const selectionEdgeIdsSignature = React.useMemo(
-    () =>
-      hashScopedStringArraySignature(
-        'bottom-panel-curator-selection-edge-ids',
-        selectionAnchorIds.selectionEdgeIds,
-      ),
-    [selectionAnchorIds.selectionEdgeIds],
+  const selectionEdgeIdsState = useStableStringArray(
+    'bottom-panel-curator-selection-edge-ids',
+    selectionAnchorIds.selectionEdgeIds,
   )
   const selectionAnchorIdsSnapshot = React.useMemo(
     () => ({
-      selectionNodeIds: normalizeStringArrayForSignature(selectionAnchorIds.selectionNodeIds),
-      selectionEdgeIds: normalizeStringArrayForSignature(selectionAnchorIds.selectionEdgeIds),
+      selectionNodeIds: selectionNodeIdsState.value,
+      selectionEdgeIds: selectionEdgeIdsState.value,
     }),
-    [selectionEdgeIdsSignature, selectionNodeIdsSignature],
+    [selectionEdgeIdsState.signature, selectionNodeIdsState.signature],
   )
 
   const selectionNeighborhoodActive =
@@ -79,13 +99,13 @@ export function useBottomPanelCuratorSelectionNeighborhood({
     return hashSignatureParts([
       'bottom-panel-curator-selection-neighborhood',
       graphDataTableViewMode,
-      selectionNeighborhoodActive ? selectionNodeIdsSignature : '',
-      selectionNeighborhoodActive ? selectionEdgeIdsSignature : '',
+      selectionNeighborhoodActive ? selectionNodeIdsState.signature : '',
+      selectionNeighborhoodActive ? selectionEdgeIdsState.signature : '',
     ])
   }, [
     graphDataTableViewMode,
-    selectionEdgeIdsSignature,
-    selectionNodeIdsSignature,
+    selectionEdgeIdsState.signature,
+    selectionNodeIdsState.signature,
     selectionNeighborhoodActive,
   ])
 
@@ -117,4 +137,9 @@ export function useBottomPanelCuratorSelectionNeighborhood({
     sampleEdges,
     sampleGraphSemanticKey,
   }
+}
+
+type StableGraphSnapshot = {
+  semanticKey: string
+  value: GraphData
 }

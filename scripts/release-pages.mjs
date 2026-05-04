@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
+import { getSingabldrJsonPaths } from "./singabldr-json-paths.mjs";
 
 function fail(message) {
   // eslint-disable-next-line no-console
@@ -191,16 +192,17 @@ const pagesSingabldrRoot = resolve(pagesRepoRoot, "content", "singabldr");
 const pagesShellRoot = resolve(pagesRepoRoot, "singabldr");
 const localShellRoot = resolve(repoRoot, "singabldr");
 const localShellAssetsRoot = resolve(localShellRoot, "assets");
+const jsonPaths = getSingabldrJsonPaths(repoRoot);
 const expectedContentIndexHtml = buildContentIndexHtml(resolve(localShellRoot, "index.html"));
 const requiredCopies = [
   {
     label: "board",
-    src: resolve(repoRoot, "singabldr.json"),
+    src: jsonPaths.board,
     dst: resolve(pagesSingabldrRoot, "boards", "singabldr.board.v2.json"),
   },
   {
     label: "shell board",
-    src: resolve(repoRoot, "singabldr.json"),
+    src: jsonPaths.board,
     dst: resolve(pagesShellRoot, "boards", "singabldr.board.v2.json"),
   },
   {
@@ -215,42 +217,42 @@ const requiredCopies = [
   },
   {
     label: "assets json",
-    src: resolve(repoRoot, "singabldr.assets.json"),
+    src: jsonPaths.boardAssets,
     dst: resolve(pagesSingabldrRoot, "boards", "singabldr.assets.v2.json"),
   },
   {
     label: "shell assets json",
-    src: resolve(repoRoot, "singabldr.assets.json"),
+    src: jsonPaths.boardAssets,
     dst: resolve(pagesShellRoot, "boards", "singabldr.assets.v2.json"),
   },
   {
     label: "elements json",
-    src: resolve(repoRoot, "singabldr.elements.json"),
+    src: jsonPaths.boardElements,
     dst: resolve(pagesSingabldrRoot, "boards", "singabldr.elements.v2.json"),
   },
   {
     label: "shell elements json",
-    src: resolve(repoRoot, "singabldr.elements.json"),
+    src: jsonPaths.boardElements,
     dst: resolve(pagesShellRoot, "boards", "singabldr.elements.v2.json"),
   },
   {
     label: "demo script",
-    src: resolve(repoRoot, "script-0000.json"),
+    src: jsonPaths.demoScript,
     dst: resolve(pagesSingabldrRoot, "script-0000.json"),
   },
   {
     label: "demo chat script (versioned)",
-    src: resolve(repoRoot, "script-singabuildr-0000.json"),
+    src: jsonPaths.swarmLoopScript,
     dst: resolve(pagesSingabldrRoot, "script-singabuildr-0000.v2.json"),
   },
   {
     label: "mobility script",
-    src: resolve(repoRoot, "script-mobility-pwa.v1.json"),
+    src: jsonPaths.mobilityScript,
     dst: resolve(pagesSingabldrRoot, "script-mobility-pwa.v1.json"),
   },
   {
     label: "shell mobility script",
-    src: resolve(repoRoot, "script-mobility-pwa.v1.json"),
+    src: jsonPaths.mobilityScript,
     dst: resolve(pagesShellRoot, "script-mobility-pwa.v1.json"),
   },
   {
@@ -277,6 +279,26 @@ const requiredCopies = [
     label: "service worker (shell)",
     src: resolve(localShellRoot, "sw.js"),
     dst: resolve(pagesShellRoot, "sw.js"),
+  },
+  {
+    label: "shell prompts",
+    src: jsonPaths.flowinfishPrompts,
+    dst: resolve(pagesShellRoot, "flowinfish.prompts.json"),
+  },
+  {
+    label: "content prompts",
+    src: jsonPaths.flowinfishPrompts,
+    dst: resolve(pagesSingabldrRoot, "flowinfish.prompts.json"),
+  },
+  {
+    label: "shell domains",
+    src: jsonPaths.flowinfishDomains,
+    dst: resolve(pagesShellRoot, "flowinfish.domains.json"),
+  },
+  {
+    label: "content domains",
+    src: jsonPaths.flowinfishDomains,
+    dst: resolve(pagesSingabldrRoot, "flowinfish.domains.json"),
   },
   {
     label: "shell app bundle",

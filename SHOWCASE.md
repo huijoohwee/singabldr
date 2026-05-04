@@ -13,11 +13,12 @@ We wanted a web-based board game that feels alive. We chose a **"bouncy voxel"**
 
 ### Data as the Foundation
 Instead of manually placing properties, we structured our board data using **JSON configurations**. 
-- We created a `boards/` directory containing maps like `singabldr.json` and `tokyopoly.json`.
+- We created a canonical `data/boards/` directory containing source board JSON such as `singabldr.json`, which later publishes under stable runtime filenames.
 - We defined each property with standard Monopoly attributes (`id`, `name`, `price`, `group`) but attached real-world **longitude and latitude** coordinates.
 - We included map boundaries (`polygons`) to dynamically generate the island shapes.
 
 **Best Practice:** *Separate your data from your logic.* By driving the 3D generation via a simple JSON file, you can tweak prices, add new properties, or swap entire cities (like Tokyo) without touching a single line of Three.js rendering code.
+See `data/README.md#canonical-vs-runtime` for the canonical-source versus published-runtime filename split used in the current repo.
 
 ---
 
@@ -38,7 +39,7 @@ Instead of loading massive 3D models, we generated the entire island procedurall
 **Best Practice:** *Use `InstancedMesh` for performance.* Rendering thousands of individual voxel boxes would crash the browser. Instancing allows us to draw thousands of blocks in a single draw call.
 
 ### 3. Dynamic Property Generation
-We loaded the selected board JSON (e.g., `singabldr.json`) using `fetch()`. For every property:
+We loaded the published board JSON at runtime (for example, `boards/singabldr.board.v2.json`, generated from canonical source `data/boards/singabldr.json`) using `fetch()`. For every property:
 - We converted its lat/lon into 3D world coordinates.
 - We procedurally generated "buildings" using simple stacked box geometries.
 - We color-coded the roofs based on the Monopoly property group (e.g., Brown, Light Blue, Station).

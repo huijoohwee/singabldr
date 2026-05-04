@@ -14,7 +14,7 @@ import type { TokensByGraphLayerRow, StatsCommunity, TokensForSelectedNode, Toke
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { buildScopedGraphSemanticKey } from '@/lib/graph/semanticKey'
 import { getCachedGraphLookup } from '@/lib/graph/lookupCache'
-import { hashScopedStringArraySignature, normalizeStringArrayForSignature } from '@/lib/hash/signature'
+import { useStableStringArray } from '@/lib/hash/useStableStringArray'
 
 type UseStatsDerivedDataProps = {
   effectiveGraph: GraphData | null
@@ -39,14 +39,9 @@ export function useStatsDerivedData({
   const selectedNodeId = useGraphStore(s => s.selectedNodeId)
   const selectedEdgeId = useGraphStore(s => s.selectedEdgeId)
   const selectedNodeIds = useGraphStore(s => s.selectedNodeIds || [])
-  const selectedNodeIdsSignature = React.useMemo(
-    () => hashScopedStringArraySignature('stats:selected-node-ids', selectedNodeIds),
-    [selectedNodeIds],
-  )
-  const selectedNodeIdsSnapshot = React.useMemo(
-    () => normalizeStringArrayForSignature(selectedNodeIds),
-    [selectedNodeIdsSignature],
-  )
+  const selectedNodeIdsState = useStableStringArray('stats:selected-node-ids', selectedNodeIds)
+  const selectedNodeIdsSignature = selectedNodeIdsState.signature
+  const selectedNodeIdsSnapshot = selectedNodeIdsState.value
 
   const maxListItems = effectiveLod === 'low' ? 10 : effectiveLod === 'medium' ? 20 : 50
 

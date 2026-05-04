@@ -6,7 +6,7 @@ import type { GraphData } from '@/lib/graph/types'
 import type { GraphSchema } from '@/lib/graph/schema'
 import type { SelectionSnapshot } from '@/components/BottomPanel/stats/types'
 import { useActiveGraphRenderData } from '@/hooks/useActiveGraphData'
-import { hashScopedStringArraySignature, normalizeStringArrayForSignature } from '@/lib/hash/signature'
+import { useStableStringArray } from '@/lib/hash/useStableStringArray'
 
 const EMPTY_STRING_ARRAY: string[] = []
 
@@ -41,27 +41,35 @@ export function useStatsSelection() {
       selectedEdgeIds,
     }
   }, [pinnedCommunityId, pinnedEdgeId, selectedEdgeId, selectedEdgeIds, selectedNodeId, selectedNodeIds])
+  const selectionInputNodeIdsState = useStableStringArray(
+    'stats:selection-input-node-ids',
+    selectionInputsForStats.selectedNodeIds,
+  )
+  const selectionInputEdgeIdsState = useStableStringArray(
+    'stats:selection-input-edge-ids',
+    selectionInputsForStats.selectedEdgeIds,
+  )
 
   const selectionAnchorIds = useSelectionAnchorIds({
     selectedNodeId: selectionInputsForStats.selectedNodeId,
     selectedEdgeId: selectionInputsForStats.selectedEdgeId,
-    selectedNodeIds: selectionInputsForStats.selectedNodeIds,
-    selectedEdgeIds: selectionInputsForStats.selectedEdgeIds,
+    selectedNodeIds: selectionInputNodeIdsState.value,
+    selectedEdgeIds: selectionInputEdgeIdsState.value,
   })
-  const selectionNodeIdsSignature = React.useMemo(
-    () => hashScopedStringArraySignature('stats:selection-node-ids', selectionAnchorIds.selectionNodeIds),
-    [selectionAnchorIds.selectionNodeIds],
+  const selectionNodeIdsState = useStableStringArray(
+    'stats:selection-node-ids',
+    selectionAnchorIds.selectionNodeIds,
   )
-  const selectionEdgeIdsSignature = React.useMemo(
-    () => hashScopedStringArraySignature('stats:selection-edge-ids', selectionAnchorIds.selectionEdgeIds),
-    [selectionAnchorIds.selectionEdgeIds],
+  const selectionEdgeIdsState = useStableStringArray(
+    'stats:selection-edge-ids',
+    selectionAnchorIds.selectionEdgeIds,
   )
   const selectionAnchorIdsSnapshot = React.useMemo(
     () => ({
-      selectionNodeIds: normalizeStringArrayForSignature(selectionAnchorIds.selectionNodeIds),
-      selectionEdgeIds: normalizeStringArrayForSignature(selectionAnchorIds.selectionEdgeIds),
+      selectionNodeIds: selectionNodeIdsState.value,
+      selectionEdgeIds: selectionEdgeIdsState.value,
     }),
-    [selectionEdgeIdsSignature, selectionNodeIdsSignature],
+    [selectionEdgeIdsState.signature, selectionNodeIdsState.signature],
   )
 
   const selectionMembership = React.useMemo(() => {
