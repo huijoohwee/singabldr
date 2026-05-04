@@ -1,5 +1,5 @@
 import React from 'react'
-import type { GraphData, GraphNode, GraphEdge, SelectionAnchorIds } from '@/lib/graph/types'
+import type { GraphData, GraphNode, GraphEdge } from '@/lib/graph/types'
 import {
   applyGraphDataTableFilters,
   filterRows,
@@ -13,8 +13,10 @@ import {
   type GraphDataTableScope,
 } from '../BottomPanelCuratorModels'
 import { buildSelectionSubgraphForAnchorIds } from '@/lib/graph/file'
-import { normalizeSelectionIds } from '@/components/GraphCanvas/highlight'
+import { useSelectionAnchorIds } from '@/components/GraphCanvas/highlight'
 import type { TraversalSummary } from '@/features/panels/utils/orchestratorTraversal'
+
+const EMPTY_STRING_ARRAY: string[] = []
 
 interface UseBottomPanelCuratorVisibleRowsParams {
   nodes: GraphNode[]
@@ -51,23 +53,21 @@ export function useBottomPanelCuratorVisibleRows({
 }: UseBottomPanelCuratorVisibleRowsParams): UnifiedRow[] {
   const activeSelectedNodeId = graphDataTableViewMode === 'selectionNeighborhood' ? selectedNodeId : null
   const activeSelectedEdgeId = graphDataTableViewMode === 'selectionNeighborhood' ? selectedEdgeId : null
-  const activeSelectedNodeIds = graphDataTableViewMode === 'selectionNeighborhood' ? selectedNodeIds : null
-  const activeSelectedEdgeIds = graphDataTableViewMode === 'selectionNeighborhood' ? selectedEdgeIds : null
+  const activeSelectedNodeIds = graphDataTableViewMode === 'selectionNeighborhood' ? selectedNodeIds : EMPTY_STRING_ARRAY
+  const activeSelectedEdgeIds = graphDataTableViewMode === 'selectionNeighborhood' ? selectedEdgeIds : EMPTY_STRING_ARRAY
+  const selectionAnchorIds = useSelectionAnchorIds({
+    selectedNodeId: activeSelectedNodeId,
+    selectedEdgeId: activeSelectedEdgeId,
+    selectedNodeIds: activeSelectedNodeIds,
+    selectedEdgeIds: activeSelectedEdgeIds,
+  })
 
   const selectionNeighborhoodSets = React.useMemo(() => {
     if (graphDataTableViewMode !== 'selectionNeighborhood') return null
-    const selectedNodes = activeSelectedNodeIds || []
-    const selectedEdges = activeSelectedEdgeIds || []
-    if (!activeSelectedNodeId && !activeSelectedEdgeId && selectedNodes.length === 0 && selectedEdges.length === 0) {
+    if (selectionAnchorIds.selectionNodeIds.length === 0 && selectionAnchorIds.selectionEdgeIds.length === 0) {
       return null
     }
     const data: GraphData = { type: 'Graph', nodes, edges }
-    const selectionAnchorIds: SelectionAnchorIds = normalizeSelectionIds({
-      selectedNodeId: activeSelectedNodeId,
-      selectedEdgeId: activeSelectedEdgeId,
-      selectedNodeIds: selectedNodes,
-      selectedEdgeIds: selectedEdges,
-    })
     const selectionSubgraph = buildSelectionSubgraphForAnchorIds(data, selectionAnchorIds)
     if (!selectionSubgraph) return null
     return {
@@ -78,10 +78,7 @@ export function useBottomPanelCuratorVisibleRows({
     graphDataTableViewMode,
     nodes,
     edges,
-    activeSelectedNodeId,
-    activeSelectedEdgeId,
-    activeSelectedNodeIds,
-    activeSelectedEdgeIds,
+    selectionAnchorIds,
   ])
 
   const traversalData = React.useMemo(() => {

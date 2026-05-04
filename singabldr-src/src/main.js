@@ -579,11 +579,36 @@ async function main() {
   let renderScheduled = false;
   let forceContinuous = false;
   let lastInteractionAt = 0;
+  let idleContinuousTimer = null;
+
+  function clearIdleContinuousTimer() {
+    if (idleContinuousTimer == null) return;
+    try {
+      clearTimeout(idleContinuousTimer);
+    } catch {}
+    idleContinuousTimer = null;
+  }
+
+  function scheduleIdleContinuousCheck() {
+    clearIdleContinuousTimer();
+    if (!forceContinuous) return;
+    idleContinuousTimer = setTimeout(() => {
+      idleContinuousTimer = null;
+      if (!forceContinuous) return;
+      const idleMs = nowMs() - lastInteractionAt;
+      if (idleMs > 180) {
+        forceContinuous = false;
+        return;
+      }
+      scheduleIdleContinuousCheck();
+    }, 120);
+  }
 
   function requestRender(mode) {
     if (mode === "continuous") {
       forceContinuous = true;
       lastInteractionAt = nowMs();
+      scheduleIdleContinuousCheck();
     }
     coalesceBySignature("render", String(forceContinuous), () => {
       if (renderScheduled) return;
@@ -593,7 +618,7 @@ async function main() {
         // LOD visibility can change as distance crosses thresholds.
         updateLodVisibility();
         renderer.render(scene, camera);
-        if (forceContinuous) requestRender("continuous");
+        if (forceContinuous) requestRender();
       });
     });
   }
@@ -615,6 +640,7 @@ async function main() {
   let lastProgressFlushAt = 0;
 
   function abortActiveWork() {
+    clearIdleContinuousTimer();
     try {
       activeAbort?.abort?.();
     } catch {}
@@ -758,13 +784,6 @@ async function main() {
     camera.updateProjectionMatrix();
     requestRender();
   });
-
-  // Stop continuous rendering shortly after interactions settle (prevents "stuck continuous" mode).
-  setInterval(() => {
-    if (!forceContinuous) return;
-    const idleMs = nowMs() - lastInteractionAt;
-    if (idleMs > 180) forceContinuous = false;
-  }, 120);
 }
 
 main();

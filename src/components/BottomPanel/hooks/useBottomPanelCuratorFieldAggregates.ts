@@ -1,5 +1,5 @@
 import React from 'react'
-import type { GraphNode, GraphEdge, GraphData, SelectionAnchorIds } from '@/lib/graph/types'
+import type { GraphNode, GraphEdge, GraphData } from '@/lib/graph/types'
 import {
   type GraphDataTableColumnKey,
 } from '@/features/graph-data-table/graphDataTable'
@@ -15,7 +15,9 @@ import {
   type NumericSampleStats,
 } from '../BottomPanelCuratorModels'
 import { buildSelectionSubgraphForAnchorIds } from '@/lib/graph/file'
-import { normalizeSelectionIds } from '@/components/GraphCanvas/highlight'
+import { useSelectionAnchorIds } from '@/components/GraphCanvas/highlight'
+
+const EMPTY_STRING_ARRAY: string[] = []
 
 interface UseBottomPanelCuratorFieldAggregatesParams {
   nodes: GraphNode[]
@@ -72,24 +74,21 @@ export function useBottomPanelCuratorFieldAggregates({
 }: UseBottomPanelCuratorFieldAggregatesParams): BottomPanelCuratorFieldAggregatesResult {
   const activeSelectedNodeId = graphDataTableViewMode === 'selectionNeighborhood' ? selectedNodeId : null
   const activeSelectedEdgeId = graphDataTableViewMode === 'selectionNeighborhood' ? selectedEdgeId : null
-  const activeSelectedNodeIds = graphDataTableViewMode === 'selectionNeighborhood' ? selectedNodeIds : null
-  const activeSelectedEdgeIds = graphDataTableViewMode === 'selectionNeighborhood' ? selectedEdgeIds : null
+  const activeSelectedNodeIds = graphDataTableViewMode === 'selectionNeighborhood' ? selectedNodeIds : EMPTY_STRING_ARRAY
+  const activeSelectedEdgeIds = graphDataTableViewMode === 'selectionNeighborhood' ? selectedEdgeIds : EMPTY_STRING_ARRAY
+  const selectionAnchorIds = useSelectionAnchorIds({
+    selectedNodeId: activeSelectedNodeId,
+    selectedEdgeId: activeSelectedEdgeId,
+    selectedNodeIds: activeSelectedNodeIds,
+    selectedEdgeIds: activeSelectedEdgeIds,
+  })
 
   const { sampleNodes, sampleEdges } = React.useMemo(() => {
     if (
       graphDataTableViewMode === 'selectionNeighborhood' &&
-      (activeSelectedNodeId ||
-        activeSelectedEdgeId ||
-        (activeSelectedNodeIds && activeSelectedNodeIds.length > 0) ||
-        (activeSelectedEdgeIds && activeSelectedEdgeIds.length > 0))
+      (selectionAnchorIds.selectionNodeIds.length > 0 || selectionAnchorIds.selectionEdgeIds.length > 0)
     ) {
       const data: GraphData = { type: 'Graph', nodes, edges }
-      const selectionAnchorIds: SelectionAnchorIds = normalizeSelectionIds({
-        selectedNodeId: activeSelectedNodeId,
-        selectedEdgeId: activeSelectedEdgeId,
-        selectedNodeIds: activeSelectedNodeIds || [],
-        selectedEdgeIds: activeSelectedEdgeIds || [],
-      })
       const selectionSubgraph = buildSelectionSubgraphForAnchorIds(data, selectionAnchorIds)
       if (selectionSubgraph) {
         return {
@@ -102,7 +101,7 @@ export function useBottomPanelCuratorFieldAggregates({
       sampleNodes: nodes,
       sampleEdges: edges,
     }
-  }, [edges, nodes, activeSelectedNodeId, activeSelectedEdgeId, activeSelectedNodeIds, activeSelectedEdgeIds, graphDataTableViewMode])
+  }, [edges, nodes, graphDataTableViewMode, selectionAnchorIds])
 
   const derivedGraphFields = React.useMemo(() => {
     void graphDataRevision

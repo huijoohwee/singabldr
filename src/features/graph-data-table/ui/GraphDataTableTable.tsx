@@ -16,7 +16,8 @@ import {
   type UnifiedRow,
 } from '@/features/graph-data-table/graphDataTable'
 import type { GraphFieldSettingsResolved } from '@/features/graph-fields/graphFields'
-import { computeNeighborIds, normalizeSelectionIds, type SelectionHighlightParams } from '@/components/GraphCanvas/highlight'
+import { computeNeighborIds, type SelectionHighlightParams } from '@/components/GraphCanvas/highlight'
+import { buildSelectionAnchorIdSets } from '@/lib/selection/anchorIds'
 import { selectionPerfStart, selectionPerfEnd } from '@/lib/selectionPerf'
 import {
   useGraphDataTableWindowing,
@@ -134,16 +135,12 @@ function createSelectionSets(
   selectedNodeIds: string[],
   selectedEdgeIds: string[],
 ) {
-  const { selectionNodeIds, selectionEdgeIds } = normalizeSelectionIds({
+  return buildSelectionAnchorIdSets({
     selectedNodeId,
     selectedEdgeId,
     selectedNodeIds,
     selectedEdgeIds,
   })
-  return {
-    selectedNodeIdSet: new Set<string>(selectionNodeIds.map(String)),
-    selectedEdgeIdSet: new Set<string>(selectionEdgeIds.map(String)),
-  }
 }
 
 export const GraphDataTable = React.memo(function GraphDataTable({

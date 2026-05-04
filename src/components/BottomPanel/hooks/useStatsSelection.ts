@@ -1,12 +1,13 @@
 import React from 'react'
 import { useGraphStore } from '@/hooks/useGraphStore'
-import { normalizeSelectionIds } from '@/components/GraphCanvas/highlight'
+import { useSelectionAnchorIds } from '@/components/GraphCanvas/highlight'
 import { buildSelectionSubgraphForAnchorIds } from '@/lib/graph/file'
 import type { GraphData } from '@/lib/graph/types'
 import type { GraphSchema } from '@/lib/graph/schema'
 import type { SelectionSnapshot } from '@/components/BottomPanel/stats/types'
 import { useActiveGraphRenderData } from '@/hooks/useActiveGraphData'
-import { hashScopedStringArraySignature, normalizeStringArrayForSignature } from '@/lib/hash/signature'
+
+const EMPTY_STRING_ARRAY: string[] = []
 
 export function useStatsSelection() {
   const data = useGraphStore(s => s.graphData)
@@ -14,24 +15,8 @@ export function useStatsSelection() {
   const zoomK = useGraphStore(s => s.zoomState?.k ?? 1)
   const selectedNodeId = useGraphStore(s => s.selectedNodeId)
   const selectedEdgeId = useGraphStore(s => s.selectedEdgeId)
-  const selectedNodeIds = useGraphStore(s => s.selectedNodeIds || [])
-  const selectedEdgeIds = useGraphStore(s => s.selectedEdgeIds || [])
-  const selectedNodeIdsSignature = React.useMemo(
-    () => hashScopedStringArraySignature('stats-selection:selected-node-ids', selectedNodeIds),
-    [selectedNodeIds],
-  )
-  const selectedEdgeIdsSignature = React.useMemo(
-    () => hashScopedStringArraySignature('stats-selection:selected-edge-ids', selectedEdgeIds),
-    [selectedEdgeIds],
-  )
-  const selectedNodeIdsSnapshot = React.useMemo(
-    () => normalizeStringArrayForSignature(selectedNodeIds),
-    [selectedNodeIdsSignature],
-  )
-  const selectedEdgeIdsSnapshot = React.useMemo(
-    () => normalizeStringArrayForSignature(selectedEdgeIds),
-    [selectedEdgeIdsSignature],
-  )
+  const selectedNodeIds = useGraphStore(s => s.selectedNodeIds ?? EMPTY_STRING_ARRAY)
+  const selectedEdgeIds = useGraphStore(s => s.selectedEdgeIds ?? EMPTY_STRING_ARRAY)
   const derivedGraph = useActiveGraphRenderData()
 
   const edgeSelectionSnapshotRef = React.useRef<SelectionSnapshot | null>(null)
@@ -51,34 +36,26 @@ export function useStatsSelection() {
     return {
       selectedNodeId,
       selectedEdgeId,
-      selectedNodeIds: selectedNodeIdsSnapshot,
-      selectedEdgeIds: selectedEdgeIdsSnapshot,
+      selectedNodeIds,
+      selectedEdgeIds,
     }
-  }, [
-    pinnedCommunityId,
-    pinnedEdgeId,
-    selectedEdgeId,
-    selectedEdgeIdsSignature,
-    selectedEdgeIdsSnapshot,
-    selectedNodeId,
-    selectedNodeIdsSignature,
-    selectedNodeIdsSnapshot,
-  ])
+  }, [pinnedCommunityId, pinnedEdgeId, selectedEdgeId, selectedEdgeIds, selectedNodeId, selectedNodeIds])
+
+  const selectionAnchorIds = useSelectionAnchorIds({
+    selectedNodeId: selectionInputsForStats.selectedNodeId,
+    selectedEdgeId: selectionInputsForStats.selectedEdgeId,
+    selectedNodeIds: selectionInputsForStats.selectedNodeIds,
+    selectedEdgeIds: selectionInputsForStats.selectedEdgeIds,
+  })
 
   const selectionSubgraph = React.useMemo<GraphData | null>(() => {
     const graph = derivedGraph as GraphData | null
     if (!graph) return null
-    const selectionAnchorIds = normalizeSelectionIds({
-      selectedNodeId: selectionInputsForStats.selectedNodeId,
-      selectedEdgeId: selectionInputsForStats.selectedEdgeId,
-      selectedNodeIds: selectionInputsForStats.selectedNodeIds,
-      selectedEdgeIds: selectionInputsForStats.selectedEdgeIds,
-    })
     if (selectionAnchorIds.selectionNodeIds.length === 0 && selectionAnchorIds.selectionEdgeIds.length === 0) {
       return null
     }
     return buildSelectionSubgraphForAnchorIds(graph, selectionAnchorIds)
-  }, [derivedGraph, selectionInputsForStats])
+  }, [derivedGraph, selectionAnchorIds])
 
   const hasSelectionSubgraph = !!(
     selectionSubgraph &&
@@ -171,9 +148,9 @@ export function useStatsSelection() {
     restoreSelectionSnapshot,
     selectNodeIds,
     selectEdgeIds,
-    selectedNodeIds: selectedNodeIdsSnapshot,
-    selectedEdgeIds: selectedEdgeIdsSnapshot,
-    selectedNodeIdSet: React.useMemo(() => new Set(selectedNodeIdsSnapshot), [selectedNodeIdsSignature, selectedNodeIdsSnapshot]),
-    selectedEdgeIdSet: React.useMemo(() => new Set(selectedEdgeIdsSnapshot), [selectedEdgeIdsSignature, selectedEdgeIdsSnapshot]),
+    selectedNodeIds: selectionAnchorIds.selectionNodeIds,
+    selectedEdgeIds: selectionAnchorIds.selectionEdgeIds,
+    selectedNodeIdSet: React.useMemo(() => new Set(selectionAnchorIds.selectionNodeIds), [selectionAnchorIds]),
+    selectedEdgeIdSet: React.useMemo(() => new Set(selectionAnchorIds.selectionEdgeIds), [selectionAnchorIds]),
   }
 }
