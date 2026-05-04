@@ -207,6 +207,7 @@ function selectBoardDerived(board) {
     features,
     polygonTester: makePolygonTester(polygons),
     buildGridCache: new Map(),
+    landMaskCache: new Map(),
     poiWorldPositionsCache: new Map(),
   };
   safe(() => {
@@ -252,6 +253,38 @@ function selectBuildGrid(derived, voxelSize) {
     zByRow,
   };
   derived.buildGridCache.set(key, next);
+  return next;
+}
+
+function selectLandMask(derived, voxelSize) {
+  const key = buildSelectorCacheKey(derived.grid.width, derived.grid.height, voxelSize);
+  const cached = derived.landMaskCache.get(key);
+  if (cached) return cached;
+
+  const grid = selectBuildGrid(derived, voxelSize);
+  const mask = new Uint8Array(grid.max);
+  const visibleIndices = [];
+  const isLand = derived.polygonTester;
+  let offset = 0;
+
+  for (let iy = 0; iy < grid.rows; iy++) {
+    const lat = grid.latByRow[iy];
+    for (let ix = 0; ix < grid.cols; ix++) {
+      const lon = grid.lonByCol[ix];
+      if (isLand(lon, lat)) {
+        mask[offset] = 1;
+        visibleIndices.push(offset);
+      }
+      offset += 1;
+    }
+  }
+
+  const next = {
+    mask,
+    visibleIndices,
+    visibleCount: visibleIndices.length,
+  };
+  derived.landMaskCache.set(key, next);
   return next;
 }
 
@@ -420,10 +453,9 @@ async function buildLandInstancedMesh({
 }) {
   const grid = selectBuildGrid(boardDerived, voxelSize);
   const cols = grid.cols;
-  const rows = grid.rows;
   const max = grid.max;
   const proj = grid.proj;
-  const isLand = boardDerived.polygonTester;
+  const landMask = selectLandMask(boardDerived, voxelSize);
 
   const geometry = new THREE.BoxGeometry(voxelSize, voxelSize * 1.6, voxelSize);
   const material = createLandMaterial();
@@ -451,41 +483,21 @@ async function buildLandInstancedMesh({
   const started = nowMs();
 
   try {
-    for (let iy = 0; iy < rows; iy++) {
-      let sliceStart = nowMs();
-      for (let ix = 0; ix < cols; ix++) {
-        if (signal?.aborted) throw new Error("aborted");
+    let sliceStart = nowMs();
+    for (let index = 0; index < max; index++) {
+      if (signal?.aborted) throw new Error("aborted");
 
-        const lon = grid.lonByCol[ix];
-        const lat = grid.latByRow[iy];
-        if (!isLand(lon, lat)) {
-          processed++;
-          continue;
-        }
-
+      if (landMask.mask[index] === 1) {
+        const ix = index % cols;
+        const iy = Math.floor(index / cols);
         const x = grid.xByCol[ix];
         const z = grid.zByRow[iy];
         dummy.position.set(x, voxelSize * 0.5, z);
         dummy.updateMatrix();
         mesh.setMatrixAt(count, dummy.matrix);
         count++;
-        processed++;
-
-        // time-slice within the row too (helps on large grids)
-        if (nowMs() - sliceStart > MS_PER_SLICE_BUDGET) {
-          mesh.count = count;
-          mesh.instanceMatrix.needsUpdate = true;
-          onProgress?.({
-            phase: name,
-            processed,
-            total: max,
-            visible: count,
-            elapsedMs: Math.round(nowMs() - started),
-          });
-          await new Promise((r) => requestAnimationFrame(r));
-          sliceStart = nowMs();
-        }
       }
+      processed++;
 
       if (nowMs() - sliceStart > MS_PER_SLICE_BUDGET) {
         mesh.count = count;
@@ -498,6 +510,7 @@ async function buildLandInstancedMesh({
           elapsedMs: Math.round(nowMs() - started),
         });
         await new Promise((r) => requestAnimationFrame(r));
+        sliceStart = nowMs();
       }
     }
 
