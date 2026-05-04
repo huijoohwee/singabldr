@@ -1,0 +1,32 @@
+## Dependencies / build outputs
+node_modules/
+.pnpm-store/
+.pnp.*
+.yarn/
+dist/
+build/
+coverage/
+.next/
+.vite/
+.cache/
+
+## Logs / temp
+*.log
+logs/
+temp/
+
+## TypeScript incremental / tooling
+*.tsbuildinfo
+
+## Python virtualenvs / caches (vendored deer-flow backend)
+.venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+**/.pytest_cache/
+.mypy_cache/
+**/.mypy_cache/
+.ruff_cache/
+**/.ruff_cache/
+

@@ -1,0 +1,9 @@
+/ /singabldr.html 200
+/singabldr /singabldr.html 200
+/singabldr/ /singabldr.html 200
+/singabldr.json /boards/singabldr.json 200
+/singabldr/singabldr.json /boards/singabldr.json 200
+/tokyopoly.json /boards/tokyopoly.json 200
+/singabldr/tokyopoly.json /boards/tokyopoly.json 200
+/boards/* /boards/:splat 200
+/singabldr/boards/* /boards/:splat 200

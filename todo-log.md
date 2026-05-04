@@ -1,0 +1,37 @@
+# Todo Log (canonical; one-row-one-directive; ≤50 words/row)
+
+- 2026-05-04: Keep `singabldr` as Dev SSOT, sync only generated `content/singabldr` and `singabldr` surfaces into `huijoohwee`, publish only `airvio.co/singabldr`, and keep the shared topology indexed in `huijoohwee.github.io/docs/documents/hjh-topology-document.md`; forbid local source duplication, publish-repo hand edits, and cross-app route leakage with Knowgrph.
+- 2026-04-09: Remove vendored external stack dirs so `singabldr` remains small SSOT.
+- 2026-04-09: Harden Cloudflare Pages publish with strict CSP (`connect-src 'self'`), same-origin API only, and third-party embed blocking.
+- 2026-04-09: Replace legacy simulation API usage with a local SimEngine stream shim (no network).
+- 2026-04-10: Deploy `huijoohwee/content/singabldr` to Cloudflare Pages (`airvio.co/singabldr`) with strict headers/CSP and safe caching (HTML no-store, assets immutable).
+- 2026-04-10: Make `sync:pages` atomic/validated and `release:pages` refuse empty/mismatched artifacts using stable v2 filenames and redirects.
+- 2026-04-10: Unify fetch wrapper + coalesced scheduler to dedupe churn and reduce parse/stringify and unnecessary rerenders.
+- 2026-04-15: Fix Mobility bubbles zoom coupling, clamp overflow, and make `📍/➕/✖` functional with robust hit-testing.
+- 2026-04-15: Make global bubble toolbar icons also act as a drag handle (tap still triggers actions) and add a default non-Mobility drag fallback.
+- 2026-04-15: `➕` now spawns a child “draft” bubble with a visible edge; the draft bubble mirrors `superagent-input` text and clears on send.
+- 2026-04-15: Move Mobility-specific drag flags to the Mobility adapter hooks and remove Mobility globals (script-scoped coalescer; global UI stays mobility-agnostic).
+- 2026-04-15: Make Mobility runtime listeners strictly attach/detach on preset activation (cleanup observers/intervals/listeners; remove early hit-test install) to avoid global churn/stale side effects.
+- 2026-04-15: Add shared `__SINGABLDR_PERSIST.lsSet` (signature-dedupe + coalesced scheduler keys) and migrate Mobility + FlowinFish persistence writes to suppress redundant localStorage churn under rapid switching.
+- 2026-04-15: Add Settings “UI style” selector (`singabldr.ui.style`: `blend|atlas|arcade|glass`) applied via `<body data-sb-ui-style>` and `overrides.css` tokens for Singapore civic/atlas + playful/arcade + minimalist/glass vibe.
+- 2026-04-15: Upgrade `atlas`/`blend` theme tokens with MRT line color system, URA/masterplan grid, and Marina Bay glass skyline tint; route HUD accent bar via `--sb-accent-bar` (token-first, no bundle churn).
+- 2026-04-15: Tighten `singabldr.json` `scene.bounds` around Singapore to increase effective plottable area/granularity without increasing grid size (reduces “Singapore is too tiny” compression).
+- 2026-04-15: Widen Singapore playable extent by expanding `scene.bounds` to include outlying islands/waters while keeping grid constant (trade some granularity for coverage).
+- 2026-04-15: Add bounds preset tokens (`scene.boundsPresets.wide/core` + `scene.boundsPresetDefault`) so “Core SG” can be selected without rewriting canonical wide bounds.
+- 2026-04-15: Add SSOT MRT palette tokens (`palette.mrtLines`) to `singabldr.assets.json` and `singabldr.json`, and add `transportation.mrt.lines` metadata in `singabldr.elements.json` for explicit MRT system cues.
+- 2026-04-15: Add UI style config tokens into `singabldr.assets.json`/`singabldr.json` (`ui.storageKeys.uiStyle`, `ui.style.*`) so civic/atlas + arcade + glass behavior is tokenized and reusable.
+- 2026-04-15: Make boot runtime consume `singabldr.assets` UI tokens by fetching `boards/singabldr.assets.v2.json` and applying CSS vars (focus/grid/skyline) + MRT legend ordering (cached, same-origin, low-churn).
+- 2026-04-15: Extend runtime token consumption to generate MRT gradients for chips/CTAs/accent bar via `ui.style.mrtUiGradientOrder` + `cta*GradientOrder` and `palette.mrtLines` (CSS variables; no bundle churn).
+- 2026-04-15: Make URA/masterplan grid colors/opacities runtime-driven from `atlas.grid` tokens and apply via CSS vars (`--sb-atlas-grid-*`), with blend deriving a softer grid alpha.
+- 2026-04-15: Make URA/masterplan grid spacing runtime-driven from `atlas.grid.spacingVoxels` + `atlas.grid.majorEvery` and apply via CSS vars (`--sb-atlas-grid-{minor,major}-px`, `--sb-blend-grid-minor-px`) with stable voxel→px mapping.
+- 2026-04-15: Boost Singapore civic/atlas visibility by increasing atlas grid opacities and skyline tint alphas via JSON tokens, and bump `index.html` cache-busting versions for overrides/boot to avoid SW/CDN masking changes.
+- 2026-04-15: Make MRT system “pop” more by increasing atlas chip MRT-gradient alpha token and allowing higher chip alpha clamp in runtime; bump cache-busting versions to ensure visibility.
+- 2026-04-15: Bring PWA `sw.js` under SSOT and sync it in `sync:pages`/`release:pages`; bump `boot-pwa.js` SW registration version and ensure SW never ignores search params (fixes “non-apparent” updates masked by stale SW caches).
+- 2026-04-15: Make Singapore MRT “pop” more by expanding MRT gradient stop orders (mrtUiGradientOrder + CTA gradients), tokenizing Marina Bay skyline tint colors (rgb) and applying them at runtime; bump cache-busting versions and SW cache version.
+- 2026-04-15: Make `sync:pages` + `release:pages` locate the Pages publish repo via `SINGABLDR_PAGES_*` env overrides and upward directory search (avoid hardcoded absolute paths; support varied checkout layouts).
+- 2026-04-15: Enforce Dev(SSOT)→Prod pipeline and forbid publish-repo hand-edits via release-time guards and CODEOWNERS boundary.
+- 2026-04-15: Refactor workspace table preferences store to notify subscribers via one shared runtime+persistence coalesced scheduler flush (prevents per-subscriber scheduling fan-out and reduces rerender churn under rapid switching).
+- 2026-04-15: Add WeakMap preview stringify caching for graph table rows and stabilize cell editor URIs to avoid repeated parse/stringify and editor remount churn during table filtering/scrolling.
+- 2026-04-15: Update SSOT tokens for MRT line colors (NS/EW/NE/CC/DT/TE + CR/JE) and add `atlas@1` URA-style grid + Marina Bay glass skyline tint tokens in `scene.json`, `singabldr.assets.json`, and `singabldr.json`.
+- 2026-04-15: Add POI realism pass: extend `singabldr.elements.json` POIs with `label/ui/visual` tokens, generate semi-realistic thumbnail images (`assets/poi/*.jpg`), inject into `#ui` via `boot-bubbles-ui.js`, and copy to publish repo via `sync:pages` + release allowlist.
+- 2026-04-15: Wire POI `visual` tokens into in-world renderer by generating a stable `assets/app.rebundled.js` from the hashed app bundle during `sync:pages`, injecting an idempotent POI landmark overlay patch keyed by `boards/singabldr.board.v2.json` geo coordinates.

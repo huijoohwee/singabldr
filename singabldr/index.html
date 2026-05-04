@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Singabldr is a mobile-first geospatial voxel board game for Singapore, playable as an installable PWA." />
+    <meta name="theme-color" content="#0a84ff" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Singabldr" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>Singabldr</title>
+    <!--
+      Base URL:
+      - Local dev (served at /): keep relative so ./assets works.
+      - Production (served at /singabldr/): boot.js enforces trailing slash so relative URLs resolve correctly.
+    -->
+    <base href="./" />
+
+    <!-- CSP-safe boot (no inline scripts / inline event handlers) -->
+    <!-- Prevent "visual mutation": pre-apply UI style + CSS vars before defer boots run -->
+    <script src="./assets/boot-ui-preload.js?v=20260416-5"></script>
+    <script src="./assets/boot.js?v=20260416-84" defer></script>
+    <script src="./assets/boot-perf-ui.js?v=20260409-2" defer></script>
+    <script src="./assets/boot-history.js?v=20260409-1" defer></script>
+    <script src="./assets/boot-pwa.js?v=20260416-2" defer></script>
+    <script src="./assets/boot-widget-mode.js?v=20260504-1" defer></script>
+    <script src="./assets/boot-script.js?v=20260409-2" defer></script>
+    <script src="./assets/boot-flowinfish-chat-guard.js?v=20260416-1" defer></script>
+    <script src="./assets/boot-mobility-preset.js?v=20260416-1" defer></script>
+    <script src="./assets/boot-sim-engine.js?v=20260409-15" defer></script>
+
+    <!-- Preload critical assets (improves first interaction on mobile networks) -->
+    <link rel="preload" href="./assets/styles-c7d1dd9b.css" as="style" />
+    <link rel="modulepreload" href="./assets/app.rebundled.js?v=20260416-108" />
+
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./favicon.ico" sizes="any" />
+    <link rel="stylesheet" href="./assets/styles-c7d1dd9b.css" />
+    <link rel="stylesheet" href="./assets/overrides.css?v=20260416-5" />
+  </head>
+  <body>
+<div id="chat-bubbles-container" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; z-index: 5;"></div>
+    <div id="login-screen" style="position: absolute; top:0; left:0; width:100%; height:100%; background: #A9E1FF; z-index: 1000; display: none; flex-direction: column; justify-content: center; align-items: center; font-family: 'Fredoka One', cursive;">
+        <h1 style="color: #2d3436; font-size: 48px; text-shadow: 2px 2px 0px #fff; margin-bottom: 10px;">Singabldr</h1>
+        <p style="color: #2d3436; font-size: 20px; margin-top: 0; margin-bottom: 30px;">Multiplayer Geospatial Board Game</p>
+        
+        <div style="background: white; padding: 30px; border-radius: 20px; border: 4px solid #2d3436; box-shadow: 8px 8px 0px rgba(0,0,0,0.1); text-align: center; width: 90%; max-width: 300px; position: relative; box-sizing: border-box;">
+            <button id="login-close-btn" style="position: absolute; top: 10px; right: 10px; background: none; border: none; font-size: 20px; cursor: pointer; color: #636e72;">✖</button>
+            <h3 style="margin-top: 0; color: #2d3436; font-size: 24px;">Login to Play</h3>
+            <input type="text" id="login-name" placeholder="Your Name" style="width: 100%; padding: 12px; margin-bottom: 15px; border: 3px solid #2d3436; border-radius: 12px; font-size: 16px; box-sizing: border-box; font-family: 'Fredoka One', cursive; outline: none;">
+            <input type="text" id="login-phone" placeholder="WhatsApp No (e.g. 6591234567)" style="width: 100%; padding: 12px; margin-bottom: 20px; border: 3px solid #2d3436; border-radius: 12px; font-size: 16px; box-sizing: border-box; font-family: 'Fredoka One', cursive; outline: none;">
+            <button id="login-btn" style="background: #25D366; color: white; border: 3px solid #2d3436; padding: 14px 20px; font-size: 18px; border-radius: 12px; cursor: pointer; font-family: 'Fredoka One', cursive; width: 100%; box-shadow: 0 4px 0 #128C7E; transition: all 0.1s;">Get Magic Link 📲</button>
+            <p id="login-status" style="font-size: 14px; margin-top: 15px; color: #636e72; display: none; font-family: sans-serif; font-weight: bold;">Check your WhatsApp to login!</p>
+        </div>
+    </div>
+
+    <div id="info" style="pointer-events: none;">
+        <h1 id="game-title" style="pointer-events: auto;">Loading...</h1>
+        <p class="subtitle" id="game-subtitle" style="pointer-events: auto;">Loading...</p>
+    </div>
+    
+    <div id="watermark-container" style="position: absolute; top: 20px; right: 20px; z-index: 1000; display: flex; flex-direction: column; align-items: flex-end; gap: 15px; pointer-events: none;">
+        <div style="position: relative; display: flex; flex-direction: column; align-items: flex-end; z-index: 1002; pointer-events: auto;">
+            <div id="watermark" style="cursor: pointer; font-size: 14px; font-weight: 900; color: #ffffff; background: rgba(0, 0, 0, 0.2); padding: 6px 12px; border-radius: 20px; display: flex; align-items: center; gap: 6px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); backdrop-filter: blur(4px);">☀️ airvio - joohwee</div>
+            <div id="watermark-dropdown" style="display: none; position: absolute; top: 100%; right: 0; margin-top: 8px; background: white; border: 3px solid #2d3436; border-radius: 12px; overflow: hidden; box-shadow: 4px 4px 0px rgba(0,0,0,0.1); min-width: 160px; z-index: 103;">
+                <button id="nav-login-btn" style="display: block; width: 100%; padding: 10px 15px; background: none; border: none; text-align: left; font-family: 'Fredoka One', cursive; font-size: 14px; color: #2d3436; cursor: pointer; white-space: nowrap;">WhatsApp Login</button>
+                <button id="nav-settings-btn" style="display: block; width: 100%; padding: 10px 15px; background: none; border: none; text-align: left; font-family: 'Fredoka One', cursive; font-size: 14px; color: #2d3436; cursor: pointer; white-space: nowrap;">Settings</button>
+                <button id="nav-logout-btn" style="display: none; width: 100%; padding: 10px 15px; background: none; border: none; text-align: left; font-family: 'Fredoka One', cursive; font-size: 14px; color: #d63031; cursor: pointer; white-space: nowrap;">Logout</button>
+            </div>
+        </div>
+        
+        <div style="position: relative; z-index: 100; width: 100%; pointer-events: auto;">
+            <div id="quick-play-mode-btn" style="cursor: pointer; font-size: 14px; font-weight: 900; color: #ffffff; background: rgba(0, 0, 0, 0.2); padding: 6px 12px; border-radius: 20px; display: flex; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); backdrop-filter: blur(4px); box-sizing: border-box; text-align: center; white-space: nowrap; width: 100%; pointer-events: auto;">
+                Play with AI 🤖
+            </div>
+        </div>
+    </div>
+    
+    <div id="settings-modal" style="position: absolute; top:0; left:0; width:100%; height:100%; background: rgba(169, 225, 255, 0.8); z-index: 1000; display: none; flex-direction: column; justify-content: center; align-items: center; font-family: 'Fredoka One', cursive;">
+        <div id="settings-panel" style="background: white; border-radius: 20px; border: 4px solid #2d3436; box-shadow: 8px 8px 0px rgba(0,0,0,0.1); text-align: left; width: 90%; max-width: 350px; position: relative; box-sizing: border-box; height: 50vh; overflow-y: auto;">
+            <!-- Header panel (sticky) -->
+            <div id="settings-header-panel" style="position: sticky; top: 0; z-index: 10; background: white; border-bottom: 3px solid #2d3436; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                <h3 style="margin: 0; color: #2d3436; font-size: 24px; line-height: 1; text-align: left;">Settings</h3>
+                <button id="settings-close-btn" style="background: none; border: none; font-size: 20px; cursor: pointer; color: #636e72; line-height: 1; padding: 6px 8px;">✖</button>
+            </div>
+
+            <div id="settings-body" style="padding: 14px;">
+
+            <!-- Collapsible sections (collapsed by default) -->
+            <details data-collapsible="1" style="margin-bottom: 15px; border: 3px solid #2d3436; border-radius: 12px; overflow: hidden;">
+                <summary style="list-style: none; cursor: pointer; padding: 10px 12px; background: #f1f2f6; display: flex; align-items: center; justify-content: space-between; user-select: none;">
+                    <span style="font-size: 16px; color: #2d3436;">UI</span>
+                    <span data-toggle-label style="font-size: 14px; font-family: 'Nunito', sans-serif; font-weight: 900; color: #636e72;">▸</span>
+                </summary>
+                <div style="padding: 12px;">
+
+                    <label for="bubble-style-select" style="font-size: 14px; color: #2d3436; display: block; margin: 6px 0 5px 0; font-family: 'Nunito', sans-serif; font-weight: 900;">Bubble style:</label>
+                    <select id="bubble-style-select" style="width: 100%; padding: 8px; border: 3px solid #2d3436; border-radius: 8px; font-family: 'Nunito', sans-serif; font-weight: bold; font-size: 14px; margin-bottom: 8px;">
+                        <option value="colorful" selected>Colorful bubble (Default)</option>
+                        <option value="simple">Simple bubble</option>
+                        <option value="blank">Blank/white bubble (low-res)</option>
+                    </select>
+
+                    <label for="chain-enabled-select" style="font-size: 14px; color: #2d3436; display: block; margin: 6px 0 5px 0; font-family: 'Nunito', sans-serif; font-weight: 900;">Chain:</label>
+                    <select id="chain-enabled-select" style="width: 100%; padding: 8px; border: 3px solid #2d3436; border-radius: 8px; font-family: 'Nunito', sans-serif; font-weight: bold; font-size: 14px; margin-bottom: 8px;">
+                        <option value="enabled" selected>Enable (Default)</option>
+                        <option value="disabled">Disable</option>
+                    </select>
+
+                    <label for="chain-layout-select" style="font-size: 14px; color: #2d3436; display: block; margin: 6px 0 5px 0; font-family: 'Nunito', sans-serif; font-weight: 900;">Chain layout:</label>
+                    <select id="chain-layout-select" style="width: 100%; padding: 8px; border: 3px solid #2d3436; border-radius: 8px; font-family: 'Nunito', sans-serif; font-weight: bold; font-size: 14px; margin-bottom: 8px;">
+                        <option value="grid-relaxed" selected>Grid-relaxed spread (Default)</option>
+                        <option value="zig-zag">Zig-zag</option>
+                        <option value="arc">Arc</option>
+                    </select>
+
+                    <label for="chain-stack-select" style="font-size: 14px; color: #2d3436; display: block; margin: 6px 0 5px 0; font-family: 'Nunito', sans-serif; font-weight: 900;">Chain stack:</label>
+                    <select id="chain-stack-select" style="width: 100%; padding: 8px; border: 3px solid #2d3436; border-radius: 8px; font-family: 'Nunito', sans-serif; font-weight: bold; font-size: 14px; margin-bottom: 8px;">
+                        <option value="expanded" selected>Expanded (Default)</option>
+                        <option value="collapsed">Collapsed</option>
+                    </select>
+
+                </div>
+            </details>
+
+            <details data-collapsible="1" style="margin-bottom: 15px; border: 3px solid #2d3436; border-radius: 12px; overflow: hidden;">
+                <summary style="list-style: none; cursor: pointer; padding: 10px 12px; background: #f1f2f6; display: flex; align-items: center; justify-content: space-between; user-select: none;">
+                    <span style="font-size: 16px; color: #2d3436;">Chat</span>
+                    <span data-toggle-label style="font-size: 14px; font-family: 'Nunito', sans-serif; font-weight: 900; color: #636e72;">▸</span>
+                </summary>
+                <div style="padding: 12px;">
+
+                    <button id="superagent-open-btn" style="width: 100%; background: #a29bfe; color: white; border: 3px solid #2d3436; padding: 8px; font-size: 14px; border-radius: 8px; cursor: pointer; font-family: 'Fredoka One', cursive; margin-bottom: 8px;">Open FlowinFish panel</button>
+
+                    <label for="superagent-default-open-select" style="font-size: 14px; color: #2d3436; display: block; margin: 6px 0 5px 0; font-family: 'Nunito', sans-serif; font-weight: 900;">FlowinFish panel:</label>
+                    <select id="superagent-default-open-select" style="width: 100%; padding: 8px; border: 3px solid #2d3436; border-radius: 8px; font-family: 'Nunito', sans-serif; font-weight: bold; font-size: 14px; margin-bottom: 8px;">
+                        <option value="closed" selected>Default closed</option>
+                        <option value="open">Default open</option>
+                    </select>
+
+                    <button id="history-open-btn" style="width: 100%; background: #0984e3; color: white; border: 3px solid #2d3436; padding: 8px; font-size: 14px; border-radius: 8px; cursor: pointer; font-family: 'Fredoka One', cursive; margin-bottom: 8px;">History</button>
+
+                    <label for="chain-click-send-select" style="font-size: 14px; color: #2d3436; display: block; margin: 6px 0 5px 0; font-family: 'Nunito', sans-serif; font-weight: 900;">Chain card click:</label>
+                    <select id="chain-click-send-select" style="width: 100%; padding: 8px; border: 3px solid #2d3436; border-radius: 8px; font-family: 'Nunito', sans-serif; font-weight: bold; font-size: 14px; margin-bottom: 8px;">
+                        <option value="send" selected>Auto-send (Default)</option>
+                        <option value="fill">Fill input only</option>
+                    </select>
+
+                    <label for="chain-parse-lists-select" style="font-size: 14px; color: #2d3436; display: block; margin: 6px 0 5px 0; font-family: 'Nunito', sans-serif; font-weight: 900;">Assistant lists:</label>
+                    <select id="chain-parse-lists-select" style="width: 100%; padding: 8px; border: 3px solid #2d3436; border-radius: 8px; font-family: 'Nunito', sans-serif; font-weight: bold; font-size: 14px; margin-bottom: 8px;">
+                        <option value="enabled" selected>Split into chain nodes (Default)</option>
+                        <option value="disabled">Keep as one card</option>
+                    </select>
+
+                </div>
+            </details>
+
+            <details data-collapsible="1" style="margin-bottom: 15px; border: 3px solid #2d3436; border-radius: 12px; overflow: hidden;">
+                <summary style="list-style: none; cursor: pointer; padding: 10px 12px; background: #f1f2f6; display: flex; align-items: center; justify-content: space-between; user-select: none;">
+                    <span style="font-size: 16px; color: #2d3436;">Script</span>
+                    <span data-toggle-label style="font-size: 14px; font-family: 'Nunito', sans-serif; font-weight: 900; color: #636e72;">▸</span>
+                </summary>
+                <div style="padding: 12px;">
+                    <label style="font-size: 14px; color: #2d3436; display: block; margin-bottom: 5px; font-family: 'Nunito', sans-serif; font-weight: 900;">Mode:</label>
+                    <select id="script-select" style="width: 100%; padding: 8px; border: 3px solid #2d3436; border-radius: 8px; font-family: 'Nunito', sans-serif; font-weight: bold; font-size: 14px; margin-bottom: 8px;">
+                        <option value="none">None</option>
+                        <option value="auto" selected>Auto (Default)</option>
+                        <option value="manual">Manual</option>
+                        <option value="local">Local file</option>
+                        <option value="url">URL</option>
+                    </select>
+
+                    <label id="script-preset-label" style="font-size: 14px; color: #2d3436; display: block; margin: 6px 0 5px 0; font-family: 'Nunito', sans-serif; font-weight: 900;">Preset:</label>
+                    <select id="script-preset-select" style="width: 100%; padding: 8px; border: 3px solid #2d3436; border-radius: 8px; font-family: 'Nunito', sans-serif; font-weight: bold; font-size: 14px; margin-bottom: 8px;">
+                        <option value="script-mobility-pwa.v1.json" selected>Mobility</option>
+                        <option value="script-0000.json">AI Agent Boom Demo (script-0000.json)</option>
+                        <option value="script-singabuildr-0000.v2.json">Swarm Loop (script-singabuildr-0000.v2.json)</option>
+                        <option value="script-simengine.json">SimEngine (Live, Procedural)</option>
+                    </select>
+
+                    <input type="file" id="script-file-input" style="display: none;" accept=".json">
+                    <button id="script-local-btn" style="display: none; width: 100%; background: #a29bfe; color: white; border: 3px solid #2d3436; padding: 8px; font-size: 14px; border-radius: 8px; cursor: pointer; font-family: 'Fredoka One', cursive; margin-bottom: 8px;">Upload Local Script</button>
+
+                    <div id="script-url-container" style="display: none; flex-direction: row; gap: 5px; margin-bottom: 8px;">
+                        <input type="text" id="script-url-input" placeholder="https://..." style="flex: 1; padding: 8px; border: 3px solid #2d3436; border-radius: 8px; font-family: 'Nunito', sans-serif; font-size: 14px; outline: none; min-width: 0;">
+                        <button id="script-url-btn" style="background: #00b894; color: white; border: 3px solid #2d3436; padding: 8px 12px; font-size: 14px; border-radius: 8px; cursor: pointer; font-family: 'Fredoka One', cursive;">Load</button>
+                    </div>
+
+                    <p id="script-status" style="font-size: 12px; color: #636e72; font-family: 'Nunito', sans-serif; margin-top: 4px; margin-bottom: 0;">Mobility (PWA Stopover Demo) is available for mobile-first route storytelling.</p>
+                </div>
+            </details>
+
+            <details data-collapsible="1" style="margin-bottom: 15px; border: 3px solid #2d3436; border-radius: 12px; overflow: hidden;">
+                <summary style="list-style: none; cursor: pointer; padding: 10px 12px; background: #f1f2f6; display: flex; align-items: center; justify-content: space-between; user-select: none;">
+                    <span style="font-size: 16px; color: #2d3436;">SimEngine</span>
+                    <span data-toggle-label style="font-size: 14px; font-family: 'Nunito', sans-serif; font-weight: 900; color: #636e72;">▸</span>
+                </summary>
+                <div style="padding: 12px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px;">
+                        <span style="font-size: 12px; color: #2d3436; font-family: 'Nunito', sans-serif; font-weight: 900;">Status:</span>
+                        <span id="simengine-badge" style="display: inline-block; padding: 2px 8px; border-radius: 999px; border: 2px solid #2d3436; font-family: 'Nunito', sans-serif; font-weight: 900; font-size: 11px; letter-spacing: 0.2px; background: #dfe6e9; color: #2d3436; white-space: nowrap;">
+                            IDLE
+                        </span>
+                    </div>
+                    <label style="display: flex; gap: 10px; align-items: center; font-family: 'Nunito', sans-serif; font-weight: 900; font-size: 13px; color: #2d3436; cursor: pointer; margin-bottom: 10px;">
+                        <input type="checkbox" id="simengine-enabled" style="transform: scale(1.15);">
+                        Enable SimEngine (procedural)
+                    </label>
+
+                    <label style="font-size: 14px; color: #2d3436; display: block; margin-bottom: 5px; font-family: 'Nunito', sans-serif; font-weight: 900;">Tick seconds (3–60):</label>
+                    <input type="number" id="simengine-tick-seconds" value="8" min="3" max="60" style="width: 100%; padding: 8px; border: 3px solid #2d3436; border-radius: 8px; font-family: 'Nunito', sans-serif; font-weight: bold; font-size: 14px; box-sizing: border-box; outline: none; margin-bottom: 10px;">
+
+                    <label style="display: flex; gap: 10px; align-items: center; font-family: 'Nunito', sans-serif; font-weight: 900; font-size: 13px; color: #2d3436; cursor: pointer; margin-bottom: 10px;">
+                        <input type="checkbox" id="simengine-use-server" style="transform: scale(1.15);">
+                        Use server events (optional)
+                    </label>
+
+                    <label style="font-size: 14px; color: #2d3436; display: block; margin-bottom: 5px; font-family: 'Nunito', sans-serif; font-weight: 900;">Simulation ID:</label>
+                    <input type="text" id="simengine-simulation-id" placeholder="sim_xxxxxxxx" style="width: 100%; padding: 8px; border: 3px solid #2d3436; border-radius: 8px; font-family: 'Nunito', sans-serif; font-weight: bold; font-size: 14px; box-sizing: border-box; outline: none; margin-bottom: 10px;">
+
+                    <div style="display: flex; gap: 10px;">
+                        <button id="simengine-start-btn" style="flex: 1; background: #00b894; color: white; border: 3px solid #2d3436; padding: 8px; font-size: 13px; border-radius: 10px; cursor: pointer; font-family: 'Fredoka One', cursive;">Start</button>
+                        <button id="simengine-stop-btn" style="flex: 1; background: #d63031; color: white; border: 3px solid #2d3436; padding: 8px; font-size: 13px; border-radius: 10px; cursor: pointer; font-family: 'Fredoka One', cursive;">Stop</button>
+                    </div>
+                    <button id="simengine-reset-btn" style="width: 100%; background: #636e72; color: white; border: 3px solid #2d3436; padding: 8px; font-size: 13px; border-radius: 10px; cursor: pointer; font-family: 'Fredoka One', cursive; margin-top: 10px;">Reset Sim State</button>
+
+                    <p id="simengine-status" style="font-size: 12px; color: #636e72; font-family: 'Nunito', sans-serif; margin-top: 8px; margin-bottom: 0;">
+                        SimEngine is idle.
+                    </p>
+                </div>
+            </details>
+
+            <details data-collapsible="1" style="margin-bottom: 15px; border: 3px solid #2d3436; border-radius: 12px; overflow: hidden;">
+                <summary style="list-style: none; cursor: pointer; padding: 10px 12px; background: #f1f2f6; display: flex; align-items: center; justify-content: space-between; user-select: none;">
+                    <span style="font-size: 16px; color: #2d3436;">Interaction Mode</span>
+                    <span data-toggle-label style="font-size: 14px; font-family: 'Nunito', sans-serif; font-weight: 900; color: #636e72;">▸</span>
+                </summary>
+                <div style="padding: 12px;">
+                    <label style="font-size: 14px; color: #2d3436; display: block; margin-bottom: 5px; font-family: 'Nunito', sans-serif; font-weight: 900;">Mode:</label>
+                    <select id="interaction-mode-select" style="width: 100%; padding: 8px; border: 3px solid #2d3436; border-radius: 8px; font-family: 'Nunito', sans-serif; font-weight: bold; font-size: 14px;">
+                        <option value="command">Command mode (Default)</option>
+                        <option value="chat">Chat mode</option>
+                    </select>
+                    <p style="font-size: 12px; color: #636e72; font-family: 'Nunito', sans-serif; margin-top: 6px; margin-bottom: 0;">
+                        Command mode tries to control the game; Chat mode answers questions directly.
+                    </p>
+                </div>
+            </details>
+
+            <details data-collapsible="1" style="margin-bottom: 15px; border: 3px solid #2d3436; border-radius: 12px; overflow: hidden;">
+                <summary style="list-style: none; cursor: pointer; padding: 10px 12px; background: #f1f2f6; display: flex; align-items: center; justify-content: space-between; user-select: none;">
+                    <span style="font-size: 16px; color: #2d3436;">AI Model</span>
+                    <span data-toggle-label style="font-size: 14px; font-family: 'Nunito', sans-serif; font-weight: 900; color: #636e72;">▸</span>
+                </summary>
+                <div style="padding: 12px;">
+                    <label for="llm-model-select" style="font-size: 14px; color: #2d3436; display: block; margin-bottom: 5px; font-family: 'Nunito', sans-serif; font-weight: 900;">Provider:</label>
+                    <select id="llm-model-select" style="width: 100%; padding: 8px; border: 3px solid #2d3436; border-radius: 8px; font-family: 'Nunito', sans-serif; font-weight: bold; font-size: 14px; margin-bottom: 8px;">
+                        <option value="none">None</option>
+                        <option value="byteplus_seed_2_lite">Dola-Seed-2.0-lite (BytePlus Ark)</option>
+                        <option value="zenmux_agnes_1_5_pro">Agnes-1.5-Pro (ZenMux)</option>
+                        <option value="openai_gpt_5_4_nano" selected>GPT-5.4 nano (OpenAI)</option>
+                        <option value="openai_gpt_4o_mini_tts">GPT-4o mini TTS (OpenAI)</option>
+                        <option value="openai_gpt_realtime_mini">gpt-realtime-mini (OpenAI)</option>
+                    </select>
+
+                    <label for="llm-key-mode-select" style="font-size: 14px; color: #2d3436; display: block; margin: 6px 0 5px 0; font-family: 'Nunito', sans-serif; font-weight: 900;">Key Mode:</label>
+                    <select id="llm-key-mode-select" style="width: 100%; padding: 8px; border: 3px solid #2d3436; border-radius: 8px; font-family: 'Nunito', sans-serif; font-weight: bold; font-size: 14px; margin-bottom: 8px;">
+                        <option value="server" selected>Server-managed Key</option>
+                        <option value="byok">BYOK</option>
+                    </select>
+
+                    <div id="llm-byok-section" style="display: none;">
+                        <label for="llm-api-key-input" style="font-size: 14px; color: #2d3436; display: block; margin: 6px 0 5px 0; font-family: 'Nunito', sans-serif; font-weight: 900;">API Key (stored on this device):</label>
+                        <input type="password" id="llm-api-key-input" placeholder="Paste your API key…" autocomplete="off" autocapitalize="off" spellcheck="false" style="width: 100%; padding: 8px; border: 3px solid #2d3436; border-radius: 8px; font-family: 'Nunito', sans-serif; font-weight: bold; font-size: 14px; box-sizing: border-box; outline: none; margin-bottom: 8px;">
+
+                        <div style="display: flex; gap: 10px; align-items: center; justify-content: space-between;">
+                            <label style="display: flex; gap: 8px; align-items: center; font-family: 'Nunito', sans-serif; font-weight: 900; font-size: 12px; color: #2d3436; cursor: pointer;">
+                                <input type="checkbox" id="llm-remember-key" style="transform: scale(1.1);">
+                                Remember key (localStorage)
+                            </label>
+                            <button id="llm-clear-key-btn" style="background: #d63031; color: white; border: 3px solid #2d3436; padding: 6px 10px; font-size: 12px; border-radius: 8px; cursor: pointer; font-family: 'Fredoka One', cursive;">Clear</button>
+                        </div>
+                    </div>
+
+                    <p id="llm-status" style="font-size: 12px; color: #636e72; font-family: 'Nunito', sans-serif; margin-top: 6px; margin-bottom: 0;">
+                        LLM ready: GPT-5.4 nano (OpenAI) (server-managed key).
+                    </p>
+                </div>
+            </details>
+
+            <details data-collapsible="1" style="margin-bottom: 15px; border: 3px solid #2d3436; border-radius: 12px; overflow: hidden;">
+                <summary style="list-style: none; cursor: pointer; padding: 10px 12px; background: #f1f2f6; display: flex; align-items: center; justify-content: space-between; user-select: none;">
+                    <span style="font-size: 16px; color: #2d3436;">Play Mode</span>
+                    <span data-toggle-label style="font-size: 14px; font-family: 'Nunito', sans-serif; font-weight: 900; color: #636e72;">▸</span>
+                </summary>
+                <div style="padding: 12px;">
+                    <label style="font-size: 14px; color: #2d3436; display: block; margin-bottom: 5px; font-family: 'Nunito', sans-serif; font-weight: 900;">Mode:</label>
+                    <select id="play-mode-select" style="width: 100%; padding: 8px; border: 3px solid #2d3436; border-radius: 8px; font-family: 'Nunito', sans-serif; font-weight: bold; font-size: 14px;">
+                        <option value="ai">Play with AI 🤖 (FlowinFish 🐟)</option>
+                        <option value="human">Play with Human 👫🏻</option>
+                    </select>
+                    <p style="font-size: 12px; color: #636e72; font-family: 'Nunito', sans-serif; margin-top: 6px; margin-bottom: 0;">Switching play mode will reload the game.</p>
+                </div>
+            </details>
+
+            <details data-collapsible="1" style="margin-bottom: 15px; border: 3px solid #2d3436; border-radius: 12px; overflow: hidden;">
+                <summary style="list-style: none; cursor: pointer; padding: 10px 12px; background: #f1f2f6; display: flex; align-items: center; justify-content: space-between; user-select: none;">
+                    <span style="font-size: 16px; color: #2d3436;">App Install & Offline</span>
+                    <span data-toggle-label style="font-size: 14px; font-family: 'Nunito', sans-serif; font-weight: 900; color: #636e72;">▸</span>
+                </summary>
+                <div style="padding: 12px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px;">
+                        <span style="font-size: 13px; color: #2d3436; font-family: 'Nunito', sans-serif; font-weight: 900;">Install App</span>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span id="pwa-install-state" style="display: inline-block; padding: 2px 8px; border-radius: 999px; border: 2px solid #2d3436; font-family: 'Nunito', sans-serif; font-weight: 900; font-size: 11px; letter-spacing: 0.2px; background: #dfe6e9; color: #2d3436; white-space: nowrap;">Not available</span>
+                            <button id="pwa-settings-install-btn" type="button" hidden style="background: #00b894; color: white; border: 3px solid #2d3436; padding: 6px 10px; font-size: 12px; border-radius: 10px; cursor: pointer; font-family: 'Fredoka One', cursive;">Install App</button>
+                        </div>
+                    </div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px;">
+                        <span style="font-size: 13px; color: #2d3436; font-family: 'Nunito', sans-serif; font-weight: 900;">Offline</span>
+                        <span id="pwa-offline-state" style="display: inline-block; padding: 2px 8px; border-radius: 999px; border: 2px solid #2d3436; font-family: 'Nunito', sans-serif; font-weight: 900; font-size: 11px; letter-spacing: 0.2px; background: #dfe6e9; color: #2d3436; white-space: nowrap;">No</span>
+                    </div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                        <span style="font-size: 13px; color: #2d3436; font-family: 'Nunito', sans-serif; font-weight: 900;">Installed</span>
+                        <span id="pwa-installed-state" style="display: inline-block; padding: 2px 8px; border-radius: 999px; border: 2px solid #2d3436; font-family: 'Nunito', sans-serif; font-weight: 900; font-size: 11px; letter-spacing: 0.2px; background: #dfe6e9; color: #2d3436; white-space: nowrap;">No</span>
+                    </div>
+                    <p id="pwa-state-help" style="font-size: 12px; color: #636e72; font-family: 'Nunito', sans-serif; margin-top: 8px; margin-bottom: 0;">Use this section to check install availability, offline status, and whether the app is already installed.</p>
+                </div>
+            </details>
+
+            <details data-collapsible="1" style="margin-bottom: 15px; border: 3px solid #2d3436; border-radius: 12px; overflow: hidden;">
+                <summary style="list-style: none; cursor: pointer; padding: 10px 12px; background: #f1f2f6; display: flex; align-items: center; justify-content: space-between; user-select: none;">
+                    <span style="font-size: 16px; color: #2d3436;">Board / Map</span>
+                    <span data-toggle-label style="font-size: 14px; font-family: 'Nunito', sans-serif; font-weight: 900; color: #636e72;">▸</span>
+                </summary>
+                <div style="padding: 12px;">
+                    <label style="font-size: 14px; color: #2d3436; display: block; margin-bottom: 5px; font-family: 'Nunito', sans-serif; font-weight: 900;">Board:</label>
+                    <select id="board-select" style="width: 100%; padding: 8px; border: 3px solid #2d3436; border-radius: 8px; font-family: 'Nunito', sans-serif; font-weight: bold; font-size: 14px;">
+                        <option value="singabldr.board.v2.json">Singabldr</option>
+                    </select>
+                    <p style="font-size: 12px; color: #636e72; font-family: 'Nunito', sans-serif; margin-top: 6px; margin-bottom: 0;">Switching boards will reload the game.</p>
+                </div>
+            </details>
+
+            <details data-collapsible="1" style="margin-bottom: 15px; border: 3px solid #2d3436; border-radius: 12px; overflow: hidden;">
+                <summary style="list-style: none; cursor: pointer; padding: 10px 12px; background: #f1f2f6; display: flex; align-items: center; justify-content: space-between; user-select: none;">
+                    <span style="font-size: 16px; color: #2d3436;">Theme</span>
+                    <span data-toggle-label style="font-size: 14px; font-family: 'Nunito', sans-serif; font-weight: 900; color: #636e72;">▸</span>
+                </summary>
+                <div style="padding: 12px;">
+                    <select id="theme-select" style="width: 100%; padding: 8px; border: 3px solid #2d3436; border-radius: 8px; font-family: 'Nunito', sans-serif; font-weight: bold; font-size: 14px;"></select>
+                </div>
+            </details>
+
+            <details data-collapsible="1" style="margin-bottom: 15px; border: 3px solid #2d3436; border-radius: 12px; overflow: hidden;">
+                <summary style="list-style: none; cursor: pointer; padding: 10px 12px; background: #f1f2f6; display: flex; align-items: center; justify-content: space-between; user-select: none;">
+                    <span style="font-size: 16px; color: #2d3436;">Weather</span>
+                    <span data-toggle-label style="font-size: 14px; font-family: 'Nunito', sans-serif; font-weight: 900; color: #636e72;">▸</span>
+                </summary>
+                <div style="padding: 12px;">
+                    <select id="weather-select" style="width: 100%; padding: 8px; border: 3px solid #2d3436; border-radius: 8px; font-family: 'Nunito', sans-serif; font-weight: bold; font-size: 14px;"></select>
+                </div>
+            </details>
+
+            <details data-collapsible="1" style="margin-bottom: 15px; border: 3px solid #2d3436; border-radius: 12px; overflow: hidden;">
+                <summary style="list-style: none; cursor: pointer; padding: 10px 12px; background: #f1f2f6; display: flex; align-items: center; justify-content: space-between; user-select: none;">
+                    <span style="font-size: 16px; color: #2d3436;">Auto-Change Interval</span>
+                    <span data-toggle-label style="font-size: 12px; font-family: 'Nunito', sans-serif; font-weight: 900; color: #636e72;">Expand</span>
+                </summary>
+                <div style="padding: 12px;">
+                    <label style="font-size: 14px; color: #2d3436; display: block; margin-bottom: 5px; font-family: 'Nunito', sans-serif; font-weight: 900;">Seconds:</label>
+                    <input type="number" id="auto-change-interval" value="0" min="0" style="width: 100%; padding: 8px; border: 3px solid #2d3436; border-radius: 8px; font-family: 'Nunito', sans-serif; font-weight: bold; font-size: 14px; box-sizing: border-box;">
+                    <p style="font-size: 12px; color: #636e72; font-family: 'Nunito', sans-serif; margin-top: 6px; margin-bottom: 0;">Set to 0 to disable auto-change (recommended for stable backgrounds).</p>
+                </div>
+            </details>
+            </div>
+        </div>
+    </div>
+
+ 
+    <div id="loading">Generating Voxels...</div>
+    <div id="message-box">Message</div>
+
+    <div id="hud">
+        <h3>Players</h3>
+        <div id="players-list"></div>
+    </div>
+
+    <div id="ui">
+        <h2 id="prop-name">Property Name</h2>
+        <p class="detail">Type: <span id="prop-type">Property</span></p>
+        <p class="detail price" id="prop-price">$0</p>
+        <p class="detail" id="prop-owner">Owner: None</p>
+        <p class="detail" id="prop-group">Group: </p>
+        <div id="actions"></div>
+    </div>
+
+    <div id="dice-container">
+        <div id="superagent-container" style="display: none; position: relative; pointer-events: auto; width: 100%;">
+            <div id="superagent-panel" style="display: none; position: absolute; bottom: 100%; right: 0; margin-bottom: 10px; width: 300px; background: white; border: 4px solid #2d3436; border-radius: 16px; box-shadow: 8px 8px 0 rgba(0,0,0,0.1); flex-direction: column; overflow: hidden; font-family: 'Nunito', sans-serif;">
+                <div style="background: #a29bfe; color: white; padding: 10px 15px; font-family: 'Fredoka One', cursive; border-bottom: 3px solid #2d3436; display: flex; justify-content: space-between; align-items: center; text-transform: none;">
+                    <span>FlowinFish 🐟</span>
+                    <button id="superagent-close-btn" style="background:none; border:none; color:white; cursor:pointer; font-size:16px;">✖</button>
+                </div>
+                <div id="superagent-chat" style="height: 250px; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; background: #f1f2f6; text-align: left; text-transform: none;">
+                    <div style="background: white; border: 2px solid #2d3436; padding: 8px 12px; border-radius: 12px; align-self: flex-start; max-width: 85%; font-size: 14px; font-weight: bold; color: #2d3436;">
+                        Hi! I'm your FlowinFish 🐟 Swarm Intelligence Engine agent. Tell me what to do!
+                    </div>
+                </div>
+                <div style="display: flex; border-top: 3px solid #2d3436; background: white;">
+                    <input type="file" id="superagent-file" style="display: none;" accept="text/plain, text/markdown, .csv, .json, .txt, .md, .html, image/*, .png, .jpg, .jpeg, .gif, .webp">
+                    <button id="superagent-upload-btn" style="background: #f1f2f6; color: #2d3436; border: none; border-right: 3px solid #2d3436; padding: 0 10px; cursor: pointer; font-size: 18px;" title="Upload context file">📎</button>
+                    <input type="text" id="superagent-input" placeholder="Instruct agent or paste URL..." style="flex: 1; padding: 10px; border: none; outline: none; font-family: 'Nunito', sans-serif; font-weight: bold; font-size: 14px; text-transform: none;">
+                    <button id="superagent-send" style="background: #a29bfe; color: white; border: none; border-left: 3px solid #2d3436; padding: 0 15px; cursor: pointer; font-weight: bold; font-family: 'Nunito', sans-serif; text-transform: none;">Send</button>
+                </div>
+            </div>
+
+            <div id="history-panel" style="display: none; position: absolute; bottom: 100%; right: 0; margin-bottom: 10px; width: 360px; background: white; border: 4px solid #2d3436; border-radius: 16px; box-shadow: 8px 8px 0 rgba(0,0,0,0.1); flex-direction: column; overflow: hidden; font-family: 'Nunito', sans-serif; text-transform: none;">
+                <div style="background: #0984e3; color: white; padding: 10px 15px; font-family: 'Fredoka One', cursive; border-bottom: 3px solid #2d3436; display: flex; justify-content: space-between; align-items: center;">
+                    <span>History</span>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <button id="history-clear-btn" style="background:none; border:none; color:white; cursor:pointer; font-size:14px; font-family: 'Nunito', sans-serif; font-weight: 900;" title="Clear history">Clear</button>
+                        <button id="history-close-btn" style="background:none; border:none; color:white; cursor:pointer; font-size:16px;" title="Close">✖</button>
+                    </div>
+                </div>
+                <div style="height: 260px; overflow: auto; background: #f1f2f6; padding: 10px;">
+                    <table style="width:100%; border-collapse: collapse; font-size: 12px; text-transform: none;">
+                        <thead>
+                            <tr>
+                                <th style="text-align:left; padding:6px; border-bottom:2px solid #2d3436;">Time</th>
+                                <th style="text-align:left; padding:6px; border-bottom:2px solid #2d3436;">User/AI</th>
+                                <th style="text-align:left; padding:6px; border-bottom:2px solid #2d3436;">Request/Response log</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <button id="superagent-btn" style="background: #a29bfe; color: white; border: 3px solid #2d3436; padding: 15px 20px; font-size: 18px; border-radius: 16px; cursor: pointer; font-weight: 900; box-shadow: 0 6px 0 #2d3436; font-family: 'Fredoka One', cursive; transition: all 0.1s; width: 100%; text-transform: uppercase; letter-spacing: 1px;">FlowinFish 🐟</button>
+        </div>
+        <button id="dice-btn">Roll Dice 🎲</button>
+        <div id="dice-result" style="pointer-events: none;">Red's Turn</div>
+    </div>
+
+    <!-- Active visual bundle kept aligned with the current live production renderer. -->
+    <script type="module" src="./assets/app.rebundled.js?v=20260416-108"></script>
+  </body>
+</html>

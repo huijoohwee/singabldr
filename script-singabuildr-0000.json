@@ -1,0 +1,78 @@
+{
+  "version": "singabldr-script@1",
+  "meta": {
+    "name": "Swarm Intelligence Loop",
+    "durationSeconds": 120,
+    "loop": true,
+    "simulationId": "sim_local",
+    "notes": "Demo: local simulation stream (no external backends required)."
+  },
+  "assets": {
+    "geography": ["terrain", "water"],
+    "scenes": ["day", "twilight", "night"],
+    "pointOfInterests": ["ArtScience Museum", "Marina Barrage"],
+    "transportation": ["mrt", "plane", "heli", "ship"],
+    "nature": ["trees", "clouds", "citizens"],
+    "themes": ["default", "christmas", "deepavali", "cny", "hari_raya", "national_day", "halloween"],
+    "weathers": ["sunshine", "cloudy", "stormy", "haze", "rainy"]
+  },
+  "scenePatch": {
+    "themes": {
+      "national_day": { "color": "#ff4757", "mix": 0.55 }
+    },
+    "weathers": {
+      "haze": { "bg": "#b2bec3", "fogDensity": 0.0042, "dirLight": 0.08, "ambient": 0.45 }
+    }
+  },
+  "steps": [
+    { "timestamp": 0, "action": "log", "message": "Starting Auto (Default) Swarm Intelligence Loop..." },
+    { "timestamp": 1, "action": "react", "message": "Local Sim demo: starting simulation + streaming actions into Swarm UI", "count": 3, "durationMs": 9000 },
+    { "timestamp": 2, "action": "command", "value": "/simengine sim_local parallel" },
+    { "timestamp": 2.6, "action": "swarm", "op": "status", "status": "Local Sim stream: live", "durationMs": 9000 },
+    { "timestamp": 3, "action": "sentiment", "value": "happy", "message": "Swarm Intelligence online. Citizens are energised." },
+    { "timestamp": 6, "action": "setWeather", "value": "stormy" },
+    { "timestamp": 9, "action": "vehicle", "id": "mrt", "op": "stop" },
+    { "timestamp": 12, "action": "vehicle", "id": "mrt", "op": "start" },
+    { "timestamp": 15, "action": "sentiment", "value": "neutral", "message": "Stabilising the swarm. Back to normal cadence." },
+    { "timestamp": 18, "action": "setWeather", "value": "sunshine" },
+    { "timestamp": 21, "action": "vehicle", "id": "mrt", "op": "faster" },
+    { "timestamp": 24, "action": "vehicle", "id": "plane", "op": "stop" },
+    { "timestamp": 27, "action": "vehicle", "id": "plane", "op": "start" },
+    { "timestamp": 30, "action": "vehicle", "id": "heli", "op": "stop" },
+    { "timestamp": 32, "action": "command", "value": "/simengine stop sim_local" },
+    { "timestamp": 33, "action": "vehicle", "id": "heli", "op": "start" },
+    { "timestamp": 36, "action": "vehicle", "id": "ship", "op": "stop" },
+    { "timestamp": 39, "action": "vehicle", "id": "ship", "op": "start" },
+    { "timestamp": 42, "action": "chat", "message": "here comes the sun" },
+    { "timestamp": 45, "action": "setWeather", "value": "sunshine" },
+    { "timestamp": 48, "action": "chat", "message": "AI bots attack!" },
+    { "timestamp": 51, "action": "swarm", "op": "burst", "count": 5, "durationMs": 4500 },
+    { "timestamp": 52, "action": "bubble", "message": "AI bots attack! Run! 🤖", "durationMs": 4500 },
+    { "timestamp": 54, "action": "command", "value": "/simengine stream sim_local reddit" },
+    { "timestamp": 54, "action": "chat", "message": "more airplanes!" },
+    { "timestamp": 57, "action": "vehicle", "id": "plane", "op": "faster" },
+    { "timestamp": 60, "action": "command", "value": "/simengine stop sim_local" },
+    { "timestamp": 60, "action": "chat", "message": "build more high-rise buildings" },
+    { "timestamp": 63, "action": "bubble", "message": "Look at all these new buildings!" },
+    { "timestamp": 66, "action": "chat", "message": "rocket launched" },
+    { "timestamp": 69, "action": "bubble", "message": "Whoa! Was that a rocket? 🚀" },
+    { "timestamp": 72, "action": "chat", "message": "Let's change the theme to Christmas!" },
+    { "timestamp": 75, "action": "setTheme", "value": "christmas", "bubble": true },
+    { "timestamp": 78, "action": "bubble", "message": "Wow, the city looks so festive! 🎄" },
+    { "timestamp": 81, "action": "chat", "message": "Rolling the dice to explore new Points of Interest." },
+    { "timestamp": 84, "action": "command", "value": "roll dice" },
+    { "timestamp": 86, "action": "poiBubble", "poiId": "artscience_museum", "templateId": "poi:visit" },
+    { "timestamp": 91, "action": "chat", "message": "Let's change the theme to Deepavali." },
+    { "timestamp": 94, "action": "setTheme", "value": "deepavali", "bubble": true },
+    { "timestamp": 97, "action": "react", "message": "New geography assets: water, terrain, and nature layers", "count": 4 },
+    { "timestamp": 100, "action": "bubble", "message": "The water and terrain look amazing today! 🌊" },
+    { "timestamp": 103, "action": "setWeather", "value": "cloudy", "bubble": true },
+    { "timestamp": 106, "action": "chat", "message": "Looks like the weather is getting cloudy over ArtScience Museum." },
+    { "timestamp": 109, "action": "bubble", "message": "A nice cool day for a walk in nature. ☁️" },
+    { "timestamp": 112, "action": "setTheme", "value": "national_day", "bubble": true },
+    { "timestamp": 115, "action": "setWeather", "value": "haze", "bubble": true },
+    { "timestamp": 118, "action": "sentiment", "value": "neutral", "message": "Returning the city to normal." },
+    { "timestamp": 121, "action": "vehicle", "id": "mrt", "op": "start" },
+    { "timestamp": 124, "action": "log", "message": "Auto loop complete. Restarting..." }
+  ]
+}
