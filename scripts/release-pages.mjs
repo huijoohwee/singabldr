@@ -249,6 +249,11 @@ const requiredCopies = [
     dst: resolve(pagesSingabldrRoot, "script-mobility-pwa.v1.json"),
   },
   {
+    label: "shell mobility script",
+    src: resolve(repoRoot, "script-mobility-pwa.v1.json"),
+    dst: resolve(pagesShellRoot, "script-mobility-pwa.v1.json"),
+  },
+  {
     label: "shell index",
     src: resolve(localShellRoot, "index.html"),
     dst: resolve(pagesShellRoot, "index.html"),

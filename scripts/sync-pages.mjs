@@ -205,6 +205,7 @@ const syncPairs = [
   [resolve(repoRoot, "script-singabuildr-0000.json"), resolve(pagesSingabldrDir, "script-singabuildr-0000.v2.json")],
   [resolve(repoRoot, "script-0000.json"), resolve(pagesSingabldrDir, "script-0000.json")],
   [resolve(repoRoot, "script-mobility-pwa.v1.json"), resolve(pagesSingabldrDir, "script-mobility-pwa.v1.json")],
+  [resolve(repoRoot, "script-mobility-pwa.v1.json"), resolve(pagesShellDir, "script-mobility-pwa.v1.json")],
   [resolve(repoRoot, "singabldr.json"), resolve(pagesSingabldrDir, "boards", "singabldr.board.v2.json")],
   [resolve(repoRoot, "singabldr.json"), resolve(pagesShellDir, "boards", "singabldr.board.v2.json")],
   [resolve(repoRoot, "singabldr.geojson"), resolve(pagesSingabldrDir, "boards", "singabldr.landmarks.v2.geojson")],
