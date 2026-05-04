@@ -23,5 +23,6 @@ Canonical companion for the clean end-state topology shared with `knowgrph`.
 ## Companion
 
 - Canonical deploy doc: `DEPLOY_CLOUDFLARE_PAGES_SINGABLDR.md`
+- Cloudflare routing inspection checklist: `docs/documents/singabldr-cloudflare-routing-inspection-checklist.md`
 - Shared publish contract: `PROD_TOPOLOGY.md`
 - Shared sibling doc: `knowgrph/docs/documents/knowgrph-cross-repo-publish-topology.md`

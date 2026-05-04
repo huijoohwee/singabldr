@@ -11,6 +11,7 @@ Production hosting is served from the **publish repo**:
 The sync/release flow is intentionally **copy → commit** (no direct deploy from this repo).
 
 Companion topology directive: `docs/documents/singabldr-cross-repo-publish-topology.md`
+Companion inspection checklist: `docs/documents/singabldr-cloudflare-routing-inspection-checklist.md`
 
 ---
 
