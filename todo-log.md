@@ -1,6 +1,6 @@
 # Todo Log (canonical; one-row-one-directive; ≤50 words/row)
 
-- 2026-05-04: Keep `singabldr` as Dev SSOT, sync only generated `content/singabldr` and `singabldr` surfaces into `huijoohwee`, publish only `airvio.co/singabldr`, and keep the shared topology indexed in `huijoohwee.github.io/docs/documents/hjh-topology-document.md`; forbid local source duplication, publish-repo hand edits, and cross-app route leakage with Knowgrph.
+- 2026-05-04: Keep local checkout `singabldr` backed by `huijoohwee/curagrph` as Dev SSOT, sync only generated `content/singabldr` and `singabldr` surfaces into `huijoohwee`, publish only `airvio.co/singabldr`, and keep the shared topology indexed in `huijoohwee.github.io/docs/documents/hjh-topology-document.md`; forbid local source duplication, publish-repo hand edits, and cross-app route leakage with Knowgrph.
 - 2026-04-09: Remove vendored external stack dirs so `singabldr` remains small SSOT.
 - 2026-04-09: Harden Cloudflare Pages publish with strict CSP (`connect-src 'self'`), same-origin API only, and third-party embed blocking.
 - 2026-04-09: Replace legacy simulation API usage with a local SimEngine stream shim (no network).

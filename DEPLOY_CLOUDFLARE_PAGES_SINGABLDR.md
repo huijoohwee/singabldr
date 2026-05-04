@@ -1,6 +1,6 @@
 # Singabldr → Cloudflare Pages (airvio.co/singabldr)
 
-This repo (`singabldr`) is the **SSOT** for:
+This local repo checkout (`singabldr`, backed by `https://github.com/huijoohwee/curagrph`) is the **SSOT** for:
 - board JSON (`singabldr.json`, `singabldr.assets.json`, `singabldr.elements.json`)
 - board GeoJSON (`singabldr.geojson`) for external tooling / validation
 - demo scripts (`script-0000.json`, `script-singabuildr-0000.json`)

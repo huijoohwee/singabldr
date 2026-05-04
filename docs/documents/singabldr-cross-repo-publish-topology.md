@@ -4,7 +4,8 @@ Canonical companion for the clean end-state topology shared with `knowgrph`.
 
 ## Scope
 
-- Dev SSOT repo: `singabldr`
+- Local Dev checkout: `/Users/huijoohwee/Documents/GitHub/singabldr`
+- Dev GitHub repo: `https://github.com/huijoohwee/curagrph`
 - Shared publish repo: `huijoohwee`
 - Public route: `airvio.co/singabldr`
 - Sibling app route: `airvio.co/knowgrph`
@@ -13,7 +14,7 @@ Canonical companion for the clean end-state topology shared with `knowgrph`.
 
 | Surface | Directive | SSOT | Publish Target | Public Route |
 | --- | --- | --- | --- | --- |
-| App source | Keep all Singabldr source, build config, shell assets, and release logic in `singabldr`; forbid source copies inside `huijoohwee`. | `singabldr` | `huijoohwee/content/singabldr`, `huijoohwee/singabldr` | `airvio.co/singabldr` |
+| App source | Keep all Singabldr source, build config, shell assets, and release logic in the local `singabldr` checkout backed by `huijoohwee/curagrph`; forbid source copies inside `huijoohwee`. | `singabldr` | `huijoohwee/content/singabldr`, `huijoohwee/singabldr` | `airvio.co/singabldr` |
 | Publish boundary | Treat `huijoohwee` as artifact-only for Singabldr; allow deploy config, headers, redirects, and shared Functions there. | `singabldr` | `huijoohwee` | `airvio.co/singabldr` |
 | Route ownership | Keep `/singabldr` assets, redirects, manifests, and shell logic isolated from Knowgrph route assumptions. | `singabldr` | `huijoohwee/_redirects`, `huijoohwee/content/singabldr` | `airvio.co/singabldr` |
 | Release flow | Build and validate in `singabldr`, sync only Singabldr surfaces into `huijoohwee`, then push the publish repo for Cloudflare Pages. | `singabldr` | `huijoohwee` | `airvio.co/singabldr` |
