@@ -6,6 +6,7 @@ import type { GraphData } from '@/lib/graph/types'
 import type { GraphSchema } from '@/lib/graph/schema'
 import type { SelectionSnapshot } from '@/components/BottomPanel/stats/types'
 import { useActiveGraphRenderData } from '@/hooks/useActiveGraphData'
+import { hashScopedStringArraySignature, normalizeStringArrayForSignature } from '@/lib/hash/signature'
 
 const EMPTY_STRING_ARRAY: string[] = []
 
@@ -47,15 +48,33 @@ export function useStatsSelection() {
     selectedNodeIds: selectionInputsForStats.selectedNodeIds,
     selectedEdgeIds: selectionInputsForStats.selectedEdgeIds,
   })
+  const selectionNodeIdsSignature = React.useMemo(
+    () => hashScopedStringArraySignature('stats:selection-node-ids', selectionAnchorIds.selectionNodeIds),
+    [selectionAnchorIds.selectionNodeIds],
+  )
+  const selectionEdgeIdsSignature = React.useMemo(
+    () => hashScopedStringArraySignature('stats:selection-edge-ids', selectionAnchorIds.selectionEdgeIds),
+    [selectionAnchorIds.selectionEdgeIds],
+  )
+  const selectionAnchorIdsSnapshot = React.useMemo(
+    () => ({
+      selectionNodeIds: normalizeStringArrayForSignature(selectionAnchorIds.selectionNodeIds),
+      selectionEdgeIds: normalizeStringArrayForSignature(selectionAnchorIds.selectionEdgeIds),
+    }),
+    [selectionEdgeIdsSignature, selectionNodeIdsSignature],
+  )
 
   const selectionMembership = React.useMemo(() => {
     const graph = derivedGraph as GraphData | null
     if (!graph) return null
-    if (selectionAnchorIds.selectionNodeIds.length === 0 && selectionAnchorIds.selectionEdgeIds.length === 0) {
+    if (
+      selectionAnchorIdsSnapshot.selectionNodeIds.length === 0
+      && selectionAnchorIdsSnapshot.selectionEdgeIds.length === 0
+    ) {
       return null
     }
-    return readSelectionSubgraphMembershipForAnchorIds(graph, selectionAnchorIds)
-  }, [derivedGraph, selectionAnchorIds])
+    return readSelectionSubgraphMembershipForAnchorIds(graph, selectionAnchorIdsSnapshot)
+  }, [derivedGraph, selectionAnchorIdsSnapshot])
 
   const selectionSubgraph = selectionMembership?.subgraph ?? null
 
@@ -150,9 +169,15 @@ export function useStatsSelection() {
     restoreSelectionSnapshot,
     selectNodeIds,
     selectEdgeIds,
-    selectedNodeIds: selectionAnchorIds.selectionNodeIds,
-    selectedEdgeIds: selectionAnchorIds.selectionEdgeIds,
-    selectedNodeIdSet: React.useMemo(() => new Set(selectionAnchorIds.selectionNodeIds), [selectionAnchorIds.selectionNodeIds]),
-    selectedEdgeIdSet: React.useMemo(() => new Set(selectionAnchorIds.selectionEdgeIds), [selectionAnchorIds.selectionEdgeIds]),
+    selectedNodeIds: selectionAnchorIdsSnapshot.selectionNodeIds,
+    selectedEdgeIds: selectionAnchorIdsSnapshot.selectionEdgeIds,
+    selectedNodeIdSet: React.useMemo(
+      () => new Set(selectionAnchorIdsSnapshot.selectionNodeIds),
+      [selectionAnchorIdsSnapshot.selectionNodeIds],
+    ),
+    selectedEdgeIdSet: React.useMemo(
+      () => new Set(selectionAnchorIdsSnapshot.selectionEdgeIds),
+      [selectionAnchorIdsSnapshot.selectionEdgeIds],
+    ),
   }
 }
