@@ -1,7 +1,7 @@
 # Singabldr (canonical)
 
 - Define Singabldr as a mobile-first, installable PWA geospatial voxel board game for Singapore.
-- Keep SSOT in local checkout `/Users/huijoohwee/Documents/GitHub/singabldr`, keep the backing GitHub repo at `https://github.com/huijoohwee/curagrph`, and publish artifacts in `huijoohwee/content/singabldr` via `sync:pages` + `release:pages`.
+- Keep SSOT in local checkout `/Users/huijoohwee/Documents/GitHub/singabldr`, keep the backing GitHub repo at `https://github.com/huijoohwee/singabldr`, and publish artifacts in `huijoohwee/content/singabldr` via `sync:pages` + `release:pages`.
 - Treat `singabldr.json`, `singabldr.assets.json`, `singabldr.elements.json`, `singabldr.geojson`, and `script-*.json` as SSOT inputs.
 - Enforce strict CSP, same-origin networking, and zero secret leakage in publish output.
 - Optimize for low-churn rendering, coalesced scheduling, and responsive mobile interactions.
