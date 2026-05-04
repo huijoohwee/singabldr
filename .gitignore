@@ -14,6 +14,8 @@ coverage/
 *.log
 logs/
 temp/
+.DS_Store
+**/.DS_Store
 
 ## TypeScript incremental / tooling
 *.tsbuildinfo
@@ -29,4 +31,3 @@ __pycache__/
 **/.mypy_cache/
 .ruff_cache/
 **/.ruff_cache/
-
