@@ -1,5 +1,5 @@
 import React from 'react'
-import type { GraphData, GraphNode, GraphEdge } from '@/lib/graph/types'
+import type { GraphNode, GraphEdge } from '@/lib/graph/types'
 import {
   applyGraphDataTableFilters,
   filterRows,
@@ -12,15 +12,18 @@ import {
 import {
   type GraphDataTableScope,
 } from '../BottomPanelCuratorModels'
-import { buildSelectionSubgraphForAnchorIds } from '@/lib/graph/file'
-import { useSelectionAnchorIds } from '@/components/GraphCanvas/highlight'
-import type { TraversalSummary } from '@/features/panels/utils/orchestratorTraversal'
-
-const EMPTY_STRING_ARRAY: string[] = []
+import { buildScopedGraphSemanticKey } from '@/lib/graph/semanticKey'
+import {
+  readTraversalSummaryMembership,
+  type TraversalSummary,
+  type TraversalSummaryMembership,
+} from '@/features/panels/utils/orchestratorTraversal'
+import { useBottomPanelCuratorSelectionNeighborhood } from './useBottomPanelCuratorSelectionNeighborhood'
 
 interface UseBottomPanelCuratorVisibleRowsParams {
   nodes: GraphNode[]
   edges: GraphEdge[]
+  graphDataRevision?: number
   query: string
   graphDataTableScope: GraphDataTableScope
   graphDataTableFilterMatch: GraphDataTableFilterMatch
@@ -35,9 +38,65 @@ interface UseBottomPanelCuratorVisibleRowsParams {
   lastTraversalSummary: TraversalSummary | null
 }
 
+function applySelectionNeighborhoodFilter(
+  filteredRows: UnifiedRow[],
+  graphDataTableViewMode: 'allRows' | 'selectionNeighborhood' | 'traversalSequence',
+  selectionNeighborhoodMembership: ReturnType<typeof useBottomPanelCuratorSelectionNeighborhood>['selectionNeighborhoodMembership'],
+): UnifiedRow[] {
+  if (graphDataTableViewMode !== 'selectionNeighborhood') return filteredRows
+  if (!selectionNeighborhoodMembership) return filteredRows
+  const { nodeIdSet, edgeIdSet } = selectionNeighborhoodMembership
+
+  return filteredRows.filter(row => {
+    if (row.kind === 'node') return nodeIdSet.has(row.id)
+    if (row.kind === 'edge') return edgeIdSet.has(row.id)
+    return false
+  })
+}
+
+function applyTraversalSequenceFilter(
+  baseRows: UnifiedRow[],
+  filteredRows: UnifiedRow[],
+  graphDataTableViewMode: 'allRows' | 'selectionNeighborhood' | 'traversalSequence',
+  traversalMembership: TraversalSummaryMembership | null,
+  graphDataTableSortRules: ReadonlyArray<GraphDataTableSortRule>,
+): UnifiedRow[] {
+  if (
+    graphDataTableViewMode !== 'traversalSequence' ||
+    !traversalMembership ||
+    traversalMembership.edgeIds.length === 0
+  ) {
+    return baseRows
+  }
+
+  if (graphDataTableSortRules.length > 0) return baseRows
+
+  const { edgeIdSet: traversalEdgeIdSet, nodeIdSet: traversalNodeIdSet } = traversalMembership
+
+  const nodeRows = filteredRows.filter(
+    row => row.kind === 'node' && traversalNodeIdSet.has(row.id),
+  )
+
+  const edgeRows = filteredRows
+    .filter(row => row.kind === 'edge' && traversalEdgeIdSet.has(row.id))
+    .sort((a, b) => {
+      const aStep = a.traversalStep ?? Number.MAX_SAFE_INTEGER
+      const bStep = b.traversalStep ?? Number.MAX_SAFE_INTEGER
+      if (aStep !== bStep) return aStep - bStep
+      const aId = a.id || ''
+      const bId = b.id || ''
+      if (aId < bId) return -1
+      if (aId > bId) return 1
+      return 0
+    })
+
+  return [...nodeRows, ...edgeRows]
+}
+
 export function useBottomPanelCuratorVisibleRows({
   nodes,
   edges,
+  graphDataRevision = 0,
   query,
   graphDataTableScope,
   graphDataTableFilterMatch,
@@ -51,60 +110,39 @@ export function useBottomPanelCuratorVisibleRows({
   graphDataTableSortRules,
   lastTraversalSummary,
 }: UseBottomPanelCuratorVisibleRowsParams): UnifiedRow[] {
-  const activeSelectedNodeId = graphDataTableViewMode === 'selectionNeighborhood' ? selectedNodeId : null
-  const activeSelectedEdgeId = graphDataTableViewMode === 'selectionNeighborhood' ? selectedEdgeId : null
-  const activeSelectedNodeIds = graphDataTableViewMode === 'selectionNeighborhood' ? selectedNodeIds : EMPTY_STRING_ARRAY
-  const activeSelectedEdgeIds = graphDataTableViewMode === 'selectionNeighborhood' ? selectedEdgeIds : EMPTY_STRING_ARRAY
-  const selectionAnchorIds = useSelectionAnchorIds({
-    selectedNodeId: activeSelectedNodeId,
-    selectedEdgeId: activeSelectedEdgeId,
-    selectedNodeIds: activeSelectedNodeIds,
-    selectedEdgeIds: activeSelectedEdgeIds,
-  })
-
-  const selectionNeighborhoodSets = React.useMemo(() => {
-    if (graphDataTableViewMode !== 'selectionNeighborhood') return null
-    if (selectionAnchorIds.selectionNodeIds.length === 0 && selectionAnchorIds.selectionEdgeIds.length === 0) {
-      return null
-    }
-    const data: GraphData = { type: 'Graph', nodes, edges }
-    const selectionSubgraph = buildSelectionSubgraphForAnchorIds(data, selectionAnchorIds)
-    if (!selectionSubgraph) return null
-    return {
-      nodeIdSet: new Set<string>(selectionSubgraph.nodes.map(n => String(n.id))),
-      edgeIdSet: new Set<string>(selectionSubgraph.edges.map(e => String(e.id))),
-    }
-  }, [
-    graphDataTableViewMode,
+  const {
+    graphData,
+    graphDataSemanticKey,
+    selectionNeighborhoodMembership,
+  } = useBottomPanelCuratorSelectionNeighborhood({
     nodes,
     edges,
-    selectionAnchorIds,
-  ])
+    graphDataRevision,
+    graphDataTableViewMode,
+    selectedNodeId,
+    selectedEdgeId,
+    selectedNodeIds,
+    selectedEdgeIds,
+  })
 
-  const traversalData = React.useMemo(() => {
-    if (!lastTraversalSummary || !Array.isArray(lastTraversalSummary.edgeIds)) return null
-    if (lastTraversalSummary.edgeIds.length === 0) return null
-    const edgeStepMap = new Map<string, number>()
-    for (let index = 0; index < lastTraversalSummary.edgeIds.length; index += 1) {
-      const id = String(lastTraversalSummary.edgeIds[index] ?? '')
-      if (!id || edgeStepMap.has(id)) continue
-      edgeStepMap.set(id, index + 1)
-    }
-    if (edgeStepMap.size === 0) return null
-    const edgeIdSet = new Set<string>(edgeStepMap.keys())
-    const nodeIdSet = new Set<string>()
-    for (const edge of edges) {
-      const id = String(edge.id)
-      if (!edgeIdSet.has(id)) continue
-      nodeIdSet.add(String(edge.source))
-      nodeIdSet.add(String(edge.target))
-    }
-    return { edgeStepMap, edgeIdSet, nodeIdSet }
-  }, [edges, lastTraversalSummary])
+  const traversalGraphSemanticKey = React.useMemo(() => {
+    return buildScopedGraphSemanticKey('bottom-panel-curator-visible-rows', {
+      graphData,
+      graphRevision: graphDataRevision,
+      graphSemanticKey: graphDataSemanticKey,
+    })
+  }, [graphData, graphDataRevision, graphDataSemanticKey])
+
+  const traversalMembership = React.useMemo(() => {
+    return readTraversalSummaryMembership(graphData, lastTraversalSummary, {
+      graphRevision: graphDataRevision,
+      graphSemanticKey: traversalGraphSemanticKey,
+    })
+  }, [graphData, graphDataRevision, lastTraversalSummary, traversalGraphSemanticKey])
 
   const rows = React.useMemo<UnifiedRow[]>(() => {
-    const traversalEdgeStepMap = traversalData?.edgeStepMap ?? null
-    const nodeRows: UnifiedRow[] = nodes.map(n => ({
+    const traversalEdgeStepMap = traversalMembership?.edgeStepById ?? null
+    const nodeRows: UnifiedRow[] = graphData.nodes.map(n => ({
       kind: 'node',
       id: n.id,
       label: n.label,
@@ -112,7 +150,7 @@ export function useBottomPanelCuratorVisibleRows({
       properties: n.properties,
       metadata: n.metadata,
     }))
-    const edgeRows: UnifiedRow[] = edges.map(e => {
+    const edgeRows: UnifiedRow[] = graphData.edges.map(e => {
       const traversalStep =
         traversalEdgeStepMap && traversalEdgeStepMap.size > 0
           ? traversalEdgeStepMap.get(String(e.id))
@@ -129,7 +167,7 @@ export function useBottomPanelCuratorVisibleRows({
       }
     })
     return [...nodeRows, ...edgeRows]
-  }, [edges, nodes, traversalData])
+  }, [graphData, traversalMembership])
 
   const visibleRows = React.useMemo(() => {
     const queryFilteredRows = filterRows(rows, query, graphDataTableScope)
@@ -139,37 +177,19 @@ export function useBottomPanelCuratorVisibleRows({
       graphDataTableFilterClauses,
     )
 
-    let baseRows = filteredRows
-    if (selectionNeighborhoodSets) {
-      baseRows = filteredRows.filter(row => {
-        if (row.kind === 'node') return selectionNeighborhoodSets.nodeIdSet.has(row.id)
-        if (row.kind === 'edge') return selectionNeighborhoodSets.edgeIdSet.has(row.id)
-        return false
-      })
-    }
+    let baseRows = applySelectionNeighborhoodFilter(
+      filteredRows,
+      graphDataTableViewMode,
+      selectionNeighborhoodMembership,
+    )
 
-    if (
-      graphDataTableViewMode === 'traversalSequence' &&
-      traversalData &&
-      graphDataTableSortRules.length === 0
-    ) {
-      const nodeRows = filteredRows.filter(
-        row => row.kind === 'node' && traversalData.nodeIdSet.has(row.id),
-      )
-      const edgeRows = filteredRows
-        .filter(row => row.kind === 'edge' && traversalData.edgeIdSet.has(row.id))
-        .sort((a, b) => {
-          const aStep = a.traversalStep ?? Number.MAX_SAFE_INTEGER
-          const bStep = b.traversalStep ?? Number.MAX_SAFE_INTEGER
-          if (aStep !== bStep) return aStep - bStep
-          const aId = a.id || ''
-          const bId = b.id || ''
-          if (aId < bId) return -1
-          if (aId > bId) return 1
-          return 0
-        })
-      baseRows = [...nodeRows, ...edgeRows]
-    }
+    baseRows = applyTraversalSequenceFilter(
+      baseRows,
+      filteredRows,
+      graphDataTableViewMode,
+      traversalMembership,
+      graphDataTableSortRules,
+    )
 
     if (!isGraphDataTableAutoSortEnabled || graphDataTableSortRules.length === 0) return baseRows
 
@@ -195,8 +215,8 @@ export function useBottomPanelCuratorVisibleRows({
     isGraphDataTableAutoSortEnabled,
     query,
     rows,
-    selectionNeighborhoodSets,
-    traversalData,
+    selectionNeighborhoodMembership,
+    traversalMembership,
   ])
 
   return visibleRows

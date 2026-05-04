@@ -14,10 +14,7 @@ import {
   computeNumericSampleStatsForField,
   type NumericSampleStats,
 } from '../BottomPanelCuratorModels'
-import { buildSelectionSubgraphForAnchorIds } from '@/lib/graph/file'
-import { useSelectionAnchorIds } from '@/components/GraphCanvas/highlight'
-
-const EMPTY_STRING_ARRAY: string[] = []
+import { useBottomPanelCuratorSelectionNeighborhood } from './useBottomPanelCuratorSelectionNeighborhood'
 
 interface UseBottomPanelCuratorFieldAggregatesParams {
   nodes: GraphNode[]
@@ -72,36 +69,19 @@ export function useBottomPanelCuratorFieldAggregates({
   selectedEdgeIds,
   setGraphDataTableAggregateKeysState,
 }: UseBottomPanelCuratorFieldAggregatesParams): BottomPanelCuratorFieldAggregatesResult {
-  const activeSelectedNodeId = graphDataTableViewMode === 'selectionNeighborhood' ? selectedNodeId : null
-  const activeSelectedEdgeId = graphDataTableViewMode === 'selectionNeighborhood' ? selectedEdgeId : null
-  const activeSelectedNodeIds = graphDataTableViewMode === 'selectionNeighborhood' ? selectedNodeIds : EMPTY_STRING_ARRAY
-  const activeSelectedEdgeIds = graphDataTableViewMode === 'selectionNeighborhood' ? selectedEdgeIds : EMPTY_STRING_ARRAY
-  const selectionAnchorIds = useSelectionAnchorIds({
-    selectedNodeId: activeSelectedNodeId,
-    selectedEdgeId: activeSelectedEdgeId,
-    selectedNodeIds: activeSelectedNodeIds,
-    selectedEdgeIds: activeSelectedEdgeIds,
+  const {
+    sampleNodes,
+    sampleEdges,
+  } = useBottomPanelCuratorSelectionNeighborhood({
+    nodes,
+    edges,
+    graphDataRevision,
+    graphDataTableViewMode,
+    selectedNodeId,
+    selectedEdgeId,
+    selectedNodeIds,
+    selectedEdgeIds,
   })
-
-  const { sampleNodes, sampleEdges } = React.useMemo(() => {
-    if (
-      graphDataTableViewMode === 'selectionNeighborhood' &&
-      (selectionAnchorIds.selectionNodeIds.length > 0 || selectionAnchorIds.selectionEdgeIds.length > 0)
-    ) {
-      const data: GraphData = { type: 'Graph', nodes, edges }
-      const selectionSubgraph = buildSelectionSubgraphForAnchorIds(data, selectionAnchorIds)
-      if (selectionSubgraph) {
-        return {
-          sampleNodes: selectionSubgraph.nodes,
-          sampleEdges: selectionSubgraph.edges,
-        }
-      }
-    }
-    return {
-      sampleNodes: nodes,
-      sampleEdges: edges,
-    }
-  }, [edges, nodes, graphDataTableViewMode, selectionAnchorIds])
 
   const derivedGraphFields = React.useMemo(() => {
     void graphDataRevision

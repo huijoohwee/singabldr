@@ -1,7 +1,7 @@
 import React from 'react'
 import { useGraphStore } from '@/hooks/useGraphStore'
 import { useSelectionAnchorIds } from '@/components/GraphCanvas/highlight'
-import { buildSelectionSubgraphForAnchorIds } from '@/lib/graph/file'
+import { readSelectionSubgraphMembershipForAnchorIds } from '@/lib/graph/file'
 import type { GraphData } from '@/lib/graph/types'
 import type { GraphSchema } from '@/lib/graph/schema'
 import type { SelectionSnapshot } from '@/components/BottomPanel/stats/types'
@@ -48,14 +48,16 @@ export function useStatsSelection() {
     selectedEdgeIds: selectionInputsForStats.selectedEdgeIds,
   })
 
-  const selectionSubgraph = React.useMemo<GraphData | null>(() => {
+  const selectionMembership = React.useMemo(() => {
     const graph = derivedGraph as GraphData | null
     if (!graph) return null
     if (selectionAnchorIds.selectionNodeIds.length === 0 && selectionAnchorIds.selectionEdgeIds.length === 0) {
       return null
     }
-    return buildSelectionSubgraphForAnchorIds(graph, selectionAnchorIds)
+    return readSelectionSubgraphMembershipForAnchorIds(graph, selectionAnchorIds)
   }, [derivedGraph, selectionAnchorIds])
+
+  const selectionSubgraph = selectionMembership?.subgraph ?? null
 
   const hasSelectionSubgraph = !!(
     selectionSubgraph &&
@@ -150,7 +152,7 @@ export function useStatsSelection() {
     selectEdgeIds,
     selectedNodeIds: selectionAnchorIds.selectionNodeIds,
     selectedEdgeIds: selectionAnchorIds.selectionEdgeIds,
-    selectedNodeIdSet: React.useMemo(() => new Set(selectionAnchorIds.selectionNodeIds), [selectionAnchorIds]),
-    selectedEdgeIdSet: React.useMemo(() => new Set(selectionAnchorIds.selectionEdgeIds), [selectionAnchorIds]),
+    selectedNodeIdSet: React.useMemo(() => new Set(selectionAnchorIds.selectionNodeIds), [selectionAnchorIds.selectionNodeIds]),
+    selectedEdgeIdSet: React.useMemo(() => new Set(selectionAnchorIds.selectionEdgeIds), [selectionAnchorIds.selectionEdgeIds]),
   }
 }
