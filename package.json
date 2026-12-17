@@ -30,7 +30,11 @@
     "clean:artifacts:prune-vendored-git:dry": "node ./scripts/clean-artifacts.mjs --prune-vendored-git --dry-run",
     "clean:artifacts:keep-state:prune-vendored-git": "node ./scripts/clean-artifacts.mjs --keep-state --prune-vendored-git",
     "clean:artifacts:keep-state:prune-vendored-git:dry": "node ./scripts/clean-artifacts.mjs --keep-state --prune-vendored-git --dry-run",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "setup": "agentic-os setup",
+    "lane": "agentic-os start",
+    "land": "agentic-os land",
+    "end": "agentic-os release-common complete-adlc --apply"
   },
   "dependencies": {
     "@mermaid-js/layout-elk": "^0.2.0",
@@ -64,6 +68,7 @@
     "@types/node": "^22.15.30",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
+    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/0e07d01664df51240bcc018893af18fa19a8dea4",
     "typescript": "~5.8.3",
     "vite": "^5.4.21"
   }
