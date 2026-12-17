@@ -91,22 +91,31 @@
   function parseLocalSimUrl(url) {
     const u = String(url || "");
     const apiBase = normalizeApiBase();
-    const prefix = apiBase ? apiBase : "";
     const full = normalizeUrl(u);
+    let requestUrl;
+    let apiBaseUrl;
+    try {
+      requestUrl = new URL(full);
+      apiBaseUrl = apiBase ? new URL(apiBase, window.location.href) : null;
+    } catch {
+      return null;
+    }
 
-    const marker = "/api/mirofish/simulations/";
-    const idx = full.indexOf(marker);
-    if (idx < 0) return null;
+    if (apiBaseUrl && requestUrl.origin !== apiBaseUrl.origin) return null;
+    const basePath = apiBaseUrl ? apiBaseUrl.pathname.replace(/\/+$/, "") : "";
+    if (basePath && requestUrl.pathname !== basePath && !requestUrl.pathname.startsWith(`${basePath}/`)) return null;
+    const routePath = basePath ? requestUrl.pathname.slice(basePath.length) : requestUrl.pathname;
+    const segments = routePath.split("/").filter(Boolean);
+    if (segments.length !== 5 || segments[0] !== "api" || !segments[1] || segments[2] !== "simulations") return null;
 
-    const after = full.slice(idx + marker.length);
-    const m = after.match(/^([^/?#]+)\/(start|stop|stream)(\?|#|$)/i);
-    if (!m) return null;
-
-    const simulationId = decodeURIComponent(m[1] || "").slice(0, 128);
-    const verb = String(m[2] || "").toLowerCase();
-
-    // Ensure it is same-origin to avoid being used as a generic URL parser.
-    if (apiBase && full.indexOf(prefix) !== 0) return null;
+    let simulationId;
+    try {
+      simulationId = decodeURIComponent(segments[3] || "").slice(0, 128);
+    } catch {
+      return null;
+    }
+    const verb = String(segments[4] || "").toLowerCase();
+    if (!["start", "stop", "stream"].includes(verb)) return null;
     return { simulationId, verb, fullUrl: full };
   }
 
