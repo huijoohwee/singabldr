@@ -27,7 +27,7 @@ const jsonRouteEntries = getSingabldrDevJsonRouteEntries(repoRoot);
 const localShellEnabled = existsSync(localShellDir);
 const devBezelSsoTEnabled = String(process.env.SINGABLDR_DEV_ENFORCE_BEZEL || "").trim() === "1";
 const devProxyOrigin = String(process.env.SINGABLR_PROXY_ORIGIN || "https://airvio.co").trim().replace(/\/+$/, "");
-const proxyApiPrefixes = ["/api/llm/", "/api/mirofish/", "/api/threads/", "/api/flowinfish/"];
+const proxyApiPrefixes = ["/api/llm/", "/api/threads/", "/api/flowinfish/"];
 // Default to 5175 to avoid clashing with other repos' Vite default (5173).
 const preferredPort = Number(process.env.SINGABLR_PORT || 5175);
 
@@ -244,7 +244,12 @@ async function readRequestBuffer(req) {
 }
 
 function isProxyApiPath(pathname) {
-  return proxyApiPrefixes.some((prefix) => pathname.startsWith(prefix));
+  const segments = String(pathname || "").split("/").filter(Boolean);
+  const isSimulationResourcePath = segments.length >= 3
+    && segments[0] === "api"
+    && segments[1] !== ""
+    && segments[2] === "simulations";
+  return isSimulationResourcePath || proxyApiPrefixes.some((prefix) => pathname.startsWith(prefix));
 }
 
 async function proxyApiRequest(req, res, targetUrl) {

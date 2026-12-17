@@ -20,7 +20,7 @@ temp/
 ## TypeScript incremental / tooling
 *.tsbuildinfo
 
-## Python virtualenvs / caches (vendored deer-flow backend)
+## Python virtualenvs / caches (local and vendored runtimes)
 .venv/
 **/.venv/
 __pycache__/
