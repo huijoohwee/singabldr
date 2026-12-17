@@ -15,10 +15,12 @@
       "version": "1"
     }
   },
-  "requiredChecks": [],
+  "requiredChecks": [
+    "owner-reuse"
+  ],
   "capabilities": [
     "protected-integration:pull-request",
-    "retain-all-cleanup"
+    "quarantine-worktree-cleanup-opt-in"
   ],
   "authority": {
     "runtime": "consumer",
@@ -29,8 +31,8 @@
     "remoteBranch": "retain",
     "remoteTrackingRef": "retain",
     "unreachableObjects": "retain",
-    "worktreeProjection": "retain",
-    "worktreeRegistration": "retain"
+    "worktreeProjection": "quarantine",
+    "worktreeRegistration": "quarantine"
   },
-  "profileDigest": "d367dec4900ca8ce6a7f362132bfa096d54a2ec22d35797189f2f40bf2319568"
+  "profileDigest": "389e15a511c1ce63c853de8f75eebdc74b6f517b3d6677f798ecdb604c5e963a"
 }

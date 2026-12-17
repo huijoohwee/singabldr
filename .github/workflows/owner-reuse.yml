@@ -1,0 +1,28 @@
+name: Owner reuse
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: owner-reuse-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  owner-reuse:
+    name: owner-reuse
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: huijoohwee/agentic-os/.github/actions/owner-reuse@1853f17fa1efdf48b6cd2232f1640285a14df31b
+        with:
+          baseline: d7b6f6859c71ef8a05d175c3e0cda6d383a18630
