@@ -31,9 +31,13 @@
     "clean:artifacts:keep-state:prune-vendored-git": "node ./scripts/clean-artifacts.mjs --keep-state --prune-vendored-git",
     "clean:artifacts:keep-state:prune-vendored-git:dry": "node ./scripts/clean-artifacts.mjs --keep-state --prune-vendored-git --dry-run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "doctor": "agentic-os doctor",
     "setup": "agentic-os setup",
     "lane": "agentic-os start",
     "land": "agentic-os land",
+    "successor": "agentic-os successor",
+    "release:common": "agentic-os release-common",
+    "sync:canonical": "agentic-os canonical-sync",
     "end": "agentic-os release-common complete-adlc --apply"
   },
   "dependencies": {
@@ -68,7 +72,7 @@
     "@types/node": "^22.15.30",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
-    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/0e07d01664df51240bcc018893af18fa19a8dea4",
+    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/2d35a54a72d73d1dc1b907319b5a3036d77890ce",
     "typescript": "~5.8.3",
     "vite": "^5.4.21"
   }
