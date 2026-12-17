@@ -23,6 +23,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
-      - uses: huijoohwee/agentic-os/.github/actions/owner-reuse@1853f17fa1efdf48b6cd2232f1640285a14df31b
+      - uses: huijoohwee/agentic-os/.github/actions/owner-reuse@2d35a54a72d73d1dc1b907319b5a3036d77890ce
         with:
           baseline: d7b6f6859c71ef8a05d175c3e0cda6d383a18630
