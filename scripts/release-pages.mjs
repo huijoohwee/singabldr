@@ -201,19 +201,9 @@ const requiredCopies = [
     dst: resolve(pagesSingabldrRoot, "boards", "singabldr.board.v2.json"),
   },
   {
-    label: "shell board",
-    src: jsonPaths.board,
-    dst: resolve(pagesShellRoot, "boards", "singabldr.board.v2.json"),
-  },
-  {
     label: "landmarks geojson",
     src: resolve(repoRoot, "singabldr.geojson"),
     dst: resolve(pagesSingabldrRoot, "boards", "singabldr.landmarks.v2.geojson"),
-  },
-  {
-    label: "shell landmarks geojson",
-    src: resolve(repoRoot, "singabldr.geojson"),
-    dst: resolve(pagesShellRoot, "boards", "singabldr.landmarks.v2.geojson"),
   },
   {
     label: "assets json",
@@ -221,19 +211,9 @@ const requiredCopies = [
     dst: resolve(pagesSingabldrRoot, "boards", "singabldr.assets.v2.json"),
   },
   {
-    label: "shell assets json",
-    src: jsonPaths.boardAssets,
-    dst: resolve(pagesShellRoot, "boards", "singabldr.assets.v2.json"),
-  },
-  {
     label: "elements json",
     src: jsonPaths.boardElements,
     dst: resolve(pagesSingabldrRoot, "boards", "singabldr.elements.v2.json"),
-  },
-  {
-    label: "shell elements json",
-    src: jsonPaths.boardElements,
-    dst: resolve(pagesShellRoot, "boards", "singabldr.elements.v2.json"),
   },
   {
     label: "demo script",
@@ -261,11 +241,6 @@ const requiredCopies = [
     dst: resolve(pagesShellRoot, "index.html"),
   },
   {
-    label: "shell manifest",
-    src: resolve(localShellRoot, "manifest.webmanifest"),
-    dst: resolve(pagesShellRoot, "manifest.webmanifest"),
-  },
-  {
     label: "content manifest",
     src: resolve(localShellRoot, "manifest.webmanifest"),
     dst: resolve(pagesSingabldrRoot, "manifest.webmanifest"),
@@ -276,34 +251,14 @@ const requiredCopies = [
     dst: resolve(pagesSingabldrRoot, "sw.js"),
   },
   {
-    label: "service worker (shell)",
-    src: resolve(localShellRoot, "sw.js"),
-    dst: resolve(pagesShellRoot, "sw.js"),
-  },
-  {
-    label: "shell prompts",
-    src: jsonPaths.flowinfishPrompts,
-    dst: resolve(pagesShellRoot, "flowinfish.prompts.json"),
-  },
-  {
     label: "content prompts",
     src: jsonPaths.flowinfishPrompts,
     dst: resolve(pagesSingabldrRoot, "flowinfish.prompts.json"),
   },
   {
-    label: "shell domains",
-    src: jsonPaths.flowinfishDomains,
-    dst: resolve(pagesShellRoot, "flowinfish.domains.json"),
-  },
-  {
     label: "content domains",
     src: jsonPaths.flowinfishDomains,
     dst: resolve(pagesSingabldrRoot, "flowinfish.domains.json"),
-  },
-  {
-    label: "shell app bundle",
-    src: resolve(localShellAssetsRoot, "app.rebundled.js"),
-    dst: resolve(pagesShellRoot, "assets", "app.rebundled.js"),
   },
   {
     label: "content app bundle",
@@ -326,7 +281,7 @@ for (const item of requiredCopies) {
 assertFileTextMatches(expectedContentIndexHtml, resolve(pagesSingabldrRoot, "index.html"), "content index");
 assertFileShaMatches(resolve(localShellRoot, "index.html"), resolve(pagesShellRoot, "index.html"), "shell index");
 assertShellIndexAssetsExist(resolve(localShellRoot, "index.html"), localShellAssetsRoot, "local shell");
-assertShellIndexAssetsExist(resolve(pagesShellRoot, "index.html"), resolve(pagesShellRoot, "assets"), "pages shell");
+assertShellIndexAssetsExist(resolve(pagesShellRoot, "index.html"), resolve(pagesSingabldrRoot, "assets"), "pages shell");
 assertShellIndexAssetsExist(resolve(pagesSingabldrRoot, "index.html"), resolve(pagesSingabldrRoot, "assets"), "pages content");
 
 // 3) Hard safety checks: refuse to deploy local-only secrets/docs
@@ -356,7 +311,6 @@ assertFileNonEmpty(resolve(pagesRepoRoot, "content", "singabldr", "manifest.webm
 assertFileNonEmpty(resolve(pagesRepoRoot, "content", "singabldr", "sw.js"), "service worker");
 assertFileNonEmpty(resolve(pagesRepoRoot, "content", "singabldr", "assets", "boot-pwa.js"), "PWA boot script");
 assertFileNonEmpty(resolve(pagesRepoRoot, "content", "singabldr", "assets", "app.rebundled.js"), "content app bundle");
-assertFileNonEmpty(resolve(pagesRepoRoot, "singabldr", "assets", "app.rebundled.js"), "shell app bundle");
 
 const forbiddenTerms = [
   ["Deer", "Flow"].join(""),
@@ -369,7 +323,6 @@ const forbiddenTerms = [
 ];
 assertNoForbiddenTerms(resolve(pagesRepoRoot, "content", "singabldr", "assets", "app.rebundled.js"), forbiddenTerms);
 assertNoForbiddenTerms(singabldrIndex, forbiddenTerms);
-assertNoForbiddenTerms(resolve(pagesRepoRoot, "singabldr", "assets", "app.rebundled.js"), forbiddenTerms);
 assertNoForbiddenTerms(resolve(pagesRepoRoot, "singabldr", "index.html"), forbiddenTerms);
 
 // 4) Stage + commit

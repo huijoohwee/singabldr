@@ -182,6 +182,15 @@ function removeStaleAppArtifacts(assetsDir) {
   }
 }
 
+// Remove root copies that content/singabldr also holds; leave anything else in place.
+function removeDuplicatedShellFiles(shellDir, contentDir, keep) {
+  for (const rel of listRelativeFiles(shellDir)) {
+    if (keep.includes(rel) || !existsSync(resolve(contentDir, rel))) continue;
+    rmSync(resolve(shellDir, rel), { force: true });
+    console.log(`[sync-pages] Removed duplicate root copy: ${resolve(shellDir, rel)}`);
+  }
+}
+
 const repoRoot = process.cwd();
 const localShellDir = resolve(repoRoot, "singabldr");
 const localShellAssetsDir = resolve(localShellDir, "assets");
@@ -203,29 +212,24 @@ const pagesRepoRoot = resolve(pagesSingabldrDir, "..", "..");
 const pagesShellDir = resolve(pagesRepoRoot, "singabldr");
 const jsonPaths = getSingabldrJsonPaths(repoRoot);
 
+// `_redirects` serves every other public path from content/singabldr. Cloudflare Pages ignores
+// the `/singabldr/` rule (its target is index.html), so only these two need a root copy.
+const shellFiles = ["index.html", "script-mobility-pwa.v1.json"];
+
 const syncPairs = [
   [jsonPaths.swarmLoopScript, resolve(pagesSingabldrDir, "script-singabuildr-0000.v2.json")],
   [jsonPaths.demoScript, resolve(pagesSingabldrDir, "script-0000.json")],
   [jsonPaths.mobilityScript, resolve(pagesSingabldrDir, "script-mobility-pwa.v1.json")],
   [jsonPaths.mobilityScript, resolve(pagesShellDir, "script-mobility-pwa.v1.json")],
   [jsonPaths.board, resolve(pagesSingabldrDir, "boards", "singabldr.board.v2.json")],
-  [jsonPaths.board, resolve(pagesShellDir, "boards", "singabldr.board.v2.json")],
   [resolve(repoRoot, "singabldr.geojson"), resolve(pagesSingabldrDir, "boards", "singabldr.landmarks.v2.geojson")],
-  [resolve(repoRoot, "singabldr.geojson"), resolve(pagesShellDir, "boards", "singabldr.landmarks.v2.geojson")],
   [jsonPaths.boardAssets, resolve(pagesSingabldrDir, "boards", "singabldr.assets.v2.json")],
-  [jsonPaths.boardAssets, resolve(pagesShellDir, "boards", "singabldr.assets.v2.json")],
   [jsonPaths.boardElements, resolve(pagesSingabldrDir, "boards", "singabldr.elements.v2.json")],
-  [jsonPaths.boardElements, resolve(pagesShellDir, "boards", "singabldr.elements.v2.json")],
   [resolve(localShellDir, "index.html"), resolve(pagesShellDir, "index.html")],
-  [resolve(localShellDir, "manifest.webmanifest"), resolve(pagesShellDir, "manifest.webmanifest")],
   [resolve(localShellDir, "manifest.webmanifest"), resolve(pagesSingabldrDir, "manifest.webmanifest")],
-  [resolve(localShellDir, "sw.js"), resolve(pagesShellDir, "sw.js")],
   [resolve(localShellDir, "sw.js"), resolve(pagesSingabldrDir, "sw.js")],
-  [resolve(localShellDir, "favicon.ico"), resolve(pagesShellDir, "favicon.ico")],
   [resolve(localShellDir, "favicon.ico"), resolve(pagesSingabldrDir, "favicon.ico")],
-  [jsonPaths.flowinfishPrompts, resolve(pagesShellDir, "flowinfish.prompts.json")],
   [jsonPaths.flowinfishPrompts, resolve(pagesSingabldrDir, "flowinfish.prompts.json")],
-  [jsonPaths.flowinfishDomains, resolve(pagesShellDir, "flowinfish.domains.json")],
   [jsonPaths.flowinfishDomains, resolve(pagesSingabldrDir, "flowinfish.domains.json")],
 ];
 
@@ -239,12 +243,11 @@ for (const [src, dst] of syncPairs) {
 }
 
 removeStaleAppArtifacts(resolve(pagesSingabldrDir, "assets"));
-removeStaleAppArtifacts(resolve(pagesShellDir, "assets"));
 syncTree(localShellAssetsDir, resolve(pagesSingabldrDir, "assets"));
-syncTree(localShellAssetsDir, resolve(pagesShellDir, "assets"));
 
 const contentIndexText = buildContentIndexHtml(resolve(localShellDir, "index.html"));
 const contentIndexDst = resolve(pagesSingabldrDir, "index.html");
 writeTextFile(contentIndexDst, contentIndexText);
 console.log(`[sync-pages] Generated: ${resolve(localShellDir, "index.html")} -> ${contentIndexDst}`);
+removeDuplicatedShellFiles(pagesShellDir, pagesSingabldrDir, shellFiles);
 console.log("[sync-pages] Done.");
