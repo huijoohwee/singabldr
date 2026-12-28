@@ -1,8 +1,8 @@
 ---
 doc_type: PRD-TAD-ADR-MVP-GTM
 title: Singabldr owner-reuse release enrollment
-version: 1.0.0
-status: planned
+version: 1.0.1
+status: implemented
 ---
 
 # Singabldr owner-reuse release enrollment
@@ -13,7 +13,7 @@ Enable protected source integration for the registered Singabldr owner while kee
 
 ## TAD
 
-Singabldr owns product source, simulation behavior, and delivery. The pinned `agentic-os` development dependency supplies lane and release tooling. The required `owner-reuse` workflow compares candidates with the audited Singabldr baseline `d7b6f6859c71ef8a05d175c3e0cda6d383a18630`; both the package pin and workflow action use exact AOS commit `2d35a54a72d73d1dc1b907319b5a3036d77890ce`.
+Singabldr owns product source, simulation behavior, and delivery. The pinned `agentic-os` development dependency supplies lane and release tooling. The required `owner-reuse` workflow compares candidates with the audited Singabldr baseline `d7b6f6859c71ef8a05d175c3e0cda6d383a18630`; the package pin in `package.json` and the action in `.github/workflows/owner-reuse.yml` name the same exact AOS commit. Those two files are the record of the current pin, and they change together.
 
 ## ADR
 
